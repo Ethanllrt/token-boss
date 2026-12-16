@@ -35,13 +35,11 @@ git clone https://github.com/Ethanllrt/token-boss && cd token-boss && bash build
 - L'icône est en haut de l'écran, dans la barre des menus. Les mascottes apparaissent quand Claude, ChatGPT ou Codex est devant.
 - macOS peut demander le micro ou les notifications : c'est toi qui choisis, l'app marche sans.
 
-**Changer mes réglages**
+**Changer mes réglages** : quitte Token Boss depuis son menu, puis lance :
 
 ```bash
 open -n "/Applications/Token Boss.app" --args --accueil
 ```
-
-Quitte d'abord Token Boss depuis son menu.
 
 **Mettre à jour**
 
