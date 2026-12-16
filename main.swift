@@ -145,6 +145,7 @@ class Boss: NSObject, NSApplicationDelegate {
   var mic: AVAudioEngine?, level = prefs.integer(forKey: "level"), requesting = false
   var keys = [Key](), refs = [EventHotKeyRef](), timer: Timer?, effectsVisible = false
   lazy var hint = Hint()
+  var accueil: Accueil?
   let monitor = ClaudeMonitor(), counter = TokenCounter()
   var tokenText = "TOKENS"
   var listening: Bool { mic?.isRunning == true }
@@ -268,6 +269,11 @@ class Boss: NSObject, NSApplicationDelegate {
       return
     }
     if !testing { startMonitor() }
+    // No answers yet: the welcome comes first, and nothing else until it is filled.
+    if !testing && (CommandLine.arguments.contains("--accueil") || !FileManager.default.fileExists(atPath: persoFile.path)) {
+      startWelcome()
+      return
+    }
     // The menu opens by itself only the very first time.
     if !prefs.bool(forKey: "welcomed") {
       prefs.set(true, forKey: "welcomed")
@@ -287,6 +293,7 @@ class Boss: NSObject, NSApplicationDelegate {
     detect()
   }
   @objc func toggle() {
+    if let accueil { return accueil.show() }
     if pop.isShown {
       pop.performClose(nil)
     } else {
@@ -377,7 +384,7 @@ class Boss: NSObject, NSApplicationDelegate {
   }
   func update() {
     scene.needsDisplay = true
-    let show = visible && detected
+    let show = visible && detected && accueil == nil
     if show {
       players.forEach { $0.orderFrontRegardless() }
       panel.orderFrontRegardless()

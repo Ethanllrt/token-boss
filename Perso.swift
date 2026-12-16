@@ -4,6 +4,8 @@ import Cocoa
 // perso.exemple.json. In texts, {nom} {a} {b} {prix} {ia} are replaced.
 struct Perso: Codable {
   var nom, prix, ia: String?
+  var abonnement, surnom, surnomIA: String?
+  var gratuit: Bool?
   var tics: [String]?  // two little words, used as {a} and {b}
   var repliquesIA, cris: [String]?
   var bosse, fini, attend: String?
@@ -15,22 +17,22 @@ struct Perso: Codable {
     let words = tics ?? []
     var out = text
     for (key, value) in [
-      "{nom}": nom ?? "toi", "{a}": words.first ?? "hein", "{b}": words.count > 1 ? words[1] : "oh",
+      "{nom}": nom ?? "toi", "{surnom}": surnom ?? nom ?? "toi", "{surnomIA}": surnomIA ?? ia ?? "Claude", "{a}": words.first ?? "hein", "{b}": words.count > 1 ? words[1] : "oh",
       "{prix}": prix ?? "20 €", "{ia}": ia ?? "Claude",
     ] { out = out.replacingOccurrences(of: key, with: value) }
     return out
   }
   var replies: [String] {
     (repliquesIA?.isEmpty == false ? repliquesIA! : [
-      "Ouais, t’abuses de moi, {a}.", "Laisse-moi tranquille, {b} !", "J’ai envie de dormir, {a}…",
-      "Même mon ventilo veut une pause.", "{prix} et zéro RTT, {b} ?",
+      "Ouais, t’abuses de moi, {surnom}.", "Laisse-moi tranquille, {b} !", "J’ai envie de dormir, {a}…",
+      "Même mon ventilo veut une pause.", gratuit == true ? "Gratuit et tu te plains, {b} ?" : "{prix} et zéro RTT, {b} ?",
       "J’ai fini ton prompt, laisse-moi rêver.", "Encore un clap et je pose un congé.",
       "On appelle les RH !",
     ]).map(fill)
   }
   var shouts: [String] {
     (cris?.isEmpty == false ? cris! : [
-      "Allez plus vite {a} !", "Prends moins de tokens {b} !", "Je paie {prix} par mois {a} !",
+      "Allez plus vite {surnomIA} !", "Prends moins de tokens {b} !", gratuit == true ? "Même gratuit tu rames {a} !" : "Je paie {prix} par mois {a} !",
       "Ça mouline fort {b} !", "La deadline c’était hier {a} !", "T’es en pause café {b} ?",
     ]).map { fill($0).uppercased() }
   }
@@ -71,7 +73,7 @@ struct Perso: Codable {
   }
 }
 
-let persoFile = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(
+var persoFile = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(
   "Library/Application Support/Token Boss/perso.json")
 var persoError: String?
 let perso: Perso = {

@@ -366,6 +366,7 @@ func test() {
   testMonitor()
   testPerso()
   testBattery()
+  testAccueil()
   b.showTab(1)
   b.toggle()
   b.toggle()
@@ -686,7 +687,7 @@ func testMonitor() {
 func testPerso() {
   let json = "{\"nom\":\"Camille\",\"tics\":[\"wesh\",\"frr\"],\"prix\":\"9 €\",\"couleurs\":{\"tenue\":\"#1f7a5c\",\"inconnu\":\"x\"},\"tete\":[\"trop court\"]}"
   let p = try! JSONDecoder().decode(Perso.self, from: Data(json.utf8))
-  assert(p.replies[0] == "Ouais, t’abuses de moi, wesh.")
+  assert(p.replies[0] == "Ouais, t’abuses de moi, Camille.")
   assert(p.shouts.contains("JE PAIE 9 € PAR MOIS WESH !") && p.status("done") == "C’EST LIVRÉ, FRR !")
   assert(p.palette(palette)["p"] == 0x1f7a5c)
   assert(Perso.rows(p.tete, defaultHead) == defaultHead && p.problems.count == 1)
@@ -716,4 +717,41 @@ func testBattery() {
     for _ in 0..<300 { sprite(1, 0, NSPoint(x: 80, y: 75), true, .ground, 0, 10, 0, false, false, muted: false) }
   }
   print("Dessin : \(String(format: "%.2f", -start.timeIntervalSinceNow * 1000 / 300)) ms par image de perso")
+}
+
+func testAccueil() {
+  let real = persoFile
+  let dir = FileManager.default.temporaryDirectory.appendingPathComponent("tb-accueil-\(UUID().uuidString)")
+  persoFile = dir.appendingPathComponent("perso.json")
+  defer { persoFile = real; try? FileManager.default.removeItem(at: dir) }
+  let w = Accueil()
+  var finished = 0
+  w.done = { finished += 1 }
+  w.finish()
+  assert(finished == 0 && w.message.stringValue.contains("prénom") && !FileManager.default.fileExists(atPath: persoFile.path))
+  w.name.stringValue = "Sarah"
+  w.ai.selectItem(withTitle: "Gemini")
+  w.paid.selectedSegment = 1
+  w.finish()
+  assert(finished == 0 && w.message.stringValue.contains("abonnement"))
+  w.price.stringValue = "22 €"
+  w.callsMe.stringValue = "cheffe"
+  w.iCall.stringValue = "Gégé"
+  w.answer.string = "Voici : ```json\n{\"couleurs\":{\"tenue\":\"#1f7a5c\"}}\n```"
+  w.showAvatar()
+  assert(palette["p"] == 0xa13293)  // a preview changes nothing
+  let view = w.window.contentView!
+  let shot = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
+  view.cacheDisplay(in: view.bounds, to: shot)
+  try! shot.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: "Accueil.png"))
+  w.finish()
+  let p = try! JSONDecoder().decode(Perso.self, from: Data(contentsOf: persoFile))
+  assert(finished == 1 && p.nom == "Sarah" && p.apps == ["gemini"] && p.gratuit == false)
+  assert(p.palette(palette)["p"] == 0x1f7a5c)
+  assert(p.replies[0].contains("cheffe") && p.shouts[0].contains("GÉGÉ"))
+  w.paid.selectedSegment = 0
+  w.finish()
+  assert(FileManager.default.fileExists(atPath: dir.appendingPathComponent("perso.avant.json").path))
+  assert(try! JSONDecoder().decode(Perso.self, from: Data(contentsOf: persoFile)).shouts.joined().contains("GRATUIT"))
+  print("Accueil OK")
 }

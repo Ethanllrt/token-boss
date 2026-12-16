@@ -7,7 +7,7 @@ Ouvre Claude Code (ou Codex) et colle :
 
 > Clone https://github.com/Ethanllrt/token-boss et installe Token Boss en le personnalisant pour moi.
 
-Il pose quelques questions (prénom, IA et abonnement, tes expressions, une photo pour l'avatar), écrit `perso.json`, compile et te montre ton perso. `CLAUDE.md` et `AGENTS.md` contiennent la marche à suivre.
+Il compile l'app. Au premier lancement, un accueil obligatoire demande prénom, IA, abonnement, surnoms, avatar (ton IA le dessine d'après ta photo) et répliques.
 
 Pour changer à la main : `~/Library/Application Support/Token Boss/perso.json` (modèle : `perso.exemple.json`). Supprime le fichier pour revenir aux valeurs par défaut. Pour un lancement au démarrage : Réglages Système > Général > Ouverture.
 
