@@ -2,6 +2,8 @@
 
 Deux mascottes en pixel art sur Claude, ChatGPT et Codex, et une veille qui attend que Claude Code ait fini. App macOS dans la barre des menus, en Swift, sans dépendance.
 
+**[Guide d’installation pas à pas](INSTALLER.md)**
+
 ## Installer et l'adapter avec ton IA
 Ouvre Claude Code (ou Codex) et colle :
 
