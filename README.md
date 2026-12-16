@@ -56,7 +56,7 @@ Token Boss lit les journaux de `~/.claude/projects`, sans rien modifier et sans 
 
 ## Onglet « Éveil »
 - Durées de 15 min à 8 h, **Auto** (sans limite, jusqu'à la fin de Claude) ou jusqu'à une heure choisie.
-- **Veille quand Claude a fini** (activée par défaut) : toutes les 5 minutes, l'app regarde si Claude travaille encore, commandes en cours comprises. S'il a fini, elle coupe l'éveil, puis met le Mac en veille si le capot est fermé ou si personne n'y touche depuis 2 minutes. Le journal est dans `~/Library/Logs/TokenBoss.log`.
+- **Veille quand Claude a fini** (activée par défaut) : chaque minute, l'app regarde si Claude travaille encore, commandes en cours comprises. S'il a fini, elle coupe l'éveil, puis met le Mac en veille si le capot est fermé ou si personne n'y touche depuis 2 minutes (1 à 2 minutes après la fin). Le journal est dans `~/Library/Logs/TokenBoss.log`.
 - **Continuer écran rabattu** : le mot de passe administrateur est demandé une fois et installe `/etc/sudoers.d/tokenboss`, qui autorise uniquement `pmset -a disablesleep 0` et `1`. Tout programme de ta session peut alors les lancer sans mot de passe. « Retirer » supprime la règle. La veille normale revient à la fin, au seuil de batterie ou si l'app se ferme. Ne range pas le Mac dans un sac pendant ce temps : il chauffe.
 
 ## Batterie

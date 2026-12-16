@@ -6,7 +6,7 @@ import IOKit.pwr_mgt
 // in Claude, and no message leaves this Mac.
 var claudeProjects = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(
   ".claude/projects")
-var checkEvery = 300.0
+var checkEvery = 60.0
 var quietBeforeSleep = 60.0  // a queued message must not be mistaken for the end
 let abandonedAfter = 1800.0
 
@@ -211,11 +211,11 @@ extension Boss {
     }
     if !sleepWhenDone { return "Seule la durée choisie compte." }
     if awakeEnd == nil { return "S’arme avec une durée." }
-    guard let at = lastCheck else { return "Vérifie toutes les 5 min." }
+    guard let at = lastCheck else { return "Vérifie chaque minute." }
     let f = DateFormatter()
     f.dateFormat = "HH:mm"
     let seen = claudeBusy ? "Claude travaille" : "Claude au repos"
-    return "\(seen) · vu à \(f.string(from: at)), toutes les 5 min"
+    return "\(seen) · vu à \(f.string(from: at)), chaque minute"
   }
 
   // Opening the app again from Applications or Spotlight shows its menu.
