@@ -288,8 +288,10 @@ extension Boss {
   // macOS shows its own Allow / Don't allow question; only you answer it.
   func askNotifications() {
     guard notifyEnd, !testing else { return }
-    UNUserNotificationCenter.current().requestAuthorization(options: [.alert]) { granted, _ in
-      note(granted ? "notifications autorisées" : "notifications refusées : seul le son préviendra")
+    UNUserNotificationCenter.current().requestAuthorization(options: [.alert]) { granted, error in
+      UNUserNotificationCenter.current().getNotificationSettings { s in
+        note(granted ? "notifications autorisées" : "notifications refusées (état \(s.authorizationStatus.rawValue), \(error?.localizedDescription ?? "sans erreur")) : seul le son préviendra")
+      }
     }
   }
   // The Mac must not doze off while Claude still works, even with no awake timer set.

@@ -41,13 +41,13 @@ git clone https://github.com/Ethanllrt/token-boss && cd token-boss && bash build
 open -n "/Applications/Token Boss.app" --args --accueil
 ```
 
-**Mettre à jour**
+**Mettre à jour** (ta personnalisation reste : pas besoin de refaire l'accueil)
 
 ```bash
-cd token-boss && git pull && bash build.sh
+cd token-boss && git pull && bash build.sh && { pkill -f "Token Boss.app/Contents/MacOS/TokenBoss"; sleep 1; open "/Applications/Token Boss.app"; }
 ```
 
-Puis quitte et rouvre l'app. Tes réglages sont gardés.
+Avec une IA : « Mets à jour Token Boss depuis son dépôt. » Tes réglages sont rangés dans `~/Library/Application Support/Token Boss/`, hors du projet : la mise à jour n'y touche pas.
 
 **Désinstaller** : clique « Retirer » si tu as activé l'écran rabattu, quitte l'app, puis mets `/Applications/Token Boss.app` à la corbeille.
 
