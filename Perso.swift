@@ -9,6 +9,7 @@ struct Perso: Codable {
   var bosse, fini, attend: String?
   var couleurs: [String: String]?
   var tete, haut: [String]?
+  var apps: [String]?  // other AI apps the characters may appear over, as their Claude mascot
 
   func fill(_ text: String) -> String {
     let words = tics ?? []

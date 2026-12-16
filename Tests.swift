@@ -691,5 +691,7 @@ func testPerso() {
   assert(Perso.rows(p.tete, defaultHead) == defaultHead && p.problems.count == 1)
   assert(Perso().replies.count == 8 && !Perso().replies.joined().contains("{"))
   _ = try! JSONDecoder().decode(Perso.self, from: Data(contentsOf: URL(fileURLWithPath: "perso.exemple.json")))
+  assert(aiIndex("cursor com.x", extra: ["Cursor"]) == 0 && aiIndex("cursor com.x", extra: []) == nil)
+  assert(aiIndex("safari", extra: [""]) == nil && aiIndex("chatgpt", extra: ["Cursor"]) == 1)
   print("Perso OK")
 }

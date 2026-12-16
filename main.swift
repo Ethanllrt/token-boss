@@ -11,7 +11,10 @@ func frontApp() -> String {
   let app = NSWorkspace.shared.frontmostApplication
   return ((app?.localizedName ?? "") + " " + (app?.bundleIdentifier ?? "")).lowercased()
 }
-func aiIndex(_ app: String) -> Int? { names.firstIndex { app.contains($0.lowercased()) } }
+func aiIndex(_ app: String, extra: [String] = perso.apps ?? []) -> Int? {
+  names.firstIndex { app.contains($0.lowercased()) }
+    ?? (extra.contains { !$0.isEmpty && app.contains($0.lowercased()) } ? 0 : nil)
+}
 let ownerName =
   (perso.nom ?? NSFullUserName().split(separator: " ").first.map(String.init) ?? "toi").uppercased()
 var now: Double { ProcessInfo.processInfo.systemUptime }

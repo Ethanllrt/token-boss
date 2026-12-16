@@ -21,6 +21,7 @@ bash build.sh
 L'app est copiée dans `/Applications` et se trouve avec Spotlight. Elle est signée en local : sur un autre Mac, chacun la compile avec la même commande.
 
 ## Jouer
+- Une autre IA (Gemini, Cursor, Le Chat…) : ajoute le nom de son app dans `apps` de `perso.json`. La veille automatique et les tokens ne suivent que Claude Code.
 - Les mascottes n'apparaissent que quand Claude, ChatGPT ou Codex est au premier plan. Attrape-les à la souris : la place est mémorisée par application.
 - Clique sur l'IA pour la fouetter, sur ton avatar pour qu'elle riposte. Celui qui frappe reprend la vie que l'autre perd (six points chacun).
 - Cinq coups rapprochés d'un même côté donnent 8 secondes de turbo à la mascotte fouettée. Chaque coup d'une série va plus vite, jusqu'à trois fois.
@@ -64,4 +65,4 @@ La mise en veille est remplacée pendant les tests.
 ## Désinstaller
 Clique « Retirer » si tu as activé l'écran rabattu, quitte l'app, puis supprime-la de `/Applications`.
 
-Projet personnel, sans affiliation avec Anthropic ni OpenAI.
+Licence MIT. Projet personnel, sans affiliation avec Anthropic ni OpenAI.

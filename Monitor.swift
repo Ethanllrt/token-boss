@@ -204,7 +204,9 @@ extension Boss {
       guard let self else { return }
       let t = self.counter.total()
       DispatchQueue.main.async {
-        self.tokenText = "\(short(t.sent + t.written)) TOKENS"
+        // Without Claude Code there is nothing to count: show their plan instead.
+        self.tokenText =
+          t.sent + t.written > 0 ? "\(short(t.sent + t.written)) TOKENS" : perso.fill("{prix} / MOIS")
         self.ui.toolTip = "Aujourd’hui avec Claude Code : \(short(t.written)) écrits, \(short(t.sent)) envoyés, \(short(t.cached)) relus en cache."
         self.ui.needsDisplay = true
       }
