@@ -1,0 +1,182 @@
+import Cocoa
+
+final class AwakePage: NSView {
+  override var isFlipped: Bool { true }
+  var chips = [Key](), alert: Key!
+  var forget: Key!, finish: Key!, master: Key!, lid: Key!, display: Key!, floor: Key!, until: Key!, confirm: Key!
+  let picker = NSDatePicker(frame: NSRect(x: 112, y: 174, width: 90, height: 26))
+
+  override init(frame: NSRect) {
+    super.init(frame: frame)
+    alert = key("", 232, 8, 128, 26) { [weak self] in
+      prefs.set(!b.notifyEnd, forKey: "notifyEnd")
+      b.askNotifications()
+      self?.refresh()
+    }
+    master = key("OFF", 288, 52, 60, 30) {
+      if b.awakeEnd == nil { b.choose(6) } else { b.setAwake(nil) }
+    }
+    for (i, choice) in awakeChoices.enumerated() {
+      chips.append(key(choice.0, 28 + i % 4 * 82, 96 + i / 4 * 38, 76, 30) { b.choose(i) })
+    }
+    until = key("Jusqu’à…", 28 + 3 * 82, 134, 76, 30) { [weak self] in
+      guard let self else { return }
+      self.picker.isHidden.toggle()
+      self.confirm.isHidden = self.picker.isHidden
+      self.needsDisplay = true
+      if !self.picker.isHidden { self.picker.dateValue = Date() + 3600 }
+    }
+    picker.datePickerElements = .hourMinute
+    picker.datePickerStyle = .textFieldAndStepper
+    picker.isHidden = true
+    addSubview(picker)
+    confirm = key("Valider", 212, 173, 76, 28) { [weak self] in
+      guard let self else { return }
+      self.window?.makeFirstResponder(nil)
+      b.stayUntil(self.picker.dateValue)
+      self.picker.isHidden = true
+      self.confirm.isHidden = true
+    }
+    confirm.isHidden = true
+    finish = key("", 288, 208, 60, 30) { [weak self] in
+      prefs.set(!b.sleepWhenDone, forKey: "sleepWhenDone")
+      b.finishedAt = nil
+      b.watchClaude()
+      self?.refresh()
+    }
+    display = key("", 232, 281, 116, 28) {
+      prefs.set(!prefs.bool(forKey: "keepDisplay"), forKey: "keepDisplay")
+      // Re-create the assertion so the change applies to the running session.
+      if b.awakeEnd != nil { b.setAwake(b.awakeEnd, choice: b.awakeChoice) }
+      b.refreshAwake()
+    }
+    floor = key("", 232, 317, 116, 28) {
+      prefs.set([10: 20, 20: 30, 30: 50][b.batteryFloor] ?? 10, forKey: "batteryFloor")
+      if b.lidOn { b.writeLidFlag() }
+      b.refreshAwake()
+    }
+    lid = key("OFF", 288, 372, 60, 30) { b.toggleLidPreference() }
+    forget = key("Retirer", 278, 406, 70, 22) { b.forgetLid() }
+    _ = key("Réglages Batterie", 20, 482, 164, 32) {
+      NSWorkspace.shared.open(
+        URL(string: "x-apple.systempreferences:com.apple.Battery-Settings.extension")!)
+    }
+    _ = key("Quitter", 192, 482, 168, 32) { NSApp.terminate(nil) }
+  }
+  required init?(coder: NSCoder) { fatalError() }
+
+  func key(_ t: String, _ x: Int, _ y: Int, _ w: Int, _ h: Int, _ action: @escaping () -> Void)
+    -> Key
+  {
+    let k = Key(t, x, y, w, h, action)
+    addSubview(k)
+    return k
+  }
+
+  func refresh() {
+    let on = b.awakeEnd != nil
+    master.title = on ? "ON" : "OFF"
+    master.active = on
+    for (i, chip) in chips.enumerated() { chip.active = b.awakeChoice == i }
+    until.active = b.awakeChoice == awakeChoices.count
+    chips[6].title = b.sleepWhenDone ? "Auto" : "∞"  // no limit, but sleeps when Claude is done
+    alert.active = b.notifyEnd
+    alert.title = b.notifyEnd ? "Alerte fin ON" : "Alerte fin OFF"
+    alert.needsDisplay = true
+    lid.active = b.lidOn
+    finish.active = b.sleepWhenDone
+    finish.title = finish.active ? "ON" : "OFF"
+    finish.needsDisplay = true
+    lid.title = !b.lidOn ? "OFF" : sleepDisabled() ? "ON" : "…"
+    forget.isHidden = !b.lidAuthorized
+    display.active = prefs.bool(forKey: "keepDisplay")
+    display.title = display.active ? "Reste allumé" : "Peut s’éteindre"
+    floor.title = "\(b.batteryFloor) %"
+    ([master, lid, display, floor, until] + chips).forEach { $0.needsDisplay = true }
+    needsDisplay = true
+  }
+
+  override func draw(_ rect: NSRect) {
+    box(0, 0, 380, 530, 0x170e20)
+    label("GARDER ÉVEILLÉ", 20, 16, 13, lime, true)
+    box(16, 40, 348, 212, 0x26152f, 12)
+    var status = "Le Mac suit ses règles normales"
+    if let end = b.awakeEnd {
+      let f = DateFormatter()
+      f.dateFormat = "HH:mm"
+      status = end == .distantFuture ? (b.sleepWhenDone ? "Éveillé jusqu’à la fin de Claude" : "Éveillé sans limite") : "Éveillé jusqu’à \(f.string(from: end))"
+    }
+    label(status, 28, 59, 12, paper, false)
+    if picker.isHidden {
+      label("Clique une durée. Reclique pour arrêter.", 28, 176, 11, 0xbab6ce, false)
+    }
+    label("Veille quand Claude a fini", 28, 209, 13, paper, false)
+    label(b.claudeStatus, 28, 230, 11, b.claudeBusy ? gold : 0xbab6ce, false)
+    box(16, 266, 348, 90, 0x26152f, 12)
+    label("Écran (capot ouvert)", 28, 288, 12, paper, false)
+    label("Arrêt sur batterie à", 28, 324, 12, paper, false)
+    box(16, 364, 348, 70, 0x26152f, 12)
+    label("Continuer écran rabattu", 28, 374, 13, paper, false)
+    label("S’active tout de suite (4 h si rien).", 28, 396, 11, 0xbab6ce, false)
+    label(
+      b.lidAuthorized ? "Sans mot de passe désormais." : "Mot de passe demandé une seule fois.", 28,
+      412, 11, 0xbab6ce, false)
+    if let power = battery() {
+      label(
+        "Batterie \(power.percent) %  ·  \(power.plugged ? "sur secteur" : "sur batterie")", 20,
+        444, 11, lime)
+    }
+    label(
+      sleepDisabled() ? "Capot fermé : le Mac continue ✓" : "Capot fermé : le Mac se met en veille", 20,
+      461, 11, sleepDisabled() ? gold : 0xbab6ce)
+  }
+}
+
+// Pixel icons for the two tabs.
+final class TabKey: Key {
+  var icon = [String]()
+  override func draw(_ rect: NSRect) {
+    box(0, 0, bounds.width, bounds.height, active ? lime : 0x392340, 8)
+    let color = active ? ink : paper
+    let x = bounds.midX - 44
+    pixel(icon, x, 9, 2, ["#": color])
+    label(title, x + 32, 9, 12, color, false)
+  }
+}
+let bossTab = [
+  " #     # ", " ## # ## ", " ####### ", "#########", "## ### ##", "#########", " # # # # ",
+]
+let moonTab = [
+  "  ##   ####", " ##      # ", "###     #  ", "###    ####", "####       ", " #######   ", "  #####    ",
+]
+
+extension Boss {
+  func makeRoot() -> NSView {
+    final class Root: NSView { override var isFlipped: Bool { true } }
+    let root = Root(frame: NSRect(x: 0, y: 0, width: 380, height: 612))
+    root.wantsLayer = true
+    root.layer?.backgroundColor = c(0x170e20).cgColor
+    ui.setFrameOrigin(.init(x: 0, y: 46))
+    awakePage.setFrameOrigin(.init(x: 0, y: 46))
+    root.addSubview(ui)
+    root.addSubview(awakePage)
+    for (i, tab) in [("Token Boss", bossTab), ("Éveil", moonTab)].enumerated() {
+      let key = TabKey(tab.0, 16 + i * 176, 10, 172, 32) { [weak self] in self?.showTab(i) }
+      key.icon = tab.1
+      tabs.append(key)
+      root.addSubview(key)
+    }
+    showTab(prefs.integer(forKey: "tab"))
+    return root
+  }
+  func showTab(_ i: Int) {
+    prefs.set(i, forKey: "tab")
+    ui.isHidden = i != 0
+    awakePage.isHidden = i != 1
+    for (n, tab) in tabs.enumerated() {
+      tab.active = n == i
+      tab.needsDisplay = true
+    }
+    if i == 1 { awakePage.refresh() }
+  }
+}

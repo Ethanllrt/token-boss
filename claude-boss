@@ -1,0 +1,6 @@
+#!/bin/bash
+set -eu
+base="$(cd "$(dirname "$0")" && pwd)"
+export TOKEN_BOSS_BINARY="$base/Token Boss.app/Contents/MacOS/TokenBoss"
+open -g "$base/Token Boss.app"
+exec claude --settings "$base/hooks.json" "$@"

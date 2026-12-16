@@ -1,0 +1,7 @@
+{
+  "nom": "Camille",
+  "ia": "Claude",
+  "prix": "20 €",
+  "tics": ["wesh", "frr"],
+  "couleurs": { "cheveux": "#2b1d12", "reflets": "#6b4a2b", "peau": "#f2b98f", "ombrePeau": "#cf8a66", "tenue": "#1f7a5c", "ombreTenue": "#14503d", "detailTenue": "#5fd0a8" }
+}

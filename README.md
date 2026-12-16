@@ -1,0 +1,67 @@
+# Token Boss
+
+Deux mascottes en pixel art sur Claude, ChatGPT et Codex, et une veille qui attend que Claude Code ait fini. App macOS dans la barre des menus, en Swift, sans dépendance.
+
+## Installer et l'adapter avec ton IA
+Ouvre Claude Code (ou Codex) et colle :
+
+> Clone https://github.com/Ethanllrt/token-boss et installe Token Boss en le personnalisant pour moi.
+
+Il pose quelques questions (prénom, IA et abonnement, tes expressions, une photo pour l'avatar), écrit `perso.json`, compile et te montre ton perso. `CLAUDE.md` et `AGENTS.md` contiennent la marche à suivre.
+
+Pour changer à la main : `~/Library/Application Support/Token Boss/perso.json` (modèle : `perso.exemple.json`). Supprime le fichier pour revenir aux valeurs par défaut. Pour un lancement au démarrage : Réglages Système > Général > Ouverture.
+
+## Installer sans IA
+Il faut un Mac avec les outils de développement Apple (`xcode-select --install`).
+
+```bash
+bash build.sh
+```
+
+L'app est copiée dans `/Applications` et se trouve avec Spotlight. Elle est signée en local : sur un autre Mac, chacun la compile avec la même commande.
+
+## Jouer
+- Les mascottes n'apparaissent que quand Claude, ChatGPT ou Codex est au premier plan. Attrape-les à la souris : la place est mémorisée par application.
+- Clique sur l'IA pour la fouetter, sur ton avatar pour qu'elle riposte. Celui qui frappe reprend la vie que l'autre perd (six points chacun).
+- Cinq coups rapprochés d'un même côté donnent 8 secondes de turbo à la mascotte fouettée. Chaque coup d'une série va plus vite, jusqu'à trois fois.
+- Environ 4 secondes de frappe ou de dictée dans une app IA rendent de la vie, sans lire ce que tu tapes.
+- La règle « TAILLE » va de 50 à 160 %.
+
+| Raccourci | Fonction |
+| --- | --- |
+| Ctrl Option B | Masquer ou réafficher (masquer coupe le micro) |
+| Ctrl Option M | Micro : claquer des mains déclenche un coup |
+| Ctrl Option S | Bruitages |
+| Ctrl Option X | Coup manuel |
+| Ctrl Option T | Ouvrir le menu |
+
+## Claude Code
+Token Boss lit les journaux de `~/.claude/projects`, sans rien modifier et sans rien envoyer.
+
+- **Barre des menus** : `● 4 min` il travaille, `● ?` il attend ta réponse (question ou plan), `✓` fini.
+- **Alerte de fin** : son et notification. macOS demande l'autorisation une fois.
+- **Tokens du jour**, en haut du menu : envoyés (hors cache relu) plus écrits. Le détail est dans l'infobulle.
+
+## Onglet « Éveil »
+- Durées de 15 min à 8 h, **Auto** (sans limite, jusqu'à la fin de Claude) ou jusqu'à une heure choisie.
+- **Veille quand Claude a fini** (activée par défaut) : toutes les 5 minutes, l'app regarde si Claude travaille encore, commandes en cours comprises. S'il a fini, elle coupe l'éveil, puis met le Mac en veille si le capot est fermé ou si personne n'y touche depuis 2 minutes. Le journal est dans `~/Library/Logs/TokenBoss.log`.
+- **Continuer écran rabattu** : le mot de passe administrateur est demandé une fois et installe `/etc/sudoers.d/tokenboss`, qui autorise uniquement `pmset -a disablesleep 0` et `1`. Tout programme de ta session peut alors les lancer sans mot de passe. « Retirer » supprime la règle. La veille normale revient à la fin, au seuil de batterie ou si l'app se ferme. Ne range pas le Mac dans un sac pendant ce temps : il chauffe.
+
+## Limites
+- Seul Claude Code est suivi, pas le chat Claude classique ni ChatGPT.
+- Une demande d'autorisation d'outil n'est pas distinguée d'un travail en cours.
+- Une session muette depuis 30 minutes, ou une commande de plus d'une heure, ne compte plus.
+
+## Tester
+```bash
+"Token Boss.app/Contents/MacOS/TokenBoss" --test
+```
+La mise en veille est remplacée pendant les tests.
+
+## Lanceur facultatif
+`claude-boss` démarre Claude Code avec des hooks (`hooks.json`) qui animent la mascotte pour cette session.
+
+## Désinstaller
+Clique « Retirer » si tu as activé l'écran rabattu, quitte l'app, puis supprime-la de `/Applications`.
+
+Projet personnel, sans affiliation avec Anthropic ni OpenAI.

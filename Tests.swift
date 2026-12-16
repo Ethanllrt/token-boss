@@ -1,0 +1,695 @@
+import AVFoundation
+import Cocoa
+
+func save(_ name: String, _ w: Int, _ h: Int, _ draw: () -> Void) {
+  let rep = NSBitmapImageRep(
+    bitmapDataPlanes: nil, pixelsWide: w * 2, pixelsHigh: h * 2, bitsPerSample: 8,
+    samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0,
+    bitsPerPixel: 0)!
+  NSGraphicsContext.saveGraphicsState()
+  let ctx = NSGraphicsContext(bitmapImageRep: rep)!
+  let g = ctx.cgContext
+  NSGraphicsContext.current = NSGraphicsContext(cgContext: g, flipped: true)
+  g.translateBy(x: 0, y: Double(h) * 2)
+  g.scaleBy(x: 2, y: -2)
+  draw()
+  NSGraphicsContext.restoreGraphicsState()
+  try! rep.representation(using: .png, properties: [:])!.write(
+    to: URL(fileURLWithPath: name + ".png"))
+}
+func test() {
+  let d = Detector()
+  assert(!d.check(0.03, 0.01, 0, 0.14))
+  assert(d.check(0.65, 0.15, 1, 0.14))
+  assert(!d.check(0.7, 0.15, 1.1, 0.14))
+  assert(d.check(0.6, 0.12, 1.5, 0.14))
+  print("Hotkeys", b.refs.count)
+  print(bindings.map { ($0.0, keyCode($0.0, $0.1)) })
+  assert(b.refs.count == 5)
+  b.mode = 1
+  b.detect()
+  assert(b.panel.isVisible)
+  b.hideShow()
+  assert(!b.panel.isVisible)
+  b.hideShow()
+  assert(b.players.count == 2 && b.panel.ignoresMouseEvents)
+  assert(b.hint.text.isVisible && b.hint.close.isVisible)
+  b.hint.dismiss()
+  b.update()
+  assert(!b.hint.text.isVisible && !b.hint.close.isVisible)
+  b.hideShow()
+  b.hideShow()
+  assert(b.hint.text.isVisible && b.hint.close.isVisible)
+  assert(!b.listening && b.hint.text.ignoresMouseEvents && !b.hint.close.ignoresMouseEvents)
+  b.activity = "work"
+  b.until = now + 800
+  b.command(1)
+  assert(!b.visible && b.timer == nil && !b.requesting)
+  b.command(1)
+  b.activity = ""
+  b.when = now - 45
+  b.animate()
+  assert(b.timer == nil)
+  b.sound = false
+  var seen = Set<String>()
+  for _ in b.replies {
+    b.hit(target: 1)
+    seen.insert(b.line)
+  }
+  assert(seen.count == b.replies.count)
+  b.hit(target: 1)
+  assert(b.line == b.replies[0])
+  print("AI reply rotation OK")
+  if let front = NSWorkspace.shared.frontmostApplication,
+    let rect = frontWindowRect(front.processIdentifier)
+  {
+    print("Front window:", front.localizedName ?? "", rect)
+  }
+  let original = b.points
+  for i in 0...1 {
+    let win = b.players[i]
+
+    assert(!win.ignoresMouseEvents && win.isVisible)
+    let target = NSPoint(x: 150 + 260 * i, y: 260)
+    let other = b.points[1 - i]
+    func mouse(_ type: NSEvent.EventType, _ p: NSPoint) -> NSEvent {
+      let q = win.convertPoint(fromScreen: NSPoint(x: b.area.minX + p.x, y: b.area.maxY - p.y))
+      return NSEvent.mouseEvent(
+        with: type, location: q, modifierFlags: [], timestamp: now, windowNumber: win.windowNumber,
+        context: nil, eventNumber: 1, clickCount: 1, pressure: 1)!
+    }
+    let saved = b.points[i]
+    b.combo = 8
+    b.when = now
+    win.sendEvent(mouse(.leftMouseDown, saved))
+    win.sendEvent(mouse(.leftMouseDragged, NSPoint(x: saved.x + 2, y: saved.y)))
+    win.sendEvent(mouse(.leftMouseUp, saved))
+    assert(b.reverse == (i == 1) && b.points[i] == saved && b.combo == 9)
+    let before = b.when
+    win.sendEvent(mouse(.leftMouseDown, b.points[i]))
+    win.sendEvent(mouse(.leftMouseDragged, target))
+    win.sendEvent(mouse(.leftMouseUp, target))
+    assert(before == b.when)
+    assert(b.points[i] == target && b.points[1 - i] == other)
+    assert(abs(win.frame.midX - b.area.minX - target.x) < 1)
+  }
+  b.clickTarget = nil
+  print("Clicks, no hit on drag, idle timers OK")
+  b.restore()
+  assert(b.points[0].x == 150 && b.points[1].x == 410)
+  b.move(0, b.points[1], true)
+  assert(abs(b.points[0].x - b.points[1].x) >= 82)
+  for i in 0...1 {
+    b.move(i, NSPoint(x: 240 + 350 * i, y: Int(b.area.height) + 250), true)
+    assert(abs(b.points[i].y - b.lowest(b.points[i].x, i)) <= 1)
+  }
+  b.keys[9].performClick(nil)
+  for i in 0...1 {
+    assert(abs(b.points[i].y - min(b.lowest(b.points[i].x, i), b.floorY - b.foot(i))) <= 1)
+  }
+  assert(b.hint.text.frame.width == 246)
+  print("Bottom snap OK", b.area.height, b.floorY, b.points)
+  let sound = b.sound
+  b.command(5)
+  assert(b.sound != sound)
+  b.command(5)
+  assert(b.sound == sound)
+  b.sound = true
+  for combo in [1, 8] {
+    b.combo = combo
+    b.playEffect()
+    assert(b.fx?.isPlaying == true)
+    b.fx?.stop()
+  }
+  b.sound = sound
+  print("Sound switch + playback OK")
+  b.points = original
+  b.layoutPlayers()
+  b.storePlacement()
+  assert(spritePose(.init(x: 100, y: 51), 800, false) == .hang)
+  assert(spritePose(.init(x: 100, y: 380), 800, false) == .seat)
+  assert(spritePose(.init(x: 100, y: 750), 800, false) == .ground)
+  var signal = [Float](repeating: 0, count: 4800)
+  for i in 0..<4800 { signal[i] = Float(0.13 * sin(2 * Double.pi * 220 * Double(i) / 48000)) }
+  let detector = Detector()
+  assert(!detector.analyze(signal, signal.count, 48000, 0, 0.075).0)
+  signal = [Float](repeating: 0, count: 4800)
+  for i in 0..<160 { signal[i + 960] = Float(sin(Double(i * i)) * exp(-Double(i) / 45)) }
+  assert(detector.analyze(signal, signal.count, 48000, 0.2, 0.075).0)
+  assert(!detector.analyze(signal, signal.count, 48000, 0.31, 0.075).0)
+  assert(detector.analyze(signal, signal.count, 48000, 0.65, 0.075).0)
+  print("Drag, persistence, placement, audio OK")
+  save("Micro", 380, 174) {
+    box(0, 0, 380, 174, 0x20182a)
+    for i in 0...1 {
+      let x = Double(97 + i * 186)
+      sprite(1, 0, .init(x: x, y: 57), i == 0, .ground, 2, 12, 0, false, false, muted: i == 0)
+      label(i == 0 ? "MICRO OFF" : "MICRO ON", x, 110, 12, i == 0 ? lime : 0x7fdfc7, true, true)
+    }
+    let g = NSGraphicsContext.current!.cgContext
+    g.translateBy(x: 58, y: 140)
+    b.hint.text.contentView!.draw(.zero)
+    g.translateBy(x: 249, y: 0)
+    b.hint.close.contentView!.draw(.zero)
+  }
+  save("Duo", 420, 150) {
+    box(0, 0, 420, 150, 0x23152f)
+    for i in 0...2 {
+      let x = Double(70 + 140 * i)
+      sprite(
+        0, 0, .init(x: x - 33, y: 78), true, [.ground, .seat, .hang][i], 2.1, 10, 0, false, false)
+      sprite(
+        1, 0, .init(x: x + 35, y: 66), false, [.ground, .seat, .hang][i], 2.1, 10, 0, false, false)
+      label(["DEBOUT", "ASSIS", "SUSPENDUS"][i], x, 124, 11, lime, true, true)
+    }
+  }
+  b.line = "PRENDS MOINS DE TOKENS GROS DEH !"
+  b.combo = 1
+  b.when = now - 0.21
+  save("Apercu", 380, 566) {
+    b.ui.draw(b.ui.bounds)
+    let g = NSGraphicsContext.current!.cgContext
+    for v in b.ui.subviews {
+      g.saveGState()
+      g.translateBy(x: v.frame.minX, y: v.frame.minY)
+      v.draw(v.bounds)
+      g.restoreGState()
+    }
+  }
+  save("Icon", 512, 512) { appIcon() }
+  save("Eveil", 380, 576) {
+    b.choose(3)
+    b.showTab(1)
+    let root = b.awakePage.superview!
+    let g = NSGraphicsContext.current!.cgContext
+    box(0, 0, 380, 576, 0x170e20)
+    for v in root.subviews where !v.isHidden {
+      g.saveGState()
+      g.translateBy(x: v.frame.minX, y: v.frame.minY)
+      v.draw(v.bounds)
+      for k in v.subviews where !k.isHidden {
+        g.saveGState()
+        g.translateBy(x: k.frame.minX, y: k.frame.minY)
+        k.draw(k.bounds)
+        g.restoreGState()
+      }
+      g.restoreGState()
+    }
+    b.setAwake(nil)
+  }
+  save("Dodo", 100, 100) {
+    box(0, 0, 100, 100, 0x23152f)
+    b.teams[0] = Team()
+    sprite(0, 0, .init(x: 46, y: 58), true, .ground, 2.1, 100, 0, true, false)
+    snore(73, 33)
+  }
+  save("Menubar", 90, 24) {
+    box(0, 0, 90, 24, 0x000000)
+    for (i, state) in [(false, false), (true, false), (false, true)].enumerated() {
+      menuIcon(mic: state.0, awake: state.1).draw(
+        in: NSRect(x: 4 + i * 30, y: 3, width: 22, height: 18), from: .zero,
+        operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+    }
+  }
+  save("Scenes", 420, 540) {
+    for i in 0..<3 {
+      box(0, 0, 420, 180, 0x242230)
+      stage(i, 2, [0.1, 0.26, 0.35][i], [1, 4, 8][i], "ALLEZ PLUS VITE NEH !", false)
+      NSGraphicsContext.current!.cgContext.translateBy(x: 0, y: 180)
+    }
+  }
+  let narrow = NSRect(x: 20, y: 80, width: 720, height: 600)
+  for i in 0...1 {
+    b.applyWindow(narrow, i)
+    b.move(1, .init(x: 350, y: 180), true)
+    b.move(0, .init(x: i == 0 ? 100 : 620, y: 500), true)
+    b.storePlacement()
+  }
+  for frame in [narrow, NSScreen.main!.frame, narrow] {
+    for i in 0...1 {
+      b.applyWindow(frame, i)
+      assert(abs(b.points[0].x / frame.width - (i == 0 ? 100.0 : 620.0) / 720) < 0.003)
+    }
+  }
+  let teamBefore = b.teams
+  b.id = 0
+  b.teams[0] = Team()
+  for _ in 0..<4 { b.hit(target: 1) }
+  assert(b.teams[0].energy == [6, 2] && b.teams[0].trust == 0)
+  for _ in 0..<4 { b.hit(target: 0) }
+  assert(b.teams[0].energy == [2, 6])  // the attacker takes the life back
+  b.event(Notification(name: .init("local.tokenboss.prompt")))
+  assert(
+    b.teams[0].energy == [4, 6] && b.teams[0].trust == 2
+      && b.teams[1].energy == teamBefore[1].energy)
+  print("Placement and recovery OK")
+  var duel = Team(energy: [6, 0], trust: 6)
+  duel.strike(1)  // nothing left to take
+  assert(duel.energy == [6, 0])
+  duel.strike(0)
+  assert(duel.energy == [5, 1])
+  print("Life steal OK")
+  b.teams[0] = Team(energy: [6, 6], trust: 6)
+  assert(!b.teams[0].hurt)
+  b.teams[0].strike(0)
+  assert(b.teams[0].hurt)
+  for _ in 0..<3 { b.work(true) }
+  b.work(false)
+  assert(b.teams[0].energy[0] == 5)
+  b.work(true)
+  assert(!b.teams[0].hurt)
+  print("Work healing OK, mic busy now:", micBusy())
+  save("Poses", 420, 360) {
+    box(0, 0, 420, 360, 0x23152f)
+    for (row, energy) in [6, 1].enumerated() {
+      b.teams[0].energy = [energy, energy]
+      for ai in 0...1 {
+        let x = Double(105 + ai * 210)
+        let y = Double(90 + row * 180)
+        b.teams[ai] = b.teams[0]
+        b.id = ai
+        sprite(0, ai, .init(x: x - 42, y: y + 12), true, .ground, 2.1, 10, 0, false, false)
+        sprite(1, ai, .init(x: x + 42, y: y), false, .ground, 2.1, 10, 0, false, false)
+      }
+      label(row == 0 ? "EN FORME" : "ÉPUISÉS", 210, Double(148 + row * 180), 11, lime, true, true)
+    }
+  }
+  b.mode = 1
+  b.detect()
+  b.sound = false
+  b.when = now - 10
+  b.lastWhip = -100
+  b.turboUntil = 0
+  for _ in 0..<4 { b.hit(target: 0) }
+  assert(!b.turbo)
+  b.hit(target: 1)
+  for _ in 0..<4 { b.hit(target: 0) }
+  assert(!b.turbo)
+  b.hit(target: 0)
+  assert(b.turbo)
+  assert(b.turboTarget == 0)
+  b.turboUntil = 0
+  b.lastWhip = -100
+  for _ in 0..<5 { b.hit(target: 1) }
+  assert(b.turbo && b.turboTarget == 1)  // the AI whipping boosts you the same way
+  save("Fouet", 640, 620) {
+    box(0, 0, 640, 620, 0x23152f)
+    let team = b.teams[b.id]
+    b.teams[b.id] = Team(energy: [4, 2], trust: 2)
+    for (row, age) in [0.07, 0.2, 0.34].enumerated() {
+      let y = 150 + Double(row) * 200
+      let pts = [NSPoint(x: 90, y: y), NSPoint(x: 550, y: y)]
+      for i in 0...1 { sprite(i, b.id, pts[i], i == 0, .ground, 2, 10, 0, false, false) }
+      effects(pts, NSSize(width: 640, height: 620), age, 3 + row, "", false, "", reverse: row == 2)
+    }
+    b.teams[b.id] = team
+  }
+  var last = 0.0
+  for n in 1...14 {
+    b.combo = n
+    assert(b.pace >= last && b.pace <= 3)
+    last = b.pace
+  }
+  b.combo = 2
+  assert(b.pace == 1)
+  b.combo = 6
+  assert(b.pace == 2)
+  b.hideShow()
+  assert(!b.turbo && b.timer == nil)
+  b.hideShow()
+  b.id = 0
+  print("Turbo speeds up OK")
+  b.choose(2)
+  assert(b.awakeChoice == 2 && b.awakeAssertion != 0)
+  assert(abs(b.awakeEnd!.timeIntervalSinceNow - 3600) < 2)
+  b.choose(2)
+  assert(b.awakeEnd == nil && b.awakeAssertion == 0 && b.awakeTimer == nil)
+  b.choose(6)
+  assert(b.awakeEnd == .distantFuture && b.awakeTimer == nil)
+  b.setAwake(nil)
+  b.stayUntil(Date() - 60)
+  assert(b.awakeEnd!.timeIntervalSinceNow > 23 * 3600 && b.awakeChoice == awakeChoices.count)
+  b.setAwake(nil)
+  print("Awake durations OK")
+  let page = b.awakePage
+  b.showTab(1)
+  assert(b.ui.isHidden && !page.isHidden)
+  for (i, chip) in page.chips.enumerated() {
+    chip.performClick(nil)
+    assert(b.awakeChoice == i && b.awakeAssertion != 0)
+  }
+  page.master.performClick(nil)
+  assert(b.awakeEnd == nil)
+  page.until.performClick(nil)
+  assert(!page.picker.isHidden && !page.confirm.isHidden)
+  page.confirm.performClick(nil)
+  assert(b.awakeChoice == awakeChoices.count && page.picker.isHidden)
+  b.setAwake(nil)
+  let floorBefore = b.batteryFloor
+  for _ in 0..<4 { page.floor.performClick(nil) }
+  assert(b.batteryFloor == floorBefore)
+  page.display.performClick(nil)
+  page.display.performClick(nil)
+  page.lid.performClick(nil)
+  assert(b.awakeChoice == 4 && prefs.bool(forKey: "lidMode"))
+  b.setAwake(nil)
+  prefs.set(false, forKey: "lidMode")
+  b.tabs[0].performClick(nil)
+  assert(!b.ui.isHidden && page.isHidden)
+  print("Every Éveil button OK")
+  let was = b.sleepWhenDone
+  b.awakePage.finish.performClick(nil)
+  assert(b.sleepWhenDone != was && b.awakePage.finish.active == b.sleepWhenDone)
+  b.awakePage.finish.performClick(nil)
+  testClaudeFinished()
+  testSleepEndToEnd()
+  testMonitor()
+  testPerso()
+  b.showTab(1)
+  b.toggle()
+  b.toggle()
+  b.toggle()
+  assert(!b.awakePage.isHidden && b.ui.isHidden)
+  b.toggle()
+  b.showTab(0)
+  print("Menu reopens on the last tab OK")
+  b.visible = true
+  b.detect()
+  let before = b.points
+  for (name, value) in [("Petit", 0.5), ("Moyen", 1.0), ("Grand", 1.6)] {
+    b.sizer.doubleValue = value
+    b.sizer.sendAction(b.sizer.action, to: b.sizer.target)
+    let size = (name, value)
+    assert(abs(zoom - value) < 0.001)
+    for n in 0...1 {
+      let w = b.players[n]
+      assert(abs(w.frame.width - 84 * size.1) < 1.5)
+      assert(abs(w.contentView!.bounds.width - 84) < 1.5)
+      assert(abs(w.frame.midX - b.area.minX - b.points[n].x) < 1.5)
+    }
+    save("Taille-" + size.0, 420, 240) {
+      box(0, 0, 420, 240, 0x23152f)
+      let g = NSGraphicsContext.current!.cgContext
+      g.scaleBy(x: zoom, y: zoom)
+      effects(
+        [NSPoint(x: 70 / zoom, y: 190 / zoom), NSPoint(x: 340 / zoom, y: 190 / zoom)],
+        NSSize(width: 420 / zoom, height: 240 / zoom), 10, 0, "", false, "work")
+      let v = b.players[0].contentView!
+      g.saveGState()
+      g.translateBy(x: 70 / zoom - 42, y: 190 / zoom - 47)
+      v.draw(v.bounds)
+      g.restoreGState()
+    }
+  }
+  b.sizer.doubleValue = 1.27
+  assert(abs(b.sizer.doubleValue - 1.3) < 0.001)  // snaps to a notch
+  b.setSize(1)
+  assert(before.count == b.points.count)
+  print("Character size OK")
+  b.hint.dismissed = false
+  let bar = NSPoint(x: b.area.maxX - 271, y: b.area.maxY - b.floorY + 3)
+  for x in [40.0, 600, b.area.width - 250, b.area.width - 40] {
+    b.move(0, NSPoint(x: x, y: b.area.height), true)
+    assert(b.hint.text.frame.origin == bar)
+    let w = b.players[0].frame
+    assert(!w.intersects(b.hint.text.frame) && !w.intersects(b.hint.close.frame))
+  }
+  print("Shortcut bar fixed bottom-right OK")
+  b.move(1, NSPoint(x: b.area.width - 60, y: b.area.height), true)
+  let lifted = b.points[1].y
+  assert(lifted < b.floorY - b.foot(1) - 10)
+  b.hint.dismiss()
+  assert(abs(b.points[1].y - (b.floorY - b.foot(1))) <= 1)  // drops to the floor
+  b.settle { b.hint.dismissed = false }
+  assert(abs(b.points[1].y - lifted) <= 1)  // and back on top of the bar
+  print("Character follows the bar OK")
+  b.visible = true
+  for mode in 0...3 {
+    b.mode = mode
+    for outside in ["safari com.apple.safari", "finder"] {
+      testFront = outside
+      b.activity = "work"
+      b.until = now + 60
+      b.detect()
+      assert(!b.panel.isVisible && b.players.allSatisfy { !$0.isVisible } && b.watch == nil)
+      assert(!b.hint.text.isVisible)
+    }
+  }
+  b.activity = ""
+  testFront = "claude"
+  b.mode = 1
+  b.detect()
+  assert(b.panel.isVisible && b.panel.alphaValue == 0)
+  print("Hidden outside AI apps OK")
+  // Run the root script unprivileged with a fake pmset: sleep must be restored in every exit case.
+  let log = NSTemporaryDirectory() + "tokenboss.pmset.log"
+  let flag = NSTemporaryDirectory() + "tokenboss.lid.test"
+  let me = ProcessInfo.processInfo.processIdentifier
+  func runWatch(_ pid: Int32, _ seconds: Int, _ battery: String, flagPresent: Bool) -> [String] {
+    try? FileManager.default.removeItem(atPath: log)
+    if flagPresent {
+      let end = Int(Date().timeIntervalSince1970) + seconds
+      try! "\(end) 20\n".write(toFile: flag, atomically: true, encoding: .utf8)
+    } else {
+      try? FileManager.default.removeItem(atPath: flag)
+    }
+    let p = Process()
+    p.executableURL = URL(fileURLWithPath: "/bin/sh")
+    // $5 is the value in: sudo -n /usr/bin/pmset -a disablesleep N
+    let fake = "pmset() { echo '\(battery)'; }\nsudo() { echo $5 >> \(log); }\n"
+    p.arguments = ["-c", fake + lidWatch, "x", "\(pid)", flag]
+    try! p.run()
+    p.waitUntilExit()
+    assert(!FileManager.default.fileExists(atPath: flag))
+    return ((try? String(contentsOfFile: log, encoding: .utf8)) ?? "").split(separator: "\n").map(
+      String.init)
+  }
+  let ac = "AC Power; 80%; charging"
+  assert(runWatch(me, 600, ac, flagPresent: false) == ["1", "0"])
+  assert(runWatch(999_999, 600, ac, flagPresent: true) == ["1", "0"])
+  assert(runWatch(me, 1, ac, flagPresent: true) == ["1", "0"])
+  assert(runWatch(me, 600, "Battery; 15%; discharging;", flagPresent: true) == ["1", "0"])
+  // Without the rule, sudo refuses: the watchdog must say so and leave nothing behind.
+  let refused = Process()
+  refused.executableURL = URL(fileURLWithPath: "/bin/sh")
+  FileManager.default.createFile(atPath: flag, contents: nil)
+  refused.arguments = ["-c", "sudo() { return 1; }\n" + lidWatch, "x", "\(me)", flag]
+  try! refused.run()
+  refused.waitUntilExit()
+  assert(refused.terminationStatus == 3 && !FileManager.default.fileExists(atPath: flag))
+  assert(sudoersRule("a b") == nil && sudoersRule("x\nALL") == nil && sudoersRule("") == nil)
+  assert(sudoersRule("alice")!.hasPrefix("alice ALL=(root) NOPASSWD: /usr/bin/pmset -a disablesleep 0,"))
+  print("Lid mode restores sleep OK")
+  func measure(_ label: String) {
+    RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.4))
+    let start = clock()
+    let t = now
+    RunLoop.current.run(until: Date(timeIntervalSinceNow: 8))
+    print(
+      label,
+      String(
+        format: "%.3f %% CPU", 100 * Double(clock() - start) / Double(CLOCKS_PER_SEC) / (now - t)),
+      "animationTimer", b.timer != nil)
+  }
+  b.activity = ""
+  b.when = now - 60
+  b.lastCare = -100
+  b.animate()
+  measure("visible idle / mic off")
+  b.hideShow()
+  measure("hidden")
+  print("OK")
+}
+
+// Launch through Launch Services to inspect authorization under the actual bundle identity.
+func audioCheck() {
+  let state = AVCaptureDevice.authorizationStatus(for: .audio)
+  if state == .notDetermined && CommandLine.arguments.contains("--ask-mic") {
+    NSApp.activate(ignoringOtherApps: true)
+    AVCaptureDevice.requestAccess(for: .audio) { _ in DispatchQueue.main.async { audioCheck() } }
+    return
+  }
+  func finish(_ result: String) {
+    b.stop()
+    let report = "authorization=\(state.rawValue) \(result)\n"
+    try? report.write(
+      to: Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent(
+        "audio-test.txt"), atomically: true, encoding: .utf8)
+    NSApp.terminate(nil)
+  }
+  guard state == .authorized else {
+    finish("mic not started")
+    return
+  }
+  b.mode = 1
+  b.sound = false
+  b.update()
+  b.micro()
+  let cpu = clock()
+  let started = now
+  DispatchQueue.main.asyncAfter(deadline: .now() + 8) {
+    let load = 100 * Double(clock() - cpu) / Double(CLOCKS_PER_SEC) / (now - started)
+    let engine = b.mic
+    let captured = b.listening && b.meterTime > 0
+    b.activity = "work"
+    b.until = now + 90
+    b.command(1)
+    let off = b.mic == nil && engine?.isRunning == false && b.timer == nil
+    b.command(1)
+    finish("CPU=\(load) capture=\(captured) stoppedAndIdle=\(off) remainsOff=\(!b.listening)")
+  }
+}
+
+func testClaudeFinished() {
+  let now = Date()
+  let f = ISO8601DateFormatter()
+  f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+  func line(_ type: String, _ ago: Double, _ message: String) -> String {
+    "{\"type\":\"\(type)\",\"timestamp\":\"\(f.string(from: now - ago))\",\"message\":\(message)}"
+  }
+  let done = line("assistant", 400, "{\"stop_reason\":\"end_turn\"}")
+  let tool = line("assistant", 400, "{\"stop_reason\":\"tool_use\"}")
+  let prompt = line("user", 10, "{\"content\":\"salut\"}")
+  let result = line("user", 10, "{\"content\":[{\"type\":\"tool_result\",\"content\":\"[Request interrupted\"}]}")
+  let stopped = line("user", 400, "{\"content\":[{\"type\":\"text\",\"text\":\"[Request interrupted by user]\"}]}")
+  let noise = "{\"type\":\"cost-state\"}\n{broken"
+  assert(turnState(done + "\n" + noise)!.done)
+  assert(!turnState(done + "\n" + prompt)!.done)
+  assert(!turnState(tool)!.done && !turnState(result)!.done)
+  assert(turnState(stopped)!.done && turnState(noise) == nil)
+  let root = FileManager.default.temporaryDirectory.appendingPathComponent("tb-\(UUID().uuidString)")
+  try! FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+  defer { try? FileManager.default.removeItem(at: root) }
+  try! done.write(to: root.appendingPathComponent("a.jsonl"), atomically: true, encoding: .utf8)
+  // A very long last line (a screenshot) must still be read.
+  let huge = line("user", 10, "{\"content\":\"\(String(repeating: "x", count: 600_000))\"}")
+  try! (done + "\n" + huge).write(to: root.appendingPathComponent("b.jsonl"), atomically: true, encoding: .utf8)
+  let turns = claudeTurns(since: now - 3600, root: root)
+  assert(turns.count == 2 && turns.filter(\.done).count == 1)
+  let armed = now - 900
+  let finished: [Turn] = [(true, now - 400)]
+  assert(claudeFinished(finished, armed: armed, sawBusy: false, now: now))
+  assert(!claudeFinished(turns, armed: armed, sawBusy: true, now: now))  // one still runs
+  assert(!claudeFinished([(true, now - 30)], armed: armed, sawBusy: true, now: now))  // too fresh
+  assert(!claudeFinished([(true, now - 1200)], armed: armed, sawBusy: false, now: now))  // old news
+  assert(!claudeFinished([], armed: armed, sawBusy: true, now: now))
+  assert(claudeFinished(finished + [(false, now - 2000)], armed: armed, sawBusy: true, now: now))
+  print("Sleep when Claude is done OK")
+}
+
+func spin(_ seconds: Double) { RunLoop.main.run(until: Date() + seconds) }
+func logLine(_ type: String, _ message: String) -> String {
+  let f = ISO8601DateFormatter()
+  f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+  return "{\"type\":\"\(type)\",\"timestamp\":\"\(f.string(from: Date()))\",\"message\":\(message)}\n"
+}
+// The app's own timer and decision, on a fake session; only the last "sleep" call is replaced.
+func testSleepEndToEnd() {
+  assert(hasClaudeCommand("   00:12 /bin/zsh -c source /u/.claude/shell-snapshots/s.sh"))
+  assert(!hasClaudeCommand("03:10:00 /bin/zsh -c source /u/.claude/shell-snapshots/s.sh"))
+  assert(!hasClaudeCommand("   00:12 /bin/zsh -l"))
+  let real = (claudeProjects, checkEvery, quietBeforeSleep, commandRunning, userAway, putToSleep, sleepDelay, noteFile)
+  let root = FileManager.default.temporaryDirectory.appendingPathComponent("tb-e2e-\(UUID().uuidString)")
+  try! FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+  noteFile = root.appendingPathComponent("log.txt")
+  watchInTests = true
+  defer {
+    (claudeProjects, checkEvery, quietBeforeSleep, commandRunning, userAway, putToSleep, sleepDelay, noteFile) = real
+    watchInTests = false
+    try? FileManager.default.removeItem(at: root)
+  }
+  // First on this Mac's real sessions: Claude is running this very test, or was just now.
+  checkEvery = 1
+  putToSleep = {}
+  b.choose(2)
+  spin(2)
+  print("Sessions réelles : Claude travaille =", b.claudeBusy, "| commande en cours =", commandRunning())
+  b.setAwake(nil)
+
+  var slept = 0, command = false, away = true
+  claudeProjects = root
+  quietBeforeSleep = 2
+  sleepDelay = 0.2
+  commandRunning = { command }
+  userAway = { away }
+  putToSleep = { slept += 1 }
+  let file = root.appendingPathComponent("s.jsonl")
+  func write(_ text: String) { try! text.write(to: file, atomically: true, encoding: .utf8) }
+  let working = logLine("assistant", "{\"stop_reason\":\"tool_use\"}")
+  write(working)
+  b.choose(5)
+  spin(3.5)
+  assert(b.awakeEnd != nil && b.claudeBusy && slept == 0)  // working: stays awake
+  command = true
+  write(working + logLine("assistant", "{\"stop_reason\":\"end_turn\"}"))
+  spin(4)
+  assert(b.awakeEnd != nil && slept == 0)  // reply over but a command still runs
+  command = false
+  spin(2)
+  assert(b.awakeEnd == nil && b.claudeTimer == nil && slept == 1 && b.finishedAt != nil)
+  // Same ending with someone at the Mac: normal sleep rules return, nothing is forced.
+  away = false
+  write(working)
+  b.choose(5)
+  spin(1.5)
+  write(working + logLine("assistant", "{\"stop_reason\":\"end_turn\"}"))
+  spin(5)
+  assert(b.awakeEnd == nil && slept == 1)
+  assert((try! String(contentsOf: noteFile, encoding: .utf8)).contains("mise en veille"))
+  print("Sleep end to end OK")
+}
+
+func testMonitor() {
+  let root = FileManager.default.temporaryDirectory.appendingPathComponent("tb-mon-\(UUID().uuidString)")
+  try! FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+  let real = (settleDelay, announceEnd)
+  var alerts = [String]()
+  settleDelay = 1
+  announceEnd = { alerts.append($0) }
+  defer {
+    (settleDelay, announceEnd) = real
+    try? FileManager.default.removeItem(at: root)
+  }
+  let file = root.appendingPathComponent("s.jsonl")
+  func write(_ text: String) { try! text.write(to: file, atomically: false, encoding: .utf8) }
+  let m = ClaudeMonitor()
+  m.start(root)
+  assert(m.state == .idle && m.badge.text.isEmpty)
+  write(logLine("user", "{\"content\":\"salut\"}"))
+  spin(5)
+  assert(m.state == .working && m.badge.text.contains("min"))
+  write(logLine("assistant", "{\"stop_reason\":\"tool_use\",\"content\":[{\"type\":\"tool_use\",\"name\":\"AskUserQuestion\"}]}"))
+  spin(5)
+  assert(m.state == .waiting && alerts.isEmpty)
+  write(logLine("assistant", "{\"stop_reason\":\"end_turn\"}"))
+  spin(6)
+  assert(m.state == .done && alerts.count == 1)
+  spin(2)
+  assert(alerts.count == 1)
+  m.stop()
+
+  let usage = "{\"id\":\"a\",\"usage\":{\"input_tokens\":10,\"output_tokens\":5,\"cache_creation_input_tokens\":100,\"cache_read_input_tokens\":1000}}"
+  let counter = TokenCounter()
+  write(logLine("assistant", usage) + logLine("assistant", usage))
+  assert(counter.total(root: root) == (110, 5, 1000))  // same reply twice counts once
+  write(logLine("assistant", usage) + logLine("assistant", usage)
+    + logLine("assistant", usage.replacingOccurrences(of: "\"a\"", with: "\"b\"")) + "{\"half")
+  assert(counter.total(root: root) == (220, 10, 2000))
+  assert(short(999) == "999" && short(84_000) == "84 k" && short(1_250_000) == "1.2 M")
+  let start = Date()
+  let real2 = TokenCounter().total()
+  print("Vrais tokens du jour : envoyés \(short(real2.sent)), écrits \(short(real2.written)), cache \(short(real2.cached)) en \(String(format: "%.2f", -start.timeIntervalSinceNow)) s")
+  print("Monitor, alert and tokens OK")
+}
+
+func testPerso() {
+  let json = "{\"nom\":\"Camille\",\"tics\":[\"wesh\",\"frr\"],\"prix\":\"9 €\",\"couleurs\":{\"tenue\":\"#1f7a5c\",\"inconnu\":\"x\"},\"tete\":[\"trop court\"]}"
+  let p = try! JSONDecoder().decode(Perso.self, from: Data(json.utf8))
+  assert(p.replies[0] == "Ouais, t’abuses de moi, wesh.")
+  assert(p.shouts.contains("JE PAIE 9 € PAR MOIS WESH !") && p.status("done") == "C’EST LIVRÉ, FRR !")
+  assert(p.palette(palette)["p"] == 0x1f7a5c)
+  assert(Perso.rows(p.tete, defaultHead) == defaultHead && p.problems.count == 1)
+  assert(Perso().replies.count == 8 && !Perso().replies.joined().contains("{"))
+  _ = try! JSONDecoder().decode(Perso.self, from: Data(contentsOf: URL(fileURLWithPath: "perso.exemple.json")))
+  print("Perso OK")
+}

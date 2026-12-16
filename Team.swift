@@ -1,0 +1,60 @@
+import Cocoa
+import CoreGraphics
+
+struct Team {
+  var energy = [6, 6]
+  var trust = 4
+  // Life steal: whoever lands the hit takes back what the other one loses.
+  mutating func strike(_ member: Int) {
+    if energy[member] > 0 { energy[1 - member] = min(6, energy[1 - member] + 1) }
+    energy[member] = max(0, energy[member] - 1)
+    trust = max(0, trust - 1)
+  }
+  mutating func cooperate() {
+    energy = energy.map { min(6, $0 + 2) }
+    trust = min(6, trust + 2)
+  }
+  var hurt: Bool { energy.contains { $0 < 6 } || trust < 6 }
+  var mood: String { trust <= 1 ? "Tendue" : trust >= 5 ? "Complice" : "Tranquille" }
+}
+
+extension Boss {
+  func cooperate(_ ai: Int) {
+    guard visible else { return }
+    teams[ai].cooperate()
+    if ai == id {
+      lastCare = now
+      scene.needsDisplay = true
+      animate()
+    }
+  }
+  func configureReturn() {
+    guard CGPreflightListenEventAccess() else {
+      _ = CGRequestListenEventAccess()
+      notice = "Autorise le suivi des entrées, puis reclique."
+      update()
+      return
+    }
+    prefs.set(true, forKey: "returnHealing")
+    startReturn()
+  }
+  func startReturn() {
+    guard returnMonitor == nil, visible, detected, prefs.bool(forKey: "returnHealing"),
+      CGPreflightListenEventAccess()
+    else { return }
+    returnMonitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] event in
+      guard let self, [36, 76].contains(event.keyCode), !event.isARepeat,
+        event.modifierFlags.intersection([.shift, .option, .control]).isEmpty,
+        let name = NSWorkspace.shared.frontmostApplication?.localizedName?.lowercased(),
+        let ai = names.firstIndex(where: { name.contains($0.lowercased()) })
+      else { return }
+      self.cooperate(ai)
+    }
+  }
+  func stopReturn() {
+    if let monitor = returnMonitor {
+      NSEvent.removeMonitor(monitor)
+      returnMonitor = nil
+    }
+  }
+}
