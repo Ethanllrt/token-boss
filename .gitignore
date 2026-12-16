@@ -4,3 +4,4 @@ audio-test.txt
 fix.py
 __pycache__/
 .DS_Store
+*.webloc
