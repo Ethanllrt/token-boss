@@ -3,9 +3,9 @@
 Deux mascottes en pixel art sur Claude, ChatGPT et Codex, et une veille qui attend que Claude Code ait fini. App macOS dans la barre des menus, en Swift, sans dépendance.
 
 ## Installer et l'adapter avec ton IA
-Décompresse `Token-Boss.zip`, ouvre le dossier dans Claude Code (ou Codex) et écris :
+Ouvre Claude Code (ou Codex) et colle :
 
-> Installe Token Boss et personnalise-le pour moi.
+> Clone https://github.com/Ethanllrt/token-boss et installe Token Boss en le personnalisant pour moi.
 
 Il pose quelques questions (prénom, IA et abonnement, tes expressions, une photo pour l'avatar), écrit `perso.json`, compile et te montre ton perso. `CLAUDE.md` et `AGENTS.md` contiennent la marche à suivre.
 
