@@ -49,11 +49,11 @@ final class Scene: NSView {
 class Console: NSView {
   override var isFlipped: Bool { true }
   override func draw(_ rect: NSRect) {
-    box(0, 0, 380, 566, 0x170e20)
+    box(0, 0, 380, 566, 0x170e20, 0, 0.3)
     label("TOKEN BOSS", 20, 16, 24, paper, false)
     box(228, 20, 131, 22, lime, 6)
     label(b.tokenText, 293, 24, 11, ink, true, true)
-    box(16, 56, 348, 152, 0x30193c, 12)
+    glass(16, 56, 348, 152)
     for x in stride(from: 28, to: 360, by: 16) {
       for y in stride(from: 68, to: 204, by: 16) { box(Double(x), Double(y), 2, 2, 0x593060) }
     }
@@ -106,7 +106,7 @@ class Key: NSButton {
   @objc func go() { actionBlock() }
   override func draw(_ rect: NSRect) {
     let on = active != isHighlighted
-    box(0, 0, bounds.width, bounds.height, on ? accent : 0x392340, 7)
+    if on { box(0, 0, bounds.width, bounds.height, accent, 7) } else { glass(0, 0, bounds.width, bounds.height, 7, 0.11) }
     label(title, bounds.midX, bounds.midY - 8, 12, on ? ink : paper, false, true)
   }
 }

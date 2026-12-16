@@ -727,6 +727,20 @@ func testAccueil() {
   let w = Accueil()
   var finished = 0
   w.done = { finished += 1 }
+  let realRun = claudeRun
+  claudeRun = "test -f photo.png && printf '%s' 'ok {\\\"couleurs\\\":{\\\"tenue\\\":\\\"#112233\\\"}}'"
+  w.drawAvatar()
+  assert(w.message.stringValue.contains("photo"))  // no picture yet: nothing is sent
+  w.photo.image = NSImage(size: NSSize(width: 2000, height: 1000), flipped: false) { NSColor.red.setFill(); $0.fill(); return true }
+  w.drawAvatar()
+  spin(4)
+  assert(readAvatar(w.answer.string)?.couleurs?["tenue"] == "#112233" && w.drawButton.isEnabled)
+  claudeRun = realRun
+  w.suggestLines()
+  assert(w.aiLines.string.contains("\n") && !w.myLines.string.isEmpty)
+  w.answer.string = ""
+  w.aiLines.string = ""
+  w.myLines.string = ""
   w.finish()
   assert(finished == 0 && w.message.stringValue.contains("prénom") && !FileManager.default.fileExists(atPath: persoFile.path))
   w.name.stringValue = "Sarah"

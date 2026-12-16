@@ -97,9 +97,9 @@ final class AwakePage: NSView {
   }
 
   override func draw(_ rect: NSRect) {
-    box(0, 0, 380, 530, 0x170e20)
+    box(0, 0, 380, 530, 0x170e20, 0, 0.3)
     label("GARDER ÉVEILLÉ", 20, 16, 13, lime, true)
-    box(16, 40, 348, 212, 0x26152f, 12)
+    glass(16, 40, 348, 212)
     var status = "Le Mac suit ses règles normales"
     if let end = b.awakeEnd {
       let f = DateFormatter()
@@ -112,10 +112,10 @@ final class AwakePage: NSView {
     }
     label("Veille quand Claude a fini", 28, 209, 13, paper, false)
     label(b.claudeStatus, 28, 230, 11, b.claudeBusy ? gold : 0xbab6ce, false)
-    box(16, 266, 348, 90, 0x26152f, 12)
+    glass(16, 266, 348, 90)
     label("Écran (capot ouvert)", 28, 288, 12, paper, false)
     label("Arrêt sur batterie à", 28, 324, 12, paper, false)
-    box(16, 364, 348, 70, 0x26152f, 12)
+    glass(16, 364, 348, 70)
     label("Continuer écran rabattu", 28, 374, 13, paper, false)
     label("S’active tout de suite (4 h si rien).", 28, 396, 11, 0xbab6ce, false)
     label(
@@ -136,7 +136,7 @@ final class AwakePage: NSView {
 final class TabKey: Key {
   var icon = [String]()
   override func draw(_ rect: NSRect) {
-    box(0, 0, bounds.width, bounds.height, active ? lime : 0x392340, 8)
+    if active { box(0, 0, bounds.width, bounds.height, lime, 8) } else { glass(0, 0, bounds.width, bounds.height, 8, 0.11) }
     let color = active ? ink : paper
     let x = bounds.midX - 44
     pixel(icon, x, 9, 2, ["#": color])
@@ -155,7 +155,7 @@ extension Boss {
     final class Root: NSView { override var isFlipped: Bool { true } }
     let root = Root(frame: NSRect(x: 0, y: 0, width: 380, height: 612))
     root.wantsLayer = true
-    root.layer?.backgroundColor = c(0x170e20).cgColor
+    root.addSubview(glassBackground(root.bounds))
     ui.setFrameOrigin(.init(x: 0, y: 46))
     awakePage.setFrameOrigin(.init(x: 0, y: 46))
     root.addSubview(ui)

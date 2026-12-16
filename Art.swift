@@ -17,6 +17,12 @@ func box(
   if r == 0 { return NSRect(x: x, y: y, width: w, height: h).fill(using: .sourceOver) }
   NSBezierPath(roundedRect: NSRect(x: x, y: y, width: w, height: h), xRadius: r, yRadius: r).fill()
 }
+// A frosted card: a light veil and a bright edge over the blurred glass.
+func glass(_ x: Double, _ y: Double, _ w: Double, _ h: Double, _ r: Double = 12, _ veil: Double = 0.07) {
+  box(x, y, w, h, 0xffffff, r, veil)
+  c(0xffffff, 0.16).setStroke()
+  NSBezierPath(roundedRect: NSRect(x: x + 0.5, y: y + 0.5, width: w - 1, height: h - 1), xRadius: r, yRadius: r).stroke()
+}
 func label(
   _ str: String, _ x: Double, _ y: Double, _ size: Double, _ color: Int, _ mono: Bool = true,
   _ centered: Bool = false

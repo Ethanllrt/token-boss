@@ -1,4 +1,5 @@
 import Cocoa
+import UniformTypeIdentifiers
 
 // First launch: nothing runs until the person has said who they are and which AI they use.
 // The answers become perso.json, then the app restarts with them.
@@ -42,12 +43,59 @@ func avatarImage(_ avatar: Perso) -> NSImage {
   return image
 }
 
+// "Claude Code draws it": the photo goes to the person's own AI, only when they click.
+var claudeRun = "PATH=\"$HOME/.local/bin:/opt/homebrew/bin:$PATH\"; exec claude -p \"$1\" --allowedTools Read"
+
+func drawWithClaude(_ photo: NSImage, done: @escaping (String?) -> Void) {
+  let folder = FileManager.default.temporaryDirectory.appendingPathComponent("tb-photo-\(UUID().uuidString)")
+  // 768 px is plenty for a 19 pixel wide head, and costs far fewer tokens than the original.
+  let scale = min(1, 768 / max(photo.size.width, photo.size.height, 1))
+  let size = NSSize(width: photo.size.width * scale, height: photo.size.height * scale)
+  let small = NSImage(size: size, flipped: false) { photo.draw(in: $0); return true }
+  guard let tiff = small.tiffRepresentation,
+    let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]),
+    (try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)) != nil,
+    (try? png.write(to: folder.appendingPathComponent("photo.png"))) != nil
+  else { return done(nil) }
+  let run = Process()
+  let out = Pipe()
+  run.executableURL = URL(fileURLWithPath: "/bin/zsh")
+  run.arguments = ["-lc", claudeRun, "tokenboss", avatarPrompt() + "\nLa photo est le fichier photo.png du dossier courant."]
+  run.currentDirectoryURL = folder
+  run.standardInput = FileHandle.nullDevice
+  run.standardOutput = out
+  run.standardError = FileHandle.nullDevice
+  DispatchQueue.global(qos: .userInitiated).async {
+    var answer: String?
+    if (try? run.run()) != nil {
+      DispatchQueue.global().asyncAfter(deadline: .now() + 240) { if run.isRunning { run.terminate() } }
+      let data = out.fileHandleForReading.readDataToEndOfFile()
+      run.waitUntilExit()
+      if run.terminationStatus == 0 { answer = String(decoding: data, as: UTF8.self) }
+    }
+    try? FileManager.default.removeItem(at: folder)
+    DispatchQueue.main.async { done(answer) }
+  }
+}
+
+// Real glass behind a window or panel: whatever is behind shows through, blurred.
+func glassBackground(_ frame: NSRect) -> NSVisualEffectView {
+  let glass = NSVisualEffectView(frame: frame)
+  glass.material = .hudWindow
+  glass.blendingMode = .behindWindow
+  glass.state = .active
+  glass.autoresizingMask = [.width, .height]
+  return glass
+}
+
 final class Accueil: NSObject {
   let window = NSWindow(
-    contentRect: NSRect(x: 0, y: 0, width: 760, height: 560), styleMask: [.titled],
+    contentRect: NSRect(x: 0, y: 0, width: 760, height: 660), styleMask: [.titled, .fullSizeContentView],
     backing: .buffered, defer: false)
-  let name = NSTextField(), other = NSTextField(), plan = NSTextField(), price = NSTextField()
-  let words = NSTextField(), callsMe = NSTextField(), iCall = NSTextField()
+  let name = NSTextField(), other = NSTextField()
+  let plan = NSComboBox(), price = NSComboBox(), words = NSComboBox(), callsMe = NSComboBox(), iCall = NSComboBox()
+  let photo = NSImageView()
+  let drawButton = NSButton()
   let ai = NSPopUpButton()
   let paid = NSSegmentedControl(labels: ["Gratuit", "Abonnement"], trackingMode: .selectOne, target: nil, action: nil)
   let aiLines = NSTextView(), myLines = NSTextView(), answer = NSTextView()
@@ -59,10 +107,13 @@ final class Accueil: NSObject {
     window.title = "Bienvenue dans Token Boss"
     window.isReleasedWhenClosed = false
     window.appearance = NSAppearance(named: .darkAqua)
+    window.titlebarAppearsTransparent = true
+    window.isMovableByWindowBackground = true
     let root = window.contentView!
+    root.addSubview(glassBackground(root.bounds))
     var y = 0.0
     func put(_ view: NSView, _ x: Double, _ w: Double, _ h: Double) {
-      view.frame = NSRect(x: x, y: 560 - y - h, width: w, height: h)
+      view.frame = NSRect(x: x, y: 660 - y - h, width: w, height: h)
       root.addSubview(view)
       y += h + 6
     }
@@ -89,7 +140,13 @@ final class Accueil: NSObject {
       put(NSButton(title: text, target: self, action: action), x, w, 30)
     }
 
-    y = 16
+    plan.addItems(withObjectValues: ["Pro", "Plus", "Max 5x", "Max 20x", "Team", "Étudiant"])
+    price.addItems(withObjectValues: ["8 €", "20 €", "23 €", "100 €", "200 €"])
+    callsMe.addItems(withObjectValues: ["chef", "bro", "patron", "cheffe", "poto", "maître"])
+    iCall.addItems(withObjectValues: ["mon reuf", "frérot", "stagiaire", "la machine", "boss", "ma star"])
+    words.addItems(withObjectValues: ["wesh, frr", "neh, deh", "hein, oh", "tah, wallah", "bref, voilà"])
+
+    y = 40
     title("1. Ton prénom *", 30)
     field(name, "Camille", 30)
     title("2. Ton IA *", 30)
@@ -98,35 +155,90 @@ final class Accueil: NSObject {
     field(other, "Si « Autre » : le nom de l’application", 30)
     title("3. Ton abonnement *", 30)
     put(paid, 30, 340, 26)
-    field(plan, "Lequel ? (Pro, Plus, Max…)", 30)
-    field(price, "Prix par mois (20 €)", 30)
-    title("4. Vos surnoms", 30)
-    field(callsMe, "Comment ton IA t’appelle (chef, bro…)", 30)
-    field(iCall, "Comment tu appelles ton IA (mon reuf…)", 30)
-    field(words, "Deux expressions à toi (wesh, frr)", 30)
+    field(plan, "Lequel ? Choisis ou écris", 30)
+    field(price, "Prix par mois : choisis ou écris", 30)
+    title("4. Vos surnoms (choisis ou écris)", 30)
+    field(callsMe, "Comment ton IA t’appelle", 30)
+    field(iCall, "Comment tu appelles ton IA", 30)
+    field(words, "Deux expressions à toi", 30)
 
-    y = 16
+    y = 40
     title("5. Ton perso (facultatif)", 390)
-    title("Copie la demande, colle-la à ton IA avec ta photo,", 390)
-    button("Copier la demande", #selector(copyPrompt), 390, 160)
-    title("puis colle sa réponse ici :", 390)
-    area(answer, 390, 54)
-    button("Voir mon perso", #selector(showAvatar), 390, 160)
+    photo.isEditable = true  // accepts a dragged picture
+    photo.imageFrameStyle = .grayBezel
+    photo.imageScaling = .scaleProportionallyUpOrDown
+    put(photo, 390, 110, 120)
+    y -= 126
     avatar.image = avatarImage(Perso())
-    put(avatar, 390, 110, 120)
-    title("6. Répliques à toi (facultatif, une par ligne)", 390)
+    put(avatar, 620, 110, 120)
+    y -= 126
+    put(NSTextField(labelWithString: "← ta photo"), 506, 100, 18)
+    put(NSTextField(labelWithString: "ton perso →"), 530, 90, 18)
+    y += 78
+    button("Choisir ma photo…", #selector(choosePhoto), 390, 160)
+    y -= 36
+    drawButton.title = "Dessiner via Claude"
+    drawButton.bezelStyle = .rounded
+    drawButton.target = self
+    drawButton.action = #selector(drawAvatar)
+    put(drawButton, 560, 170, 30)
+    title("Autre IA : copie, joins ta photo, colle ici sa réponse.", 390)
+    button("Copier la demande", #selector(copyPrompt), 390, 160)
+    y -= 36
+    button("Voir mon perso", #selector(showAvatar), 560, 170)
+    area(answer, 390, 44)
+    title("6. Répliques (facultatif, une par ligne)", 390)
+    button("Me proposer des répliques", #selector(suggestLines), 390, 210)
     title("Ce que ton IA te répond :", 390)
-    area(aiLines, 390, 34)
+    area(aiLines, 390, 56)
     title("Ce que tu lui lances :", 390)
-    area(myLines, 390, 34)
+    area(myLines, 390, 56)
 
-    y = 514
+    y = 614
     button("Quitter", #selector(quit), 30, 90)
     message.textColor = .systemOrange
-    message.frame = NSRect(x: 130, y: 20, width: 460, height: 18)
+    message.frame = NSRect(x: 130, y: 20, width: 470, height: 18)
     root.addSubview(message)
-    y = 514
+    y = 614
     button("C’est parti !", #selector(finish), 610, 120)
+  }
+
+  @objc func choosePhoto() {
+    let panel = NSOpenPanel()
+    panel.allowedContentTypes = [.image]
+    panel.message = "Choisis la photo à transformer en perso"
+    if panel.runModal() == .OK, let url = panel.url { photo.image = NSImage(contentsOf: url) }
+  }
+  @objc func drawAvatar() {
+    guard let picture = photo.image else {
+      message.stringValue = "Mets d’abord ta photo dans le cadre."
+      return
+    }
+    drawButton.isEnabled = false
+    message.stringValue = "Claude Code dessine… (ta photo part chez Anthropic, sur ton abonnement)"
+    drawWithClaude(picture) { [weak self] reply in
+      guard let self else { return }
+      self.drawButton.isEnabled = true
+      guard let reply, readAvatar(reply) != nil else {
+        self.message.stringValue = "Claude Code n’a pas répondu : utilise « Copier la demande »."
+        return
+      }
+      self.answer.string = reply
+      self.showAvatar()
+    }
+  }
+  // Ready-made lines built from what they have typed so far, to edit freely.
+  @objc func suggestLines() {
+    var p = Perso()
+    p.surnom = callsMe.stringValue.isEmpty ? nil : callsMe.stringValue
+    p.surnomIA = iCall.stringValue.isEmpty ? nil : iCall.stringValue
+    p.nom = name.stringValue.isEmpty ? nil : name.stringValue
+    p.prix = price.stringValue.isEmpty ? nil : price.stringValue
+    p.gratuit = paid.selectedSegment == 0
+    let two = words.stringValue.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+    if !two.isEmpty { p.tics = two }
+    aiLines.string = p.replies.joined(separator: "\n")
+    myLines.string = p.shouts.map { $0.prefix(1) + $0.dropFirst().lowercased() }.joined(separator: "\n")
   }
 
   func show() {
