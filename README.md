@@ -7,11 +7,17 @@ Ouvre Claude Code (ou Codex) et colle :
 
 > Clone https://github.com/Ethanllrt/token-boss et installe Token Boss en le personnalisant pour moi.
 
-Il compile l'app. Au premier lancement, un accueil obligatoire demande prénom, IA, abonnement, surnoms, avatar et répliques. Glisse ta photo dans le cadre : « Dessiner via Claude » (Claude Code) la transforme en perso, ou copie la demande pour une autre IA.
+Il compile l'app. Au premier lancement, un accueil obligatoire demande prénom, IA, abonnement, surnoms, avatar et répliques. Glisse ta photo dans le cadre : « Dessiner via <ton IA> » la transforme en perso et « Répliques écrites par <ton IA> » les adapte à vos surnoms. Claude Code (et Codex pour ChatGPT) répondent directement ; pour les autres, l’app copie la demande et ouvre ton IA.
 
 Pour changer à la main : `~/Library/Application Support/Token Boss/perso.json` (modèle : `perso.exemple.json`). Supprime le fichier pour revenir aux valeurs par défaut. Pour un lancement au démarrage : Réglages Système > Général > Ouverture.
 
 ## Installer sans IA
+Ton IA ne peut pas lancer de commandes (ChatGPT ou Gemini dans le navigateur) ? Colle ceci dans l’app Terminal :
+
+```bash
+git clone https://github.com/Ethanllrt/token-boss && cd token-boss && bash build.sh && open "/Applications/Token Boss.app"
+```
+
 Il faut un Mac avec les outils de développement Apple (`xcode-select --install`).
 
 ```bash

@@ -689,7 +689,7 @@ func testPerso() {
   let p = try! JSONDecoder().decode(Perso.self, from: Data(json.utf8))
   assert(p.replies[0] == "Ouais, t’abuses de moi, Camille.")
   assert(p.shouts.contains("JE PAIE 9 € PAR MOIS WESH !") && p.status("done") == "C’EST LIVRÉ, FRR !")
-  assert(p.palette(palette)["p"] == 0x1f7a5c)
+  assert(p.palette(palette)["p"] == 0x1f7a5c && p.repliquesIA == nil)
   assert(Perso.rows(p.tete, defaultHead) == defaultHead && p.problems.count == 1)
   assert(Perso().replies.count == 8 && !Perso().replies.joined().contains("{"))
   _ = try! JSONDecoder().decode(Perso.self, from: Data(contentsOf: URL(fileURLWithPath: "perso.exemple.json")))
@@ -727,20 +727,37 @@ func testAccueil() {
   let w = Accueil()
   var finished = 0
   w.done = { finished += 1 }
-  let realRun = claudeRun
-  claudeRun = "test -f photo.png && printf '%s' 'ok {\\\"couleurs\\\":{\\\"tenue\\\":\\\"#112233\\\"}}'"
+  let real2 = (aiCommands, openSite, NSPasteboard.general.string(forType: .string))
+  var opened = [String]()
+  openSite = { opened.append($0) }
   w.drawAvatar()
   assert(w.message.stringValue.contains("photo"))  // no picture yet: nothing is sent
   w.photo.image = NSImage(size: NSSize(width: 2000, height: 1000), flipped: false) { NSColor.red.setFill(); $0.fill(); return true }
   w.drawAvatar()
+  assert(w.message.stringValue.contains("Choisis"))  // no AI chosen yet
+  w.ai.selectItem(withTitle: "Claude")
+  w.aiChanged()
+  assert(w.drawButton.title == "Dessiner via Claude" && w.linesButton.title.hasSuffix("Claude"))
+  w.iCall.stringValue = "Gégé"
+  assert(w.linesPrompt().contains("« Gégé »"))
+  aiCommands["Claude"] = "test -f photo.png && printf '%s' 'ok {\"couleurs\":{\"tenue\":\"#112233\"}}'"
+  w.drawAvatar()
   spin(4)
-  assert(readAvatar(w.answer.string)?.couleurs?["tenue"] == "#112233" && w.drawButton.isEnabled)
-  claudeRun = realRun
-  w.suggestLines()
-  assert(w.aiLines.string.contains("\n") && !w.myLines.string.isEmpty)
-  w.answer.string = ""
+  assert(w.drawButton.isEnabled && opened.isEmpty)
+  aiCommands["Claude"] = "printf '%s' '{\"repliquesIA\":[\"Oui cheffe\"],\"cris\":[\"Vite Gégé\"]}'"
+  w.writeLines()
+  spin(4)
+  assert(w.aiLines.string == "Oui cheffe" && w.myLines.string == "Vite Gégé")
+  w.ai.selectItem(withTitle: "Gemini")  // no command line: copy and open their AI
+  w.writeLines()
+  assert(opened == ["https://gemini.google.com/app"] && w.message.stringValue.contains("copiée"))
+  (aiCommands, openSite) = (real2.0, real2.1)
+  NSPasteboard.general.clearContents()
+  if let old = real2.2 { NSPasteboard.general.setString(old, forType: .string) }
   w.aiLines.string = ""
   w.myLines.string = ""
+  w.iCall.stringValue = ""
+  w.ai.selectItem(at: 0)
   w.finish()
   assert(finished == 0 && w.message.stringValue.contains("prénom") && !FileManager.default.fileExists(atPath: persoFile.path))
   w.name.stringValue = "Sarah"
@@ -752,8 +769,8 @@ func testAccueil() {
   w.callsMe.stringValue = "cheffe"
   w.iCall.stringValue = "Gégé"
   w.answer.string = "Voici : ```json\n{\"couleurs\":{\"tenue\":\"#1f7a5c\"}}\n```"
-  w.showAvatar()
-  assert(palette["p"] == 0xa13293)  // a preview changes nothing
+  w.useAnswer()
+  assert(palette["p"] == 0xa13293 && w.answer.string.isEmpty)  // a preview changes nothing
   let view = w.window.contentView!
   let shot = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
   view.cacheDisplay(in: view.bounds, to: shot)
@@ -761,7 +778,7 @@ func testAccueil() {
   w.finish()
   let p = try! JSONDecoder().decode(Perso.self, from: Data(contentsOf: persoFile))
   assert(finished == 1 && p.nom == "Sarah" && p.apps == ["gemini"] && p.gratuit == false)
-  assert(p.palette(palette)["p"] == 0x1f7a5c)
+  assert(p.palette(palette)["p"] == 0x1f7a5c && p.repliquesIA == nil)
   assert(p.replies[0].contains("cheffe") && p.shouts[0].contains("GÉGÉ"))
   w.paid.selectedSegment = 0
   w.finish()

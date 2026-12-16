@@ -43,24 +43,41 @@ func avatarImage(_ avatar: Perso) -> NSImage {
   return image
 }
 
-// "Claude Code draws it": the photo goes to the person's own AI, only when they click.
-var claudeRun = "PATH=\"$HOME/.local/bin:/opt/homebrew/bin:$PATH\"; exec claude -p \"$1\" --allowedTools Read"
+// "Ask my AI": only on their click, with their own account. These AIs have a command line tool
+// that can answer the app directly; for the others (or without the tool) they copy and paste.
+private let codexCommand =
+  "if [ -f photo.png ]; then exec codex exec --skip-git-repo-check -i photo.png -- \"$1\"; else exec codex exec --skip-git-repo-check -- \"$1\"; fi"
+var aiCommands = [
+  "Claude": "exec claude -p \"$1\" --allowedTools Read",
+  // shortcut: written from Codex's documentation, never run here; any failure falls back to copy/paste.
+  "ChatGPT": codexCommand, "Codex": codexCommand,
+]
+let aiSites = [
+  "Claude": "https://claude.ai/new", "ChatGPT": "https://chatgpt.com/", "Codex": "https://chatgpt.com/",
+  "Gemini": "https://gemini.google.com/app", "Le Chat": "https://chat.mistral.ai/chat",
+  "Perplexity": "https://www.perplexity.ai/",
+]
+var openSite: (String) -> Void = { if let url = URL(string: $0) { NSWorkspace.shared.open(url) } }
 
-func drawWithClaude(_ photo: NSImage, done: @escaping (String?) -> Void) {
-  let folder = FileManager.default.temporaryDirectory.appendingPathComponent("tb-photo-\(UUID().uuidString)")
-  // 768 px is plenty for a 19 pixel wide head, and costs far fewer tokens than the original.
-  let scale = min(1, 768 / max(photo.size.width, photo.size.height, 1))
-  let size = NSSize(width: photo.size.width * scale, height: photo.size.height * scale)
-  let small = NSImage(size: size, flipped: false) { photo.draw(in: $0); return true }
-  guard let tiff = small.tiffRepresentation,
-    let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]),
-    (try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)) != nil,
-    (try? png.write(to: folder.appendingPathComponent("photo.png"))) != nil
+func askAI(_ ai: String, _ prompt: String, photo: NSImage?, done: @escaping (String?) -> Void) {
+  guard let command = aiCommands[ai] else { return done(nil) }
+  let folder = FileManager.default.temporaryDirectory.appendingPathComponent("tb-ia-\(UUID().uuidString)")
+  guard (try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)) != nil
   else { return done(nil) }
+  if let photo {
+    // 768 px is plenty for a 19 pixel wide head, and costs far fewer tokens than the original.
+    let scale = min(1, 768 / max(photo.size.width, photo.size.height, 1))
+    let size = NSSize(width: photo.size.width * scale, height: photo.size.height * scale)
+    let small = NSImage(size: size, flipped: false) { photo.draw(in: $0); return true }
+    guard let tiff = small.tiffRepresentation,
+      let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]),
+      (try? png.write(to: folder.appendingPathComponent("photo.png"))) != nil
+    else { return done(nil) }
+  }
   let run = Process()
   let out = Pipe()
   run.executableURL = URL(fileURLWithPath: "/bin/zsh")
-  run.arguments = ["-lc", claudeRun, "tokenboss", avatarPrompt() + "\nLa photo est le fichier photo.png du dossier courant."]
+  run.arguments = ["-lc", "PATH=\"$HOME/.local/bin:/opt/homebrew/bin:$PATH\"; " + command, "tokenboss", prompt]
   run.currentDirectoryURL = folder
   run.standardInput = FileHandle.nullDevice
   run.standardOutput = out
@@ -95,7 +112,8 @@ final class Accueil: NSObject {
   let name = NSTextField(), other = NSTextField()
   let plan = NSComboBox(), price = NSComboBox(), words = NSComboBox(), callsMe = NSComboBox(), iCall = NSComboBox()
   let photo = NSImageView()
-  let drawButton = NSButton()
+  let drawButton = NSButton(), linesButton = NSButton()
+  private var drawn: Perso?
   let ai = NSPopUpButton()
   let paid = NSSegmentedControl(labels: ["Gratuit", "Abonnement"], trackingMode: .selectOne, target: nil, action: nil)
   let aiLines = NSTextView(), myLines = NSTextView(), answer = NSTextView()
@@ -151,6 +169,8 @@ final class Accueil: NSObject {
     field(name, "Camille", 30)
     title("2. Ton IA *", 30)
     ai.addItems(withTitles: ["Choisis…"] + aiChoices)
+    ai.target = self
+    ai.action = #selector(aiChanged)
     put(ai, 30, 340, 26)
     field(other, "Si « Autre » : le nom de l’application", 30)
     title("3. Ton abonnement *", 30)
@@ -177,18 +197,21 @@ final class Accueil: NSObject {
     y += 78
     button("Choisir ma photo…", #selector(choosePhoto), 390, 160)
     y -= 36
-    drawButton.title = "Dessiner via Claude"
     drawButton.bezelStyle = .rounded
     drawButton.target = self
     drawButton.action = #selector(drawAvatar)
     put(drawButton, 560, 170, 30)
-    title("Autre IA : copie, joins ta photo, colle ici sa réponse.", 390)
-    button("Copier la demande", #selector(copyPrompt), 390, 160)
+    title("Si l’app l’a copié : colle chez ton IA, puis sa réponse ici.", 390)
+    button("Copier la demande", #selector(copyDrawing), 390, 160)
     y -= 36
-    button("Voir mon perso", #selector(showAvatar), 560, 170)
+    button("Utiliser la réponse", #selector(useAnswer), 560, 170)
     area(answer, 390, 44)
     title("6. Répliques (facultatif, une par ligne)", 390)
-    button("Me proposer des répliques", #selector(suggestLines), 390, 210)
+    linesButton.bezelStyle = .rounded
+    linesButton.target = self
+    linesButton.action = #selector(writeLines)
+    put(linesButton, 390, 260, 30)
+    aiChanged()
     title("Ce que ton IA te répond :", 390)
     area(aiLines, 390, 56)
     title("Ce que tu lui lances :", 390)
@@ -209,36 +232,84 @@ final class Accueil: NSObject {
     panel.message = "Choisis la photo à transformer en perso"
     if panel.runModal() == .OK, let url = panel.url { photo.image = NSImage(contentsOf: url) }
   }
+  private var chosenAI: String? {
+    let i = ai.indexOfSelectedItem - 1
+    guard i >= 0 else { return nil }
+    let typed = other.stringValue.trimmingCharacters(in: .whitespaces)
+    return aiChoices[i] == "Autre" ? (typed.isEmpty ? "Autre" : typed) : aiChoices[i]
+  }
+  @objc func aiChanged() {
+    let who = chosenAI == "Autre" || chosenAI == nil ? "mon IA" : chosenAI!
+    drawButton.title = "Dessiner via \(who)"
+    linesButton.title = "Répliques écrites par \(who)"
+  }
+
+  // The lines follow the nicknames and expressions typed so far.
+  func linesPrompt() -> String {
+    let value = { (f: NSTextField, empty: String) in f.stringValue.isEmpty ? empty : f.stringValue }
+    return """
+      Écris des répliques drôles et courtes pour une petite app : mon IA et moi, en personnages, on se taquine.
+      Moi : prénom \(value(name, "non donné")). Mon IA m’appelle « \(value(callsMe, value(name, "toi"))) ».
+      Mon IA : \(chosenAI ?? "une IA"). Je l’appelle « \(value(iCall, chosenAI ?? "l’IA")) ».
+      Mes expressions : \(value(words, "aucune")). Abonnement : \(paid.selectedSegment == 0 ? "gratuit" : value(price, "inconnu") + " par mois").
+      Utilise ces surnoms et ces expressions. 45 caractères maximum par réplique.
+      Réponds uniquement avec ce JSON :
+      {"repliquesIA": [8 répliques que mon IA me dit], "cris": [6 répliques que je lance à mon IA]}
+      """
+  }
+
+  private func ask(_ prompt: String, photo picture: NSImage?, button: NSButton) {
+    guard let who = chosenAI else {
+      message.stringValue = "Choisis d’abord ton IA (case 2)."
+      return
+    }
+    button.isEnabled = false
+    message.stringValue = "\(who) travaille… (envoyé à ton compte, sur ton abonnement)"
+    askAI(who, prompt, photo: picture) { [weak self] reply in
+      guard let self else { return }
+      button.isEnabled = true
+      if let reply, self.apply(reply) { return }
+      // No answer possible from here: hand them the request and open their AI.
+      self.copy(prompt)
+      if let site = aiSites[who] { openSite(site) }
+      self.message.stringValue = "Demande copiée : colle-la dans \(who)\(picture == nil ? "" : " avec ta photo"), puis sa réponse ici."
+    }
+  }
   @objc func drawAvatar() {
     guard let picture = photo.image else {
       message.stringValue = "Mets d’abord ta photo dans le cadre."
       return
     }
-    drawButton.isEnabled = false
-    message.stringValue = "Claude Code dessine… (ta photo part chez Anthropic, sur ton abonnement)"
-    drawWithClaude(picture) { [weak self] reply in
-      guard let self else { return }
-      self.drawButton.isEnabled = true
-      guard let reply, readAvatar(reply) != nil else {
-        self.message.stringValue = "Claude Code n’a pas répondu : utilise « Copier la demande »."
-        return
-      }
-      self.answer.string = reply
-      self.showAvatar()
-    }
+    ask(avatarPrompt() + "\nLa photo est jointe, ou dans le fichier photo.png du dossier courant.", photo: picture, button: drawButton)
   }
-  // Ready-made lines built from what they have typed so far, to edit freely.
-  @objc func suggestLines() {
-    var p = Perso()
-    p.surnom = callsMe.stringValue.isEmpty ? nil : callsMe.stringValue
-    p.surnomIA = iCall.stringValue.isEmpty ? nil : iCall.stringValue
-    p.nom = name.stringValue.isEmpty ? nil : name.stringValue
-    p.prix = price.stringValue.isEmpty ? nil : price.stringValue
-    p.gratuit = paid.selectedSegment == 0
-    let two = words.stringValue.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
-    if !two.isEmpty { p.tics = two }
-    aiLines.string = p.replies.joined(separator: "\n")
-    myLines.string = p.shouts.map { $0.prefix(1) + $0.dropFirst().lowercased() }.joined(separator: "\n")
+  @objc func writeLines() { ask(linesPrompt(), photo: nil, button: linesButton) }
+
+  // A drawing, lines, or both: whatever the answer holds is used.
+  @discardableResult func apply(_ reply: String) -> Bool {
+    guard let found = readAvatar(reply) else { return false }
+    var used = false
+    if found.couleurs != nil || found.tete != nil || found.haut != nil {
+      drawn = found
+      avatar.image = avatarImage(found)
+      used = true
+    }
+    if let lines = found.repliquesIA, !lines.isEmpty {
+      aiLines.string = lines.joined(separator: "\n")
+      used = true
+    }
+    if let lines = found.cris, !lines.isEmpty {
+      myLines.string = lines.joined(separator: "\n")
+      used = true
+    }
+    if used { message.stringValue = found.problems.joined(separator: " · ") }
+    return used
+  }
+  @objc func useAnswer() {
+    if apply(answer.string) {
+      answer.string = ""
+    } else {
+      message.stringValue = "Je ne trouve ni dessin ni répliques dans cette réponse."
+    }
   }
 
   func show() {
@@ -247,18 +318,13 @@ final class Accueil: NSObject {
     window.makeKeyAndOrderFront(nil)
   }
 
-  @objc func copyPrompt() {
+  private func copy(_ text: String) {
     NSPasteboard.general.clearContents()
-    NSPasteboard.general.setString(avatarPrompt(), forType: .string)
-    message.stringValue = "Copié. Colle-le dans ton IA avec ta photo."
+    NSPasteboard.general.setString(text, forType: .string)
   }
-  @objc func showAvatar() {
-    guard let found = readAvatar(answer.string) else {
-      message.stringValue = "Je ne trouve pas de dessin dans cette réponse."
-      return
-    }
-    avatar.image = avatarImage(found)
-    message.stringValue = found.problems.joined(separator: " · ")
+  @objc func copyDrawing() {
+    copy(avatarPrompt())
+    message.stringValue = "Copié. Colle-le dans ton IA avec ta photo."
   }
   @objc func quit() { NSApp.terminate(nil) }
 
@@ -275,14 +341,15 @@ final class Accueil: NSObject {
     if paid.selectedSegment < 0 || (paid.selectedSegment == 1 && text(price) == nil) {
       missing.append("ton abonnement")
     }
-    if !answer.string.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && readAvatar(answer.string) == nil {
+    // A pasted answer they did not click on still counts.
+    if !answer.string.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !apply(answer.string) {
       missing.append("une réponse d’IA lisible (ou vide la case)")
     }
     if !missing.isEmpty {
       message.stringValue = "Il manque : " + missing.joined(separator: ", ") + "."
       return nil
     }
-    var p = readAvatar(answer.string).map { Perso(couleurs: $0.couleurs, tete: $0.tete, haut: $0.haut) } ?? Perso()
+    var p = drawn.map { Perso(couleurs: $0.couleurs, tete: $0.tete, haut: $0.haut) } ?? Perso()
     p.nom = text(name)
     p.ia = aiChoices[chosen] == "Autre" ? text(other) : aiChoices[chosen]
     if chosen > 2 { p.apps = [p.ia!.lowercased()] }
