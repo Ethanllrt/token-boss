@@ -127,6 +127,8 @@ class Boss: NSObject, NSApplicationDelegate {
   var whips = 0, lastWhip = -100.0, turboUntil = 0.0, turboTarget = 0
   var awakeEnd: Date?, awakeChoice: Int?, awakeAssertion: UInt32 = 0, workAssertion: UInt32 = 0, awakeTimer: Timer?
   var lidFlag = "", tabs = [TabKey]()
+  let details = TokenDetails(frame: NSRect(x: 0, y: 0, width: 380, height: 566))
+  var countKey: NSButton!
   let sizer = NSSlider()
   var claudeTimer: Timer?, claudeBusy = false, sawBusy = false, armedAt = Date()
   var finishedAt: Date?, lastCheck: Date?
@@ -186,6 +188,14 @@ class Boss: NSObject, NSApplicationDelegate {
       self, selector: #selector(popClosed), name: NSPopover.didCloseNotification, object: pop)
     pop.appearance = NSAppearance(named: .darkAqua)
     ui.addSubview(demo)
+    // Invisible, over the day's count.
+    countKey = NSButton(frame: NSRect(x: 228, y: 18, width: 132, height: 36))
+    countKey.isTransparent = true
+    countKey.toolTip = "Voir le détail par projet"
+    countKey.setAccessibilityLabel("Détail des tokens par projet")
+    countKey.target = self
+    countKey.action = #selector(openDetails)
+    ui.addSubview(countKey)
     for (i, s) in (["Auto"] + names).enumerated() {
       add(s, 20 + i * 86, 242, 81, 30) {
         self.mode = i
@@ -269,6 +279,9 @@ class Boss: NSObject, NSApplicationDelegate {
       audioCheck()
       return
     }
+    details.isHidden = true
+    details.close = { [weak self] in self?.showDetails(false) }
+    ui.addSubview(details)  // last: it covers the menu while open
     if !testing { startMonitor() }
     // No answers yet: the welcome comes first, and nothing else until it is filled.
     if !testing && (CommandLine.arguments.contains("--accueil") || !FileManager.default.fileExists(atPath: persoFile.path)) {
@@ -300,11 +313,17 @@ class Boss: NSObject, NSApplicationDelegate {
     } else {
       refreshAwake()
       refreshTokens()
+      showDetails(false)
       showTab(prefs.integer(forKey: "tab"))
       pop.show(relativeTo: status.button!.bounds, of: status.button!, preferredEdge: .minY)
     }
     animate()
   }
+  func showDetails(_ on: Bool) {
+    details.isHidden = !on
+    demo.isHidden = on
+  }
+  @objc func openDetails() { showDetails(true) }
   @objc func resize() {
     setSize((sizer.doubleValue * 10).rounded() / 10)
     ui.needsDisplay = true

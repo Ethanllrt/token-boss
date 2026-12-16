@@ -704,6 +704,35 @@ func testMonitor() {
   assert(counter.total(root: root) == (220, 10, 2000))
   assert(short(999) == "999" && short(84_000) == "84 k" && short(1_250_000) == "1.2 M")
   assert(exact(6_312_450).filter(\.isNumber) == "6312450" && exact(6_312_450).count == 9)
+  // Per project: a folder keeps its name, a chat without folder takes its title.
+  assert(projectName("/Users/a/site/.claude/worktrees/x", "t") == "site")
+  assert(projectName("/x/scratch-workspaces/y", "Mon titre") == "Mon titre")
+  let other = root.appendingPathComponent("t")
+  try! FileManager.default.createDirectory(at: other.appendingPathComponent("subagents"), withIntermediateDirectories: true)
+  let split = TokenCounter()
+  try! ("{\"type\":\"custom-title\",\"customTitle\":\"Mon titre\"}\n" + logLine("assistant", usage.replacingOccurrences(of: "\"a\"", with: "\"t\"")))
+    .write(to: root.appendingPathComponent("t.jsonl"), atomically: true, encoding: .utf8)
+  try! logLine("assistant", usage.replacingOccurrences(of: "\"a\"", with: "\"u\""))
+    .write(to: other.appendingPathComponent("subagents/x.jsonl"), atomically: true, encoding: .utf8)
+  _ = split.total(root: root)
+  let mine = split.byProject().first { $0.name == "Mon titre" }
+  assert(mine?.sent == 220 && mine?.written == 10)  // the helper agent counts with its chat
+  let all = split.total(root: root)
+  assert(split.byProject().reduce(0) { $0 + $1.sent + $1.written } == all.sent + all.written)
+  // Clicking the count opens the detail, "Retour" closes it.
+  b.countKey.performClick(nil)
+  assert(!b.details.isHidden && b.demo.isHidden)
+  b.details.close()
+  assert(b.details.isHidden && !b.demo.isHidden)
+  let counted = TokenCounter()
+  _ = counted.total()
+  b.details.rows = counted.byProject()
+  print("Projets du jour :", b.details.rows.map { "\($0.name) \(short($0.sent + $0.written))" }.joined(separator: " | "))
+  let shot = b.details.bitmapImageRepForCachingDisplay(in: b.details.bounds)!
+  b.details.isHidden = false
+  b.details.cacheDisplay(in: b.details.bounds, to: shot)
+  b.details.isHidden = true
+  try! shot.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: "Details.png"))
   let start = Date()
   let real2 = TokenCounter().total()
   print("Vrais tokens du jour : envoyés \(short(real2.sent)), écrits \(short(real2.written)), cache \(short(real2.cached)) en \(String(format: "%.2f", -start.timeIntervalSinceNow)) s")

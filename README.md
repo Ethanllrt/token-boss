@@ -52,7 +52,7 @@ Token Boss lit les journaux de `~/.claude/projects`, sans rien modifier et sans 
 - **Temps** : `● 30 min · ≈5 restantes`. L’estimation vient de la durée de tes anciennes tâches, ce n’est qu’un ordre d’idée.
 - **Alerte de fin** : son et notification. macOS demande l’autorisation une fois.
 - **Pendant qu’il travaille**, le Mac ne s’endort pas tout seul. À la fin, avec « Veille quand Claude a fini », il se met en veille si le capot est fermé ou si personne n’y touche depuis 5 minutes (jamais pendant une vidéo ou un appel). Capot fermé pendant le travail : il faut l’option « Continuer écran rabattu ».
-- **Tokens du jour**, en haut du menu, en chiffres complets : depuis minuit, envoyés plus écrits par Claude Code sur ce Mac (le cache relu n’est pas compté). Le détail est dans l’infobulle.
+- **Tokens du jour**, en haut du menu, en chiffres complets : depuis minuit, envoyés plus écrits par Claude Code sur ce Mac (le cache relu n’est pas compté). Clique sur le chiffre : le détail par projet (ou par conversation quand il n’y a pas de dossier).
 
 ## Onglet « Éveil »
 - Durées de 15 min à 8 h, **Auto** (sans limite, jusqu'à la fin de Claude) ou jusqu'à une heure choisie.

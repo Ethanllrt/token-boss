@@ -225,11 +225,23 @@ final class ClaudeMonitor {
 final class TokenCounter {
   private var day = Date.distantPast
   private var offsets = [String: UInt64]()
-  private var messages = [String: (sent: Int, written: Int, cached: Int)]()
+  private var messages = [String: (sent: Int, written: Int, cached: Int, session: String)]()
+  private var titles = [String: String](), folders = [String: String]()
+
+  // The same figures as total(), split by project, biggest first. Call total() before.
+  func byProject() -> [ProjectTokens] {
+    var found = [String: ProjectTokens]()
+    for m in messages.values {
+      let name = projectName(folders[m.session], titles[m.session])
+      let old = found[name] ?? (name, 0, 0, 0)
+      found[name] = (name, old.sent + m.sent, old.written + m.written, old.cached + m.cached)
+    }
+    return found.values.filter { $0.sent + $0.written > 0 }.sorted { $0.sent + $0.written > $1.sent + $1.written }
+  }
 
   func total(root: URL = claudeProjects, now: Date = Date()) -> (sent: Int, written: Int, cached: Int) {
     let today = Calendar.current.startOfDay(for: now)
-    if today != day { (day, offsets, messages) = (today, [:], [:]) }
+    if today != day { (day, offsets, messages, titles, folders) = (today, [:], [:], [:], [:]) }
     let stamp = ISO8601DateFormatter()
     stamp.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
     let files = FileManager.default.enumerator(at: root, includingPropertiesForKeys: [.contentModificationDateKey])
@@ -243,7 +255,15 @@ final class TokenCounter {
       let data = handle.readDataToEndOfFile()
       guard let end = data.lastIndex(of: 10) else { continue }  // keep a half-written line for later
       offsets[url.path, default: 0] += UInt64(end - data.startIndex + 1)
+      // A helper agent's log (<session>/subagents/x.jsonl) counts for its conversation.
+      let session = url.path.components(separatedBy: "/subagents/")[0].replacingOccurrences(of: ".jsonl", with: "")
       for line in data[...end].split(separator: 10) {
+        let isTitle = line.starts(with: Data("{\"type\":\"custom-title\"".utf8)) || line.starts(with: Data("{\"type\":\"ai-title\"".utf8))
+        if isTitle || (folders[session] == nil && line.range(of: Data("\"cwd\"".utf8)) != nil) {
+          let d = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any]
+          if let title = (d?["customTitle"] ?? d?["aiTitle"]) as? String { titles[session] = title }
+          if folders[session] == nil { folders[session] = d?["cwd"] as? String }
+        }
         guard line.range(of: Data("\"usage\"".utf8)) != nil,
           let d = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any],
           let at = (d["timestamp"] as? String).flatMap(stamp.date(from:)), at >= today,
@@ -254,7 +274,7 @@ final class TokenCounter {
         // One reply is logged on several lines: keyed by its id, it counts once.
         messages[id] = (
           n("input_tokens") + n("cache_creation_input_tokens"), n("output_tokens"),
-          n("cache_read_input_tokens"))
+          n("cache_read_input_tokens"), session)
       }
     }
     return messages.values.reduce((0, 0, 0)) { ($0.0 + $1.sent, $0.1 + $1.written, $0.2 + $1.cached) }
@@ -329,11 +349,13 @@ extension Boss {
     tokenQueue.async { [weak self] in
       guard let self else { return }
       let t = self.counter.total()
+      let projects = self.counter.byProject()
       DispatchQueue.main.async {
         // Without Claude Code there is nothing to count: show their plan instead.
         self.tokenText =
           t.sent + t.written > 0 ? exact(t.sent + t.written) : perso.gratuit == true ? "GRATUIT" : perso.fill("{prix} / MOIS")
-        self.tokenNote = t.sent + t.written > 0 ? "TOKENS AUJOURD’HUI" : ""
+        self.tokenNote = t.sent + t.written > 0 ? "TOKENS AUJOURD’HUI ›" : ""
+        self.details.rows = projects
         self.ui.toolTip = "Depuis minuit, avec Claude Code sur ce Mac : \(exact(t.written)) tokens écrits + \(exact(t.sent)) envoyés. Non comptés : \(exact(t.cached)) relus en cache."
         self.ui.needsDisplay = true
       }
