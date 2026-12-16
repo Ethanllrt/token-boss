@@ -265,6 +265,13 @@ func short(_ n: Int) -> String {
   n < 1000 ? "\(n)"
     : n < 1_000_000 ? "\(n / 1000) k" : String(format: "%.1f M", Double(n) / 1_000_000)
 }
+// Every digit, so nobody has to wonder whether it is millions or billions.
+func exact(_ n: Int) -> String {
+  let f = NumberFormatter()
+  f.numberStyle = .decimal
+  f.locale = Locale(identifier: "fr_FR")
+  return f.string(from: n as NSNumber) ?? "\(n)"
+}
 let tokenQueue = DispatchQueue(label: "tokens", qos: .utility)
 
 extension Boss {
@@ -325,8 +332,9 @@ extension Boss {
       DispatchQueue.main.async {
         // Without Claude Code there is nothing to count: show their plan instead.
         self.tokenText =
-          t.sent + t.written > 0 ? "\(short(t.sent + t.written)) TOKENS" : perso.gratuit == true ? "GRATUIT" : perso.fill("{prix} / MOIS")
-        self.ui.toolTip = "Aujourd’hui avec Claude Code : \(short(t.written)) écrits, \(short(t.sent)) envoyés, \(short(t.cached)) relus en cache."
+          t.sent + t.written > 0 ? exact(t.sent + t.written) : perso.gratuit == true ? "GRATUIT" : perso.fill("{prix} / MOIS")
+        self.tokenNote = t.sent + t.written > 0 ? "TOKENS AUJOURD’HUI" : ""
+        self.ui.toolTip = "Depuis minuit, avec Claude Code sur ce Mac : \(exact(t.written)) tokens écrits + \(exact(t.sent)) envoyés. Non comptés : \(exact(t.cached)) relus en cache."
         self.ui.needsDisplay = true
       }
     }

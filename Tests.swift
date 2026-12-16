@@ -703,6 +703,7 @@ func testMonitor() {
     + logLine("assistant", usage.replacingOccurrences(of: "\"a\"", with: "\"b\"")) + "{\"half")
   assert(counter.total(root: root) == (220, 10, 2000))
   assert(short(999) == "999" && short(84_000) == "84 k" && short(1_250_000) == "1.2 M")
+  assert(exact(6_312_450).filter(\.isNumber) == "6312450" && exact(6_312_450).count == 9)
   let start = Date()
   let real2 = TokenCounter().total()
   print("Vrais tokens du jour : envoyés \(short(real2.sent)), écrits \(short(real2.written)), cache \(short(real2.cached)) en \(String(format: "%.2f", -start.timeIntervalSinceNow)) s")

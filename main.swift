@@ -53,6 +53,7 @@ class Console: NSView {
     label("TOKEN BOSS", 20, 16, 24, paper, false)
     box(228, 20, 131, 22, lime, 6)
     label(b.tokenText, 293, 24, 11, ink, true, true)
+    label(b.tokenNote, 293, 44, 8, lime, true, true)
     glass(16, 56, 348, 152)
     for x in stride(from: 28, to: 360, by: 16) {
       for y in stride(from: 68, to: 204, by: 16) { box(Double(x), Double(y), 2, 2, 0x593060) }
@@ -147,7 +148,7 @@ class Boss: NSObject, NSApplicationDelegate {
   lazy var hint = Hint()
   var accueil: Accueil?
   let monitor = ClaudeMonitor(), counter = TokenCounter()
-  var tokenText = "TOKENS"
+  var tokenText = "TOKENS", tokenNote = ""
   var listening: Bool { mic?.isRunning == true }
   var area = NSRect.zero, offset = NSPoint.zero, points = [NSPoint.zero, NSPoint.zero],
     players = [NSPanel](), drag: Int?
