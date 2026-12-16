@@ -587,9 +587,13 @@ func logLine(_ type: String, _ message: String) -> String {
 }
 // The app's own timer and decision, on a fake session; only the last "sleep" call is replaced.
 func testSleepEndToEnd() {
-  assert(hasClaudeCommand("   00:12 /bin/zsh -c source /u/.claude/shell-snapshots/s.sh"))
-  assert(!hasClaudeCommand("03:10:00 /bin/zsh -c source /u/.claude/shell-snapshots/s.sh"))
-  assert(!hasClaudeCommand("   00:12 /bin/zsh -l"))
+  let shell = "/bin/zsh -c source /u/.claude/shell-snapshots/s.sh"
+  assert(hasClaudeCommand("  10 1 0.0 00:12 \(shell)"))
+  assert(!hasClaudeCommand("  10 1 0.0 03:10:00 \(shell)"))  // an idle server, after an hour
+  assert(hasClaudeCommand("  10 1 0.0 03:10:00 \(shell)\n  11 10 180.0 03:09:00 blender -b"))  // a long render
+  assert(!hasClaudeCommand("  10 1 90.0 00:12 /bin/zsh -l"))
+  let realScreen = screenHeld
+  screenHeld = { false }
   let real = (claudeProjects, checkEvery, quietBeforeSleep, commandRunning, userAway, putToSleep, sleepDelay, noteFile)
   let root = FileManager.default.temporaryDirectory.appendingPathComponent("tb-e2e-\(UUID().uuidString)")
   try! FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
@@ -597,6 +601,7 @@ func testSleepEndToEnd() {
   watchInTests = true
   defer {
     (claudeProjects, checkEvery, quietBeforeSleep, commandRunning, userAway, putToSleep, sleepDelay, noteFile) = real
+    screenHeld = realScreen
     watchInTests = false
     try? FileManager.default.removeItem(at: root)
   }
@@ -645,11 +650,15 @@ func testMonitor() {
   let root = FileManager.default.temporaryDirectory.appendingPathComponent("tb-mon-\(UUID().uuidString)")
   try! FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
   let real = (settleDelay, announceEnd)
+  let realCommand = commandRunning
+  var command = false
+  commandRunning = { command }
   var alerts = [String]()
   settleDelay = 1
   announceEnd = { alerts.append($0) }
   defer {
     (settleDelay, announceEnd) = real
+    commandRunning = realCommand
     try? FileManager.default.removeItem(at: root)
   }
   let file = root.appendingPathComponent("s.jsonl")
@@ -668,7 +677,23 @@ func testMonitor() {
   assert(m.state == .done && alerts.count == 1)
   spin(2)
   assert(alerts.count == 1)
+  // The reply is over but a command goes on: still working, no alert yet.
+  var ended = 0
+  m.finished = { ended += 1 }
+  command = true
+  write(logLine("user", "{\"content\":\"lance le rendu\"}") + logLine("assistant", "{\"stop_reason\":\"end_turn\"}"))
+  spin(8)
+  assert(m.state == .working && alerts.count == 1 && m.badge.text.contains("min"))
+  command = false
+  m.evaluate()
+  spin(3)
+  assert(m.state == .done && alerts.count == 2 && ended == 1)
   m.stop()
+  assert(timeLeft(120, [60, 300, 600, 900]) == 480 && timeLeft(700, [60, 300, 600, 900]) == nil)
+  let asked = logLine("user", "{\"content\":\"salut\"}")
+  assert(promptTime(asked + logLine("user", "{\"content\":[{\"type\":\"tool_result\"}]}")) == promptTime(asked))
+  let old = "{\"type\":\"user\",\"timestamp\":\"2026-12-16T10:00:00.000Z\",\"message\":{\"content\":\"a\"}}\n{\"type\":\"assistant\",\"timestamp\":\"2026-12-16T10:05:00.000Z\",\"message\":{\"stop_reason\":\"end_turn\"}}"
+  assert(taskDurations(old) == [300])
 
   let usage = "{\"id\":\"a\",\"usage\":{\"input_tokens\":10,\"output_tokens\":5,\"cache_creation_input_tokens\":100,\"cache_read_input_tokens\":1000}}"
   let counter = TokenCounter()

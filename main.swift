@@ -124,7 +124,7 @@ class Boss: NSObject, NSApplicationDelegate {
   var lastCare = -100.0, voiced = 0.0, lastVoice = -100.0
   var following = false
   var whips = 0, lastWhip = -100.0, turboUntil = 0.0, turboTarget = 0
-  var awakeEnd: Date?, awakeChoice: Int?, awakeAssertion: UInt32 = 0, awakeTimer: Timer?
+  var awakeEnd: Date?, awakeChoice: Int?, awakeAssertion: UInt32 = 0, workAssertion: UInt32 = 0, awakeTimer: Timer?
   var lidFlag = "", tabs = [TabKey]()
   let sizer = NSSlider()
   var claudeTimer: Timer?, claudeBusy = false, sawBusy = false, armedAt = Date()

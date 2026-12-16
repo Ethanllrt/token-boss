@@ -1,4 +1,5 @@
 import Cocoa
+import IOKit.pwr_mgt
 import UserNotifications
 
 // Live state of Claude Code, for the menu bar and the "Claude a fini" alert. macOS tells us when
@@ -30,12 +31,79 @@ func tail(_ url: URL, _ bytes: UInt64) -> String {
   return String(decoding: handle.readDataToEndOfFile(), as: UTF8.self)
 }
 
+// When the person last asked for something: tool results and background notices are not them.
+func promptTime(_ text: String) -> Date? {
+  for line in text.split(separator: "\n").reversed() where line.contains("\"type\":\"user\"") {
+    if let at = humanPrompt(line) { return at }
+  }
+  return nil
+}
+private let logStamp: ISO8601DateFormatter = {
+  let f = ISO8601DateFormatter()
+  f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+  return f
+}()
+private func humanPrompt(_ line: Substring) -> Date? {
+  guard let d = (try? JSONSerialization.jsonObject(with: Data(line.utf8))) as? [String: Any],
+    d["type"] as? String == "user", d["isMeta"] as? Bool != true,
+    let message = d["message"] as? [String: Any]
+  else { return nil }
+  let first = (message["content"] as? [[String: Any]])?.first
+  guard let said = message["content"] as? String ?? (first?["type"] as? String == "tool_result" ? nil : first?["text"] as? String ?? (first == nil ? nil : "image")),
+    !said.hasPrefix("<task-notification"), !said.hasPrefix("[Request interrupted"), !said.hasPrefix("<local-command")
+  else { return nil }
+  return (d["timestamp"] as? String).flatMap(logStamp.date(from:))
+}
+
+// How long past requests took, from the person's message to the final answer.
+func taskDurations(_ text: String) -> [Double] {
+  var start: Date?, end: Date?, found = [Double]()
+  func close() {
+    if let start, let end, end.timeIntervalSince(start) >= 60, end.timeIntervalSince(start) < 4 * 3600 {
+      found.append(end.timeIntervalSince(start))
+    }
+  }
+  for line in text.split(separator: "\n") {
+    if line.contains("\"type\":\"user\""), let at = humanPrompt(line) {
+      close()
+      (start, end) = (at, nil)
+    } else if line.contains("\"stop_reason\":\"end_turn\""),
+      let d = (try? JSONSerialization.jsonObject(with: Data(line.utf8))) as? [String: Any],
+      let at = (d["timestamp"] as? String).flatMap(logStamp.date(from:)) {
+      end = at
+    }
+  }
+  close()
+  return found
+}
+// shortcut: the last 4 MB of each log touched this week; enough for an estimate.
+func pastDurations(_ root: URL) -> [Double] {
+  let files = FileManager.default.enumerator(at: root, includingPropertiesForKeys: [.contentModificationDateKey])
+  var found = [Double]()
+  while let url = files?.nextObject() as? URL {
+    let at = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+    if url.pathExtension == "jsonl", !url.path.contains("/subagents/"),
+      Date().timeIntervalSince(at ?? .distantPast) < 7 * 86400 {
+      found += taskDurations(tail(url, 1 << 22))
+    }
+  }
+  return found
+}
+// Of the past tasks that lasted longer than this one has, how much longer did the middle one go?
+// A guess from habit, not from the task itself; nothing is shown without three to compare with.
+func timeLeft(_ elapsed: Double, _ past: [Double]) -> Double? {
+  let longer = past.filter { $0 > elapsed }.sorted()
+  return longer.count < 3 ? nil : longer[longer.count / 2] - elapsed
+}
+
 final class ClaudeMonitor {
   enum State { case idle, working, waiting, done }
   private(set) var state = State.idle
   private(set) var since = Date()
   var changed: () -> Void = {}
-  private var sessions = [String: (turn: Turn, asks: Bool)]()
+  var finished: () -> Void = {}
+  var history = [Double]()
+  private var sessions = [String: (turn: Turn, asks: Bool, prompt: Date?)]()
   private var stream: FSEventStreamRef?
   private var timer: Timer?
   private var settle: DispatchWorkItem?
@@ -83,13 +151,18 @@ final class ClaudeMonitor {
     guard url.pathExtension == "jsonl" else { return }
     var text = tail(url, 1 << 18)
     if turnState(text) == nil { text = tail(url, 1 << 23) }
-    if let turn = turnState(text) { sessions[url.path] = (turn, asksUser(text)) }
+    guard let turn = turnState(text) else { return }
+    var prompt = promptTime(text) ?? sessions[url.path]?.prompt
+    if prompt == nil && sessions[url.path] == nil { prompt = promptTime(tail(url, 1 << 23)) }
+    sessions[url.path] = (turn, asksUser(text), prompt)
   }
 
   func evaluate(_ now: Date = Date()) {
     sessions = sessions.filter { now.timeIntervalSince($0.value.turn.at) < abandonedAfter }
-    let working = sessions.values.contains { !$0.turn.done }
+    var working = sessions.values.contains { !$0.turn.done }
     let asking = sessions.values.contains { $0.asks }
+    // The answer can be over while a command it started is still at it.
+    if !working && !asking && commandRunning() { working = true }
     if working {
       settle?.cancel()
       set(.working)
@@ -100,9 +173,11 @@ final class ClaudeMonitor {
       settle?.cancel()
       let job = DispatchWorkItem { [weak self] in
         guard let self else { return }
-        let minutes = max(1, Int(Date().timeIntervalSince(self.since) / 60))
+        let lasted = Date().timeIntervalSince(self.since)
+        if lasted >= 60 { self.history.append(lasted) }
         self.set(.done)
-        if b.notifyEnd { announceEnd("Après \(minutes) min de travail.") }
+        if b.notifyEnd { announceEnd("Après \(max(1, Int(lasted / 60))) min de travail.") }
+        self.finished()
       }
       settle = job
       DispatchQueue.main.asyncAfter(deadline: .now() + settleDelay, execute: job)
@@ -115,7 +190,11 @@ final class ClaudeMonitor {
   private func set(_ new: State) {
     guard new != state else { return }
     // The clock of a task keeps running through a question.
-    if !(new == .waiting && state == .working) && !(new == .working && state == .waiting) { since = Date() }
+    if !(new == .waiting && state == .working) && !(new == .working && state == .waiting) {
+      // Counted from their message, so restarting the app does not restart the clock.
+      let asked = new == .working ? sessions.values.filter { !$0.turn.done }.compactMap(\.prompt).min() : nil
+      since = asked ?? Date()
+    }
     state = new
     timer?.invalidate()
     timer = nil
@@ -132,7 +211,10 @@ final class ClaudeMonitor {
   var badge: (text: String, color: Int) {
     switch state {
     case .idle: return ("", paper)
-    case .working: return (" ● \(Int(Date().timeIntervalSince(since) / 60)) min", gold)
+    case .working:
+      let elapsed = Date().timeIntervalSince(since)
+      let left = timeLeft(elapsed, history).map { " · ≈\(max(1, Int($0 / 60))) restantes" } ?? ""
+      return (" ● \(Int(elapsed / 60)) min\(left)", gold)
     case .waiting: return (" ● ?", 0xff679d)
     case .done: return (" ✓", 0x53ebc1)
     }
@@ -188,14 +270,49 @@ let tokenQueue = DispatchQueue(label: "tokens", qos: .utility)
 extension Boss {
   var notifyEnd: Bool { prefs.object(forKey: "notifyEnd") as? Bool ?? true }
   func startMonitor() {
-    monitor.changed = { [weak self] in self?.refreshIcon() }
+    monitor.changed = { [weak self] in
+      self?.holdWhileWorking()
+      self?.refreshIcon()
+    }
+    monitor.finished = { [weak self] in self?.sleepAfterTask() }
     monitor.start()
+    tokenQueue.async { [weak self] in
+      let past = pastDurations(claudeProjects)
+      DispatchQueue.main.async {
+        self?.monitor.history += past
+        self?.refreshIcon()
+      }
+    }
     askNotifications()
   }
   // macOS shows its own Allow / Don't allow question; only you answer it.
   func askNotifications() {
     guard notifyEnd, !testing else { return }
-    UNUserNotificationCenter.current().requestAuthorization(options: [.alert]) { _, _ in }
+    UNUserNotificationCenter.current().requestAuthorization(options: [.alert]) { granted, _ in
+      note(granted ? "notifications autorisées" : "notifications refusées : seul le son préviendra")
+    }
+  }
+  // The Mac must not doze off while Claude still works, even with no awake timer set.
+  func holdWhileWorking() {
+    let wanted = monitor.state == .working && sleepWhenDone
+    if wanted && workAssertion == 0 {
+      IOPMAssertionCreateWithName(
+        kIOPMAssertionTypePreventUserIdleSystemSleep as CFString,
+        IOPMAssertionLevel(kIOPMAssertionLevelOn), "Token Boss : Claude travaille" as CFString, &workAssertion)
+    } else if !wanted && workAssertion != 0 {
+      IOPMAssertionRelease(workAssertion)
+      workAssertion = 0
+    }
+  }
+  // With an awake timer set, its own check takes care of the end. Otherwise: a minute of quiet,
+  // then sleep only if the lid is closed or nobody has touched the Mac for five minutes.
+  func sleepAfterTask() {
+    guard sleepWhenDone, awakeEnd == nil else { return }
+    DispatchQueue.main.asyncAfter(deadline: .now() + quietBeforeSleep) { [weak self] in
+      guard let self, self.sleepWhenDone, self.awakeEnd == nil, self.monitor.state == .done,
+        lidClosed() || userIdle() > 300 else { return }
+      self.sleepIfAway()
+    }
   }
   // Counted when the menu opens, never in the background.
   func refreshTokens() {

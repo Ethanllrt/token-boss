@@ -48,7 +48,10 @@ L'app est copiée dans `/Applications` et se trouve avec Spotlight. Elle est sig
 Token Boss lit les journaux de `~/.claude/projects`, sans rien modifier et sans rien envoyer.
 
 - **Barre des menus** : `● 4 min` il travaille, `● ?` il attend ta réponse (question ou plan), `✓` fini.
-- **Alerte de fin** : son et notification. macOS demande l'autorisation une fois.
+- **Commandes en arrière-plan** (rendu, build) : elles comptent comme du travail ; au-delà d’une heure, seulement tant qu’elles calculent.
+- **Temps** : `● 30 min · ≈5 restantes`. L’estimation vient de la durée de tes anciennes tâches, ce n’est qu’un ordre d’idée.
+- **Alerte de fin** : son et notification. macOS demande l’autorisation une fois.
+- **Pendant qu’il travaille**, le Mac ne s’endort pas tout seul. À la fin, avec « Veille quand Claude a fini », il se met en veille si le capot est fermé ou si personne n’y touche depuis 5 minutes (jamais pendant une vidéo ou un appel). Capot fermé pendant le travail : il faut l’option « Continuer écran rabattu ».
 - **Tokens du jour**, en haut du menu : envoyés (hors cache relu) plus écrits. Le détail est dans l'infobulle.
 
 ## Onglet « Éveil »

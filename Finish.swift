@@ -1,5 +1,6 @@
 import Cocoa
 import IOKit
+import IOKit.pwr_mgt
 
 // Claude Code logs each session in ~/.claude/projects/**.jsonl. Read only: nothing is installed
 // in Claude, and no message leaves this Mac.
@@ -9,24 +10,38 @@ var checkEvery = 300.0
 var quietBeforeSleep = 60.0  // a queued message must not be mistaken for the end
 let abandonedAfter = 1800.0
 
-// A command Claude started and left running (build, download) is still work.
-// shortcut: one running for more than an hour (a dev server) is ignored.
+// A command Claude started and left running (render, build, download) is still work. Past an
+// hour it counts only while it, or something it launched, still uses the processor: an idle dev
+// server must not keep the Mac up, a long Blender render must.
 func hasClaudeCommand(_ ps: String) -> Bool {
-  ps.split(separator: "\n").contains { line in
-    line.contains("/.claude/shell-snapshots/")
-      && line.split(separator: " ").first?.split(separator: ":").count == 2  // mm:ss, under an hour
+  var cpu = [String: Double](), children = [String: [String]](), commands = [(pid: String, young: Bool)]()
+  for line in ps.split(separator: "\n") {
+    let f = line.split(separator: " ", maxSplits: 4, omittingEmptySubsequences: true).map(String.init)
+    guard f.count == 5 else { continue }
+    cpu[f[0]] = Double(f[2].replacingOccurrences(of: ",", with: ".")) ?? 0
+    children[f[1], default: []].append(f[0])
+    if f[4].contains("/.claude/shell-snapshots/") { commands.append((f[0], f[3].split(separator: ":").count == 2)) }
   }
+  func load(_ pid: String) -> Double { (cpu[pid] ?? 0) + (children[pid] ?? []).map(load).reduce(0, +) }
+  return commands.contains { $0.young || load($0.pid) > 5 }
 }
 var commandRunning: () -> Bool = {
   let ps = Process()
   let pipe = Pipe()
   ps.executableURL = URL(fileURLWithPath: "/bin/ps")
-  ps.arguments = ["-axo", "etime=,command="]
+  ps.arguments = ["-axo", "pid=,ppid=,pcpu=,etime=,command="]
   ps.standardOutput = pipe
   guard (try? ps.run()) != nil else { return false }
   let out = pipe.fileHandleForReading.readDataToEndOfFile()
   ps.waitUntilExit()
   return hasClaudeCommand(String(decoding: out, as: UTF8.self))
+}
+// A film or a call keeps the screen awake: never put the Mac to sleep in the middle of it.
+var screenHeld: () -> Bool = {
+  var status: Unmanaged<CFDictionary>?
+  guard IOPMCopyAssertionsStatus(&status) == kIOReturnSuccess,
+    let d = status?.takeRetainedValue() as? [String: Int] else { return false }
+  return (d["PreventUserIdleDisplaySleep"] ?? 0) > 0
 }
 var userIdle: () -> Double = {
   CGEventSource.secondsSinceLastEventType(
@@ -177,8 +192,8 @@ extension Boss {
 
   // Never puts the Mac to sleep under someone's hands.
   func sleepIfAway() {
-    guard userAway() else {
-      note("Claude a fini : tu es là, veille normale rétablie")
+    guard userAway(), !screenHeld() else {
+      note("Claude a fini : tu es là (ou une vidéo tourne), veille normale rétablie")
       return
     }
     note("Claude a fini : mise en veille")
