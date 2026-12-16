@@ -125,7 +125,16 @@ extension Boss {
       detect()
       return
     }
-    followWindow()
+    let idle = userIdle()
+    // The clap microphone stops macOS from ever sleeping and drains the battery: off when you leave.
+    if (mic != nil || requesting) && idle > 120 {
+      stop()
+      notice = "Micro coupé après 2 min sans toi."
+      update()
+      return
+    }
+    // Windows do not move while nobody touches the Mac.
+    if idle < 30 { followWindow() }
     let app = NSWorkspace.shared.frontmostApplication?.localizedName?.lowercased() ?? ""
     guard teams[id].hurt, names.contains(where: { app.contains($0.lowercased()) }) else {
       workSeconds = 0

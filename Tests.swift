@@ -365,6 +365,7 @@ func test() {
   testSleepEndToEnd()
   testMonitor()
   testPerso()
+  testBattery()
   b.showTab(1)
   b.toggle()
   b.toggle()
@@ -694,4 +695,25 @@ func testPerso() {
   assert(aiIndex("cursor com.x", extra: ["Cursor"]) == 0 && aiIndex("cursor com.x", extra: []) == nil)
   assert(aiIndex("safari", extra: [""]) == nil && aiIndex("chatgpt", extra: ["Cursor"]) == 1)
   print("Perso OK")
+}
+
+func testBattery() {
+  let realIdle = userIdle
+  testFront = "claude"
+  b.detect()
+  userIdle = { 10 }
+  b.requesting = true
+  b.tick()
+  assert(b.requesting)
+  userIdle = { 200 }
+  b.tick()
+  assert(!b.requesting && b.mic == nil && b.notice.contains("Micro coupé"))
+  b.notice = ""
+  userIdle = realIdle
+  print("Micro coupé quand tu pars OK")
+  let start = Date()
+  save("Bench", 320, 150) {
+    for _ in 0..<300 { sprite(1, 0, NSPoint(x: 80, y: 75), true, .ground, 0, 10, 0, false, false, muted: false) }
+  }
+  print("Dessin : \(String(format: "%.2f", -start.timeIntervalSinceNow * 1000 / 300)) ms par image de perso")
 }

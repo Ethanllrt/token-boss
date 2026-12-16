@@ -3,9 +3,9 @@
 Deux mascottes en pixel art sur Claude, ChatGPT et Codex, et une veille qui attend que Claude Code ait fini. App macOS dans la barre des menus, en Swift, sans dépendance.
 
 ## Installer et l'adapter avec ton IA
-Ouvre Claude Code (ou Codex) et colle :
+Décompresse `Token-Boss.zip`, ouvre le dossier dans Claude Code (ou Codex) et écris :
 
-> Clone https://github.com/Ethanllrt/token-boss et installe Token Boss en le personnalisant pour moi.
+> Installe Token Boss et personnalise-le pour moi.
 
 Il pose quelques questions (prénom, IA et abonnement, tes expressions, une photo pour l'avatar), écrit `perso.json`, compile et te montre ton perso. `CLAUDE.md` et `AGENTS.md` contiennent la marche à suivre.
 
@@ -48,6 +48,9 @@ Token Boss lit les journaux de `~/.claude/projects`, sans rien modifier et sans 
 - **Veille quand Claude a fini** (activée par défaut) : toutes les 5 minutes, l'app regarde si Claude travaille encore, commandes en cours comprises. S'il a fini, elle coupe l'éveil, puis met le Mac en veille si le capot est fermé ou si personne n'y touche depuis 2 minutes. Le journal est dans `~/Library/Logs/TokenBoss.log`.
 - **Continuer écran rabattu** : le mot de passe administrateur est demandé une fois et installe `/etc/sudoers.d/tokenboss`, qui autorise uniquement `pmset -a disablesleep 0` et `1`. Tout programme de ta session peut alors les lancer sans mot de passe. « Retirer » supprime la règle. La veille normale revient à la fin, au seuil de batterie ou si l'app se ferme. Ne range pas le Mac dans un sac pendant ce temps : il chauffe.
 
+## Batterie
+Au repos, l’app ne fait presque rien. Le micro des claps se coupe après 2 minutes sans toi, car allumé il empêche le Mac de dormir. Pour économiser pendant l’éveil, laisse « Écran » sur « Peut s’éteindre ».
+
 ## Limites
 - Seul Claude Code est suivi, pas le chat Claude classique ni ChatGPT.
 - Une demande d'autorisation d'outil n'est pas distinguée d'un travail en cours.
@@ -65,4 +68,4 @@ La mise en veille est remplacée pendant les tests.
 ## Désinstaller
 Clique « Retirer » si tu as activé l'écran rabattu, quitte l'app, puis supprime-la de `/Applications`.
 
-Licence MIT. Projet personnel, sans affiliation avec Anthropic ni OpenAI.
+Copie personnelle : adapte-la pour toi, ne la redistribue pas. Projet personnel, sans affiliation avec Anthropic ni OpenAI.

@@ -1,6 +1,6 @@
 # Token Boss : installer et personnaliser
 
-Quand quelqu'un ouvre ce dépôt et veut l'installer ou l'adapter, fais-le en quelques minutes, dans sa langue.
+Quand quelqu’un ouvre ce dossier et veut l'installer ou l'adapter, fais-le en quelques minutes, dans sa langue.
 
 1. Vérifie `swiftc --version`. S'il manque, demande-lui de lancer `xcode-select --install`.
 2. Pose tout en **une seule fois** (chaque question est facultative) :

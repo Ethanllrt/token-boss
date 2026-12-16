@@ -13,6 +13,8 @@ func box(
   _ x: Double, _ y: Double, _ w: Double, _ h: Double, _ color: Int, _ r: Double = 0, _ a: Double = 1
 ) {
   c(color, a).setFill()
+  // Thousands of square pixels per frame: a plain fill is far cheaper than a path.
+  if r == 0 { return NSRect(x: x, y: y, width: w, height: h).fill(using: .sourceOver) }
   NSBezierPath(roundedRect: NSRect(x: x, y: y, width: w, height: h), xRadius: r, yRadius: r).fill()
 }
 func label(

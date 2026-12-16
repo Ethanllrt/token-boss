@@ -28,12 +28,12 @@ var commandRunning: () -> Bool = {
   ps.waitUntilExit()
   return hasClaudeCommand(String(decoding: out, as: UTF8.self))
 }
-// Away = lid closed, or nobody touched the Mac for two minutes.
-var userAway: () -> Bool = {
-  lidClosed()
-    || CGEventSource.secondsSinceLastEventType(
-      .combinedSessionState, eventType: CGEventType(rawValue: ~0)!) > 120
+var userIdle: () -> Double = {
+  CGEventSource.secondsSinceLastEventType(
+    .combinedSessionState, eventType: CGEventType(rawValue: ~0)!)
 }
+// Away = lid closed, or nobody touched the Mac for two minutes.
+var userAway: () -> Bool = { lidClosed() || userIdle() > 120 }
 var sleepDelay = 12.0  // the lid watchdog needs a few seconds to switch normal sleep back on
 var putToSleep: () -> Void = {
   let sleep = Process()
