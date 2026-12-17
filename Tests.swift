@@ -412,6 +412,7 @@ func test() {
   prefs.set(keptName, forKey: "boardName")
   prefs.set(keptOwner, forKey: "boardOwner")
   b.scorePage.category = 0
+  b.scorePage.weekly = false
   b.scorePage.ranks = [("Léa", 120, 4, "#00ff00"), ("Sam", 12, 44, "#ff8800"), ("Nino", 40, 7, "#3366ff"), ("Zoé", 1, 1, "#ffffff")].map {
     Rank(pseudo: $0.0, whips: $0.1, whipped: $0.2, kind: 2, streak: 9, avatar: Perso(couleurs: ["tenue": $0.3]))
   }
@@ -423,6 +424,17 @@ func test() {
   b.scorePage.ranks.append(Rank(pseudo: "Nul", whips: 0, whipped: 0, kind: 0, streak: 0))
   assert(b.scorePage.standing.last?.pseudo == "Nul")
   b.scorePage.ranks.removeLast()
+  // Monday starts a new week; last week's scores count as nothing.
+  let day = ISO8601DateFormatter()
+  assert(currentWeek(day.date(from: "2026-12-20T22:59:00Z")!) == "2026-W51")  // Sunday 23:59 in Paris
+  assert(currentWeek(day.date(from: "2026-12-20T23:00:00Z")!) == "2026-W52")
+  var old = Rank(pseudo: "Vieux", whips: 500, whipped: 0, kind: 0, streak: 0, week: Week(id: "2026-W01", whips: 9, whipped: 0, kind: 0, streak: 0))
+  assert(old.thisWeek.whips == 0)
+  old.week?.id = currentWeek()
+  assert(old.thisWeek.whips == 9)
+  b.scorePage.spans[0].performClick(nil)
+  assert(b.scorePage.weekly)
+  b.scorePage.ranks = b.scorePage.ranks.map { var r = $0; r.week = Week(id: currentWeek(), whips: r.whips / 2, whipped: 1, kind: 1, streak: 3); return r }
   let cares = prefs.integer(forKey: "scoreKind")
   tallyAllowed = true
   var full = Team()

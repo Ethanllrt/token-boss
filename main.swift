@@ -474,6 +474,7 @@ class Boss: NSObject, NSApplicationDelegate {
     } else {
       phraseIndex += 1
     }
+    tallyStreak(combo)
     if combo > best && combo > 1 && !CommandLine.arguments.contains("--test") {
       best = combo
       prefs.set(best, forKey: "best")

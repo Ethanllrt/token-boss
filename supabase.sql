@@ -56,3 +56,28 @@ language sql security definer set search_path = '' as $$
 $$;
 
 grant execute on function public.push_score, public.leaderboard to anon;
+
+-- 2026-12-17: the weekly ranking, {id: "2026-W51", whips, whipped, kind, streak}.
+alter table public.scores add column week jsonb
+  check (week is null or (jsonb_typeof(week) = 'object' and octet_length(week::text) <= 300));
+drop function public.push_score(uuid, text, int, int, int, int, jsonb);
+drop function public.leaderboard();
+
+create function public.push_score(p_owner uuid, p_pseudo text, p_whips int, p_whipped int, p_kind int, p_streak int, p_avatar jsonb default null, p_week jsonb default null)
+returns void language sql security definer set search_path = '' as $$
+  insert into public.scores (owner, pseudo, whips, whipped, kind, streak, avatar, week)
+  values (p_owner, p_pseudo, p_whips, p_whipped, p_kind, p_streak, p_avatar, p_week)
+  on conflict (owner) do update set pseudo = excluded.pseudo, whips = excluded.whips,
+    whipped = excluded.whipped, kind = excluded.kind, streak = excluded.streak,
+    avatar = coalesce(excluded.avatar, public.scores.avatar),
+    week = coalesce(excluded.week, public.scores.week), updated = now();
+$$;
+
+create function public.leaderboard()
+returns table (pseudo text, whips int, whipped int, kind int, streak int, avatar jsonb, week jsonb)
+language sql security definer set search_path = '' as $$
+  select pseudo, whips, whipped, kind, streak, avatar, week from public.scores
+  where avatar is not null order by updated desc limit 200;
+$$;
+
+grant execute on function public.push_score, public.leaderboard to anon;

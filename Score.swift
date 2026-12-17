@@ -4,7 +4,27 @@ import Cocoa
 // ranking; then only their pseudo and these four numbers are sent. Server side: supabase.sql.
 var tallyAllowed = !CommandLine.arguments.contains("--test")
 func tally(_ key: String) {
-  if tallyAllowed { prefs.set(prefs.integer(forKey: key) + 1, forKey: key) }
+  guard tallyAllowed else { return }
+  rollWeek()
+  for name in [key, "w." + key] { prefs.set(prefs.integer(forKey: name) + 1, forKey: name) }
+}
+func tallyStreak(_ combo: Int) {
+  guard tallyAllowed, combo > 1 else { return }
+  rollWeek()
+  if combo > prefs.integer(forKey: "w.best") { prefs.set(combo, forKey: "w.best") }
+}
+
+// Weeks start on Monday, in French time so that everyone changes week together.
+func currentWeek(_ date: Date = Date()) -> String {
+  var calendar = Calendar(identifier: .iso8601)
+  calendar.timeZone = TimeZone(identifier: "Europe/Paris")!
+  let c = calendar.dateComponents([.yearForWeekOfYear, .weekOfYear], from: date)
+  return String(format: "%d-W%02d", c.yearForWeekOfYear!, c.weekOfYear!)
+}
+func rollWeek() {
+  guard prefs.string(forKey: "week") != currentWeek() else { return }
+  ["w.scoreWhips", "w.scoreWhipped", "w.scoreKind", "w.best"].forEach { prefs.removeObject(forKey: $0) }
+  prefs.set(currentWeek(), forKey: "week")
 }
 
 // A heal only counts when there was something to heal, or "the kindest" is whoever clicks most.
@@ -30,23 +50,38 @@ var boardCall: (String, [String: Any], @escaping (Int, Data) -> Void) -> Void = 
   }.resume()
 }
 
+struct Week: Codable {
+  var id: String
+  var whips, whipped, kind, streak: Int
+}
+
 struct Rank: Decodable {
   var pseudo: String
-  let whips, whipped, kind, streak: Int
+  var whips, whipped, kind, streak: Int
   var avatar: Perso?
+  var week: Week?
   var face: NSImage?
 
-  init(pseudo: String, whips: Int, whipped: Int, kind: Int, streak: Int, avatar: Perso? = nil) {
-    (self.pseudo, self.whips, self.whipped, self.kind, self.streak, self.avatar) = (pseudo, whips, whipped, kind, streak, avatar)
+  init(pseudo: String, whips: Int, whipped: Int, kind: Int, streak: Int, avatar: Perso? = nil, week: Week? = nil) {
+    (self.pseudo, self.whips, self.whipped, self.kind, self.streak) = (pseudo, whips, whipped, kind, streak)
+    (self.avatar, self.week) = (avatar, week)
     face = avatar.map { avatarImage($0, backdrop: false) }
   }
-  enum Keys: String, CodingKey { case pseudo, whips, whipped, kind, streak, avatar }
+  enum Keys: String, CodingKey { case pseudo, whips, whipped, kind, streak, avatar, week }
   init(from decoder: Decoder) throws {
     let c = try decoder.container(keyedBy: Keys.self)
-    // Someone else wrote these: an unreadable drawing must not break the whole ranking.
+    // Someone else wrote these: an unreadable drawing or week must not break the whole ranking.
     self.init(pseudo: cleanPseudo(try c.decode(String.self, forKey: .pseudo)), whips: try c.decode(Int.self, forKey: .whips),
       whipped: try c.decode(Int.self, forKey: .whipped), kind: try c.decode(Int.self, forKey: .kind),
-      streak: try c.decode(Int.self, forKey: .streak), avatar: try? c.decode(Perso.self, forKey: .avatar))
+      streak: try c.decode(Int.self, forKey: .streak), avatar: try? c.decode(Perso.self, forKey: .avatar),
+      week: try? c.decode(Week.self, forKey: .week))
+  }
+  // The same player with this week's scores only: nothing if they have not played since Monday.
+  var thisWeek: Rank {
+    var rank = self
+    let w = week?.id == currentWeek() ? week : nil
+    (rank.whips, rank.whipped, rank.kind, rank.streak) = (w?.whips ?? 0, w?.whipped ?? 0, w?.kind ?? 0, w?.streak ?? 0)
+    return rank
   }
 }
 
@@ -65,12 +100,19 @@ let categories: [(tab: String, title: String, rule: String, score: KeyPath<Rank,
 
 final class ScorePage: NSView {
   override var isFlipped: Bool { true }
-  var ranks = [Rank](), status = "", category = 0
+  var ranks = [Rank](), status = "", category = 0, weekly = true
   var card = perso  // whose drawing and name I take part with
   var synced = Date.distantPast
   lazy var key = Key("", 16, 522, 348, 30) { [weak self] in self?.pressed() }
   lazy var bar = categories.enumerated().map { i, item in
     Key(item.tab, 16 + i * 88, 466, 84, 30) { [weak self] in self?.pick(i) }
+  }
+
+  lazy var spans = ["Cette semaine", "Depuis toujours"].enumerated().map { i, title in
+    Key(title, 58 + i * 134, 88, 130, 24) { [weak self] in
+      self?.weekly = i == 0
+      self?.show(self?.status ?? "")
+    }
   }
 
   // Only people with a character of their own take part.
@@ -86,10 +128,15 @@ final class ScorePage: NSView {
     prefs.set(id, forKey: "boardOwner")
     return id
   }
+  var myWeek: Week {
+    rollWeek()
+    return Week(id: currentWeek(), whips: prefs.integer(forKey: "w.scoreWhips"), whipped: prefs.integer(forKey: "w.scoreWhipped"),
+      kind: prefs.integer(forKey: "w.scoreKind"), streak: prefs.integer(forKey: "w.best"))
+  }
   var mine: Rank {
     Rank(pseudo: pseudo ?? cleanPseudo(card.nom ?? card.surnom ?? "Toi"), whips: prefs.integer(forKey: "scoreWhips"),
       whipped: prefs.integer(forKey: "scoreWhipped"), kind: prefs.integer(forKey: "scoreKind"),
-      streak: prefs.integer(forKey: "best"), avatar: drawing)
+      streak: prefs.integer(forKey: "best"), avatar: drawing, week: myWeek)
   }
   // My scores reach the others without my having to open this tab, at most every ten minutes.
   func syncQuietly() {
@@ -97,7 +144,8 @@ final class ScorePage: NSView {
   }
   // Best first. Before joining, only me, and only with my own character.
   var standing: [Rank] {
-    let all = ranks.isEmpty ? (drawing == nil ? [] : [mine]) : ranks
+    var all = ranks.isEmpty ? (drawing == nil ? [] : [mine]) : ranks
+    if weekly { all = all.map(\.thisWeek) }
     let score = categories[category].score
     return all.sorted { $0[keyPath: score] > $1[keyPath: score] }
   }
@@ -109,6 +157,10 @@ final class ScorePage: NSView {
       tab.active = i == category
       tab.needsDisplay = true
     }
+    for (i, span) in spans.enumerated() {
+      span.active = (i == 0) == weekly
+      span.needsDisplay = true
+    }
     key.needsDisplay = true
     needsDisplay = true
   }
@@ -118,7 +170,7 @@ final class ScorePage: NSView {
   }
   // Sends my scores and drawing, then reads everyone's. Does nothing until I have joined.
   func refresh() {
-    if key.superview == nil { ([key] + bar).forEach(addSubview) }
+    if key.superview == nil { ([key] + bar + spans).forEach(addSubview) }
     guard let pseudo, let drawing else {
       ranks = []
       return show(drawing == nil ? "Il faut ton propre perso pour participer." : "Participe pour monter sur le podium.")
@@ -126,9 +178,11 @@ final class ScorePage: NSView {
     synced = Date()
     show("Mise à jour…")
     let me = mine
-    let avatar = (try? JSONSerialization.jsonObject(with: JSONEncoder().encode(drawing))) ?? [String: Any]()
+    func json(_ value: some Encodable) -> Any {
+      (try? JSONSerialization.jsonObject(with: JSONEncoder().encode(value))) ?? [String: Any]()
+    }
     boardCall("push_score", ["p_owner": owner, "p_pseudo": pseudo, "p_whips": me.whips, "p_whipped": me.whipped,
-      "p_kind": me.kind, "p_streak": me.streak, "p_avatar": avatar]) { [weak self] code, _ in
+      "p_kind": me.kind, "p_streak": me.streak, "p_avatar": json(drawing), "p_week": json(myWeek)]) { [weak self] code, _ in
       guard let self, self.pseudo != nil else { return }
       guard (200..<300).contains(code) else { return self.show("Classement injoignable, réessaie plus tard.") }
       boardCall("leaderboard", [:]) { [weak self] code, data in
@@ -226,6 +280,6 @@ final class ScorePage: NSView {
       label("\(place + 1).  \(rank.pseudo)  ·  \(exact(rank[keyPath: score]))", 190, 408 + Double(i) * 17, 11,
         rank.pseudo == pseudo ? lime : 0xbab6ce, true, true)
     }
-    label(status, 190, 504, 11, 0xbab6ce, false, true)
+    label(weekly && !ranks.isEmpty ? status + " · remis à zéro lundi" : status, 190, 504, 11, 0xbab6ce, false, true)
   }
 }
