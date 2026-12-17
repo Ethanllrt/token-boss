@@ -62,6 +62,10 @@ L’onglet **Classement** compte les coups donnés, les coups reçus, les soins 
 - **Pendant qu’il travaille**, le Mac ne s’endort pas tout seul. À la fin, avec « Veille quand Claude a fini », il se met en veille si le capot est fermé ou si personne n’y touche depuis 5 minutes (jamais pendant une vidéo ou un appel). Capot fermé pendant le travail : il faut l’option « Continuer écran rabattu ».
 - **Tokens du jour**, en haut du menu, en chiffres complets : depuis minuit, envoyés plus écrits par Claude Code sur ce Mac (le cache relu n’est pas compté). Clique sur le chiffre : le détail par projet (ou par conversation quand il n’y a pas de dossier).
 
+### Méga clap
+
+Si au moins deux participants claquent dans la même seconde environ, chaque Mac concerné affiche un méga clap plein écran avec les persos de la coalition. Seul l’instant du clap est envoyé (effacé au bout de 30 secondes au prochain clap reçu), et seulement si tu participes au classement. L’effet arrive environ 2 secondes après. Le serveur ne sait pas où vous êtes : deux claps simultanés à deux endroits comptent aussi.
+
 ## Onglet « Éveil »
 - Durées de 15 min à 8 h, **Auto** (sans limite, jusqu'à la fin de Claude) ou jusqu'à une heure choisie.
 - **Veille quand Claude a fini** (activée par défaut) : chaque minute, l'app regarde si Claude travaille encore, commandes en cours comprises. S'il a fini, elle coupe l'éveil, puis met le Mac en veille si le capot est fermé ou si personne n'y touche depuis 2 minutes (1 à 2 minutes après la fin). Le journal est dans `~/Library/Logs/TokenBoss.log`.

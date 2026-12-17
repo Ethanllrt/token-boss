@@ -480,6 +480,7 @@ class Boss: NSObject, NSApplicationDelegate {
       prefs.set(best, forKey: "best")
     }
     playEffect()
+    if target == nil { megaClap(scorePage) }  // a clap, not a click on a character
     ui.needsDisplay = true
     animate()
   }

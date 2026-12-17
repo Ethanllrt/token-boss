@@ -81,3 +81,27 @@ language sql security definer set search_path = '' as $$
 $$;
 
 grant execute on function public.push_score, public.leaderboard to anon;
+
+-- 2026-12-17: the mega clap. Claps heard by several Macs at the same moment form a coalition.
+create table public.claps (owner uuid not null, at timestamptz not null default clock_timestamp());
+alter table public.claps enable row level security;
+revoke all on public.claps from anon, authenticated;
+
+create function public.clap(p_owner uuid)
+returns timestamptz language sql security definer set search_path = '' as $$
+  delete from public.claps where at < clock_timestamp() - interval '30 seconds';
+  insert into public.claps (owner) values (p_owner) returning at;
+$$;
+
+-- Who clapped within 1.2 s of that moment, among ranking members, caller included.
+create function public.coalition(p_at timestamptz)
+returns table (pseudo text, avatar jsonb)
+language sql security definer set search_path = '' as $$
+  select s.pseudo, s.avatar from public.scores s
+  where s.avatar is not null and exists (
+    select 1 from public.claps c where c.owner = s.owner
+    and c.at between p_at - interval '1.2 seconds' and p_at + interval '1.2 seconds')
+  limit 30;
+$$;
+
+grant execute on function public.clap, public.coalition to anon;

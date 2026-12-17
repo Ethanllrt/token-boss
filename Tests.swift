@@ -407,6 +407,36 @@ func test() {
   online = true
   b.scorePage.leave()
   assert(b.scorePage.pseudo == nil && b.scorePage.ranks.isEmpty)
+  // The mega clap: nothing without joining; alone, no show; two Macs at once, the show.
+  megaDelay = 0
+  calls = []
+  megaClap(b.scorePage)
+  assert(calls.isEmpty)
+  prefs.set("Testeur", forKey: "boardName")
+  var allies = "[{\"pseudo\":\"Léa\"}]"
+  boardCall = { name, _, done in
+    calls.append(name)
+    done(200, Data((name == "clap" ? "\"2026-12-17T19:00:00+00:00\"" : allies).utf8))
+  }
+  megaSent = -10
+  megaClap(b.scorePage)
+  spin(0.2)
+  assert(calls == ["clap", "coalition"] && megaWindow == nil)
+  megaClap(b.scorePage)  // too soon after the last one
+  assert(calls.count == 2)
+  allies = "[{\"pseudo\":\"Léa\",\"avatar\":{\"tete\":5}},{\"pseudo\":\"Sam\"}]"
+  megaSent = -10
+  megaClap(b.scorePage)
+  spin(0.3)
+  assert(megaWindow != nil)
+  megaWindow?.close()
+  megaWindow = nil
+  prefs.removeObject(forKey: "boardName")
+  let outfits: [(String, String)] = [("Ethan", "#00aa66"), ("Léa", "#ff8800"), ("Sam", "#3366ff"), ("Nino", "#dddddd")]
+  let crew: [Ally] = outfits.map { Ally(pseudo: $0.0, avatar: Perso(couleurs: ["tenue": $0.1])) }
+  let show = MegaView(NSRect(x: 0, y: 0, width: 1440, height: 900), crew)
+  show.age = 0.95
+  save("MegaClap", 1440, 900) { show.draw(show.bounds) }
   boardCall = realCall
   b.scorePage.card = Perso()
   prefs.set(keptName, forKey: "boardName")

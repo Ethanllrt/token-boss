@@ -216,7 +216,7 @@ final class ScorePage: NSView {
     if drawing == nil { return makeCharacter() }
     let alert = NSAlert()
     alert.messageText = "Participer au classement ?"
-    alert.informativeText = "Ton pseudo, ton perso en pixel art et tes 4 scores seront mis en ligne et visibles par les autres. Rien d’autre n’est envoyé. Tu peux quitter quand tu veux."
+    alert.informativeText = "Ton pseudo, ton perso en pixel art et tes 4 scores et l’heure de tes claps (pour le méga clap à plusieurs) seront envoyés ; pseudo, perso et scores sont visibles par les autres. Rien d’autre n’est envoyé. Tu peux quitter quand tu veux."
     let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 220, height: 24))
     field.stringValue = card.nom ?? card.surnom ?? ""
     field.placeholderString = "Ton pseudo"
