@@ -66,10 +66,11 @@ let defaultHead = [
   "       #eeeee#     ",
 ]
 var hair = Perso.rows(perso.tete, defaultHead)
-var palette: [Character: Int] = perso.palette([
+let defaultPalette: [Character: Int] = [
   "#": ink, "s": 0xffc399, "e": 0xde876c, "w": paper, "l": 0xffe6c6, "b": 0x422532, "h": 0x754337,
   "a": 0x2a1923, "p": 0xa13293, "v": 0x672566, "m": 0xe26ad2, "t": 0x362344,
-])
+]
+var palette = perso.palette(defaultPalette)
 var violet = palette["p"]!
 let defaultJacket = [
   "   ##mveeevm##   ",

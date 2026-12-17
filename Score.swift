@@ -28,6 +28,21 @@ var boardCall: (String, [String: Any], @escaping (Int, Data) -> Void) -> Void = 
 struct Rank: Decodable {
   var pseudo: String
   let whips, whipped, kind, streak: Int
+  var avatar: Perso?
+  var face: NSImage?
+
+  init(pseudo: String, whips: Int, whipped: Int, kind: Int, streak: Int, avatar: Perso? = nil) {
+    (self.pseudo, self.whips, self.whipped, self.kind, self.streak, self.avatar) = (pseudo, whips, whipped, kind, streak, avatar)
+    face = avatar.map { avatarImage($0, backdrop: false) }
+  }
+  enum Keys: String, CodingKey { case pseudo, whips, whipped, kind, streak, avatar }
+  init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: Keys.self)
+    // Someone else wrote these: an unreadable drawing must not break the whole ranking.
+    self.init(pseudo: cleanPseudo(try c.decode(String.self, forKey: .pseudo)), whips: try c.decode(Int.self, forKey: .whips),
+      whipped: try c.decode(Int.self, forKey: .whipped), kind: try c.decode(Int.self, forKey: .kind),
+      streak: try c.decode(Int.self, forKey: .streak), avatar: try? c.decode(Perso.self, forKey: .avatar))
+  }
 }
 
 // One line, at most 20 characters as the database counts them.
@@ -36,11 +51,25 @@ func cleanPseudo(_ text: String) -> String {
   return String(String.UnicodeScalarView(line.unicodeScalars.prefix(20)))
 }
 
+let categories: [(tab: String, title: String, score: KeyPath<Rank, Int>)] = [
+  ("Fouetteurs", "LE PLUS GRAND FOUETTEUR", \.whips), ("Fouettés", "LE PLUS FOUETTÉ", \.whipped),
+  ("Gentils", "LE PLUS GENTIL", \.kind), ("Séries", "LA PLUS LONGUE SÉRIE", \.streak),
+]
+
 final class ScorePage: NSView {
   override var isFlipped: Bool { true }
-  var ranks = [Rank](), status = ""
-  lazy var key = Key("", 16, 500, 348, 30) { [weak self] in self?.pressed() }
+  var ranks = [Rank](), status = "", category = 0
+  var card = perso  // whose drawing and name I take part with
+  lazy var key = Key("", 16, 522, 348, 30) { [weak self] in self?.pressed() }
+  lazy var bar = categories.enumerated().map { i, item in
+    Key(item.tab, 16 + i * 88, 466, 84, 30) { [weak self] in self?.pick(i) }
+  }
 
+  // Only people with a character of their own take part.
+  var drawing: Perso? {
+    guard card.tete != nil || card.haut != nil || card.couleurs != nil else { return nil }
+    return Perso(couleurs: card.couleurs, tete: card.tete, haut: card.haut)
+  }
   // Set only once someone has agreed to appear in the ranking.
   var pseudo: String? { prefs.string(forKey: "boardName") }
   var owner: String {
@@ -50,27 +79,43 @@ final class ScorePage: NSView {
     return id
   }
   var mine: Rank {
-    Rank(pseudo: pseudo ?? cleanPseudo(perso.nom ?? perso.surnom ?? "Toi"), whips: prefs.integer(forKey: "scoreWhips"),
-      whipped: prefs.integer(forKey: "scoreWhipped"), kind: prefs.integer(forKey: "scoreKind"), streak: prefs.integer(forKey: "best"))
+    Rank(pseudo: pseudo ?? cleanPseudo(card.nom ?? card.surnom ?? "Toi"), whips: prefs.integer(forKey: "scoreWhips"),
+      whipped: prefs.integer(forKey: "scoreWhipped"), kind: prefs.integer(forKey: "scoreKind"),
+      streak: prefs.integer(forKey: "best"), avatar: drawing)
+  }
+  // Best first; before joining, only me, and only with my own character.
+  var standing: [Rank] {
+    let all = ranks.isEmpty ? (drawing == nil ? [] : [mine]) : ranks
+    let score = categories[category].score
+    return all.sorted { $0[keyPath: score] > $1[keyPath: score] }
   }
 
   func show(_ text: String) {
     status = text
-    key.title = pseudo == nil ? "Participer au classement" : "Quitter le classement"
+    key.title = pseudo != nil ? "Quitter le classement" : drawing == nil ? "Créer mon perso" : "Participer au classement"
+    for (i, tab) in bar.enumerated() {
+      tab.active = i == category
+      tab.needsDisplay = true
+    }
     key.needsDisplay = true
     needsDisplay = true
   }
-  // Sends my scores, then reads everyone's. Does nothing until I have joined.
+  func pick(_ i: Int) {
+    category = i
+    show(status)
+  }
+  // Sends my scores and drawing, then reads everyone's. Does nothing until I have joined.
   func refresh() {
-    if key.superview == nil { addSubview(key) }
-    guard let pseudo else {
+    if key.superview == nil { ([key] + bar).forEach(addSubview) }
+    guard let pseudo, let drawing else {
       ranks = []
-      return show("Scores de ce Mac. Participe pour te comparer.")
+      return show(drawing == nil ? "Il faut ton propre perso pour participer." : "Participe pour monter sur le podium.")
     }
     show("Mise à jour…")
     let me = mine
+    let avatar = (try? JSONSerialization.jsonObject(with: JSONEncoder().encode(drawing))) ?? [String: Any]()
     boardCall("push_score", ["p_owner": owner, "p_pseudo": pseudo, "p_whips": me.whips, "p_whipped": me.whipped,
-      "p_kind": me.kind, "p_streak": me.streak]) { [weak self] code, _ in
+      "p_kind": me.kind, "p_streak": me.streak, "p_avatar": avatar]) { [weak self] code, _ in
       guard let self, self.pseudo != nil else { return }
       guard (200..<300).contains(code) else { return self.show("Classement injoignable, réessaie plus tard.") }
       boardCall("leaderboard", [:]) { [weak self] code, data in
@@ -78,14 +123,14 @@ final class ScorePage: NSView {
         guard code == 200, let found = try? JSONDecoder().decode([Rank].self, from: data) else {
           return self.show("Classement injoignable, réessaie plus tard.")
         }
-        self.ranks = found.map { var rank = $0; rank.pseudo = cleanPseudo(rank.pseudo); return rank }
+        self.ranks = found
         self.show("\(found.count) participant\(found.count > 1 ? "s" : "")")
       }
     }
   }
   func join(_ name: String) {
     let name = cleanPseudo(name)
-    guard !name.isEmpty else { return }
+    guard !name.isEmpty, drawing != nil else { return }
     prefs.set(name, forKey: "boardName")
     refresh()
   }
@@ -101,37 +146,67 @@ final class ScorePage: NSView {
   }
   func pressed() {
     if pseudo != nil { return leave() }
+    if drawing == nil { return makeCharacter() }
     let alert = NSAlert()
     alert.messageText = "Participer au classement ?"
-    alert.informativeText = "Ton pseudo et tes 4 scores seront envoyés en ligne et visibles par les autres participants. Rien d’autre n’est envoyé. Tu peux quitter quand tu veux."
+    alert.informativeText = "Ton pseudo, ton perso en pixel art et tes 4 scores seront mis en ligne et visibles par les autres. Rien d’autre n’est envoyé. Tu peux quitter quand tu veux."
     let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 220, height: 24))
-    field.stringValue = mine.pseudo
+    field.stringValue = card.nom ?? card.surnom ?? ""
+    field.placeholderString = "Ton pseudo"
     alert.accessoryView = field
     alert.addButton(withTitle: "Participer")
     alert.addButton(withTitle: "Annuler")
     NSApp.activate(ignoringOtherApps: true)
     if alert.runModal() == .alertFirstButtonReturn { join(field.stringValue) }
   }
+  // Only the drawing is added to their settings: names and lines stay as they are.
+  func makeCharacter() {
+    let alert = NSAlert()
+    alert.messageText = "Crée ton perso"
+    alert.informativeText = "1. Copie la demande et colle-la chez ton IA avec ta photo.\n2. Copie sa réponse, puis reviens ici."
+    alert.addButton(withTitle: "Copier la demande")
+    alert.addButton(withTitle: "Utiliser la réponse copiée")
+    alert.addButton(withTitle: "Annuler")
+    installEditMenu()
+    NSApp.activate(ignoringOtherApps: true)
+    let choice = alert.runModal()
+    if choice == .alertFirstButtonReturn {
+      NSPasteboard.general.clearContents()
+      NSPasteboard.general.setString(avatarPrompt(), forType: .string)
+    } else if choice == .alertSecondButtonReturn {
+      guard let found = readAvatar(NSPasteboard.general.string(forType: .string) ?? ""),
+        found.tete != nil || found.haut != nil || found.couleurs != nil
+      else { return show("Pas de dessin dans ce que tu as copié.") }
+      var updated = card
+      (updated.couleurs, updated.tete, updated.haut) = (found.couleurs, found.tete, found.haut)
+      do { try savePerso(updated) } catch { return show("Enregistrement impossible.") }
+      restartApp()
+    }
+  }
 
   override func draw(_ rect: NSRect) {
     box(0, 0, 380, 566, 0x170e20, 0, 0.3)
-    label("CLASSEMENT", 20, 16, 24, paper, false)
-    let all = ranks.isEmpty ? [mine] : ranks
-    let titles: [(String, KeyPath<Rank, Int>)] = [
-      ("LE PLUS GRAND FOUETTEUR", \.whips), ("LE PLUS FOUETTÉ", \.whipped),
-      ("LE PLUS GENTIL", \.kind), ("LA PLUS LONGUE SÉRIE", \.streak),
-    ]
-    for (i, title) in titles.enumerated() {
-      let y = 52 + Double(i) * 104
-      glass(16, y, 348, 96)
-      label(title.0, 30, y + 10, 11, lime)
-      for (place, rank) in all.sorted(by: { $0[keyPath: title.1] > $1[keyPath: title.1] }).prefix(3).enumerated() {
-        let line = y + 30 + Double(place) * 20, mineToo = rank.pseudo == pseudo
-        label("\(place + 1).  \(rank.pseudo)", 30, line, 14, mineToo ? lime : paper, false)
-        let value = exact(rank[keyPath: title.1])
-        label(value, 350 - Double(value.count) * 8.6, line, 13, mineToo ? lime : paper)
-      }
+    label(categories[category].title, 190, 40, 16, lime, false, true)
+    let all = standing, score = categories[category].score
+    // Second on the left, first in the middle, third on the right.
+    for (place, x, height) in [(1, 20.0, 82.0), (0, 135.0, 112.0), (2, 250.0, 60.0)] {
+      let top = 396 - height
+      glass(x, top, 110, height, 8, place == 0 ? 0.14 : 0.07)
+      label("\(place + 1)", x + 55, top + 8, 24, place == 0 ? gold : paper, false, true)
+      guard place < all.count else { continue }
+      let rank = all[place]
+      label(exact(rank[keyPath: score]), x + 55, top + 40, 12, paper, true, true)
+      rank.face?.draw(in: NSRect(x: x - 18, y: top - 142, width: 146, height: 160), from: .zero,
+        operation: .sourceOver, fraction: 1, respectFlipped: true,
+        hints: [.interpolation: NSImageInterpolation.none.rawValue])
+      // Long names would run into the neighbour.
+      let name = rank.pseudo.count > 12 ? rank.pseudo.prefix(11) + "…" : rank.pseudo[...]
+      label(String(name), x + 55, top - 144, 14, rank.pseudo == pseudo ? lime : paper, false, true)
     }
-    label(status, 190, 478, 11, 0xbab6ce, false, true)
+    for (i, rank) in all.dropFirst(3).prefix(3).enumerated() {
+      label("\(i + 4).  \(rank.pseudo)  ·  \(exact(rank[keyPath: score]))", 190, 408 + Double(i) * 17, 11,
+        rank.pseudo == pseudo ? lime : 0xbab6ce, true, true)
+    }
+    label(status, 190, 504, 11, 0xbab6ce, false, true)
   }
 }

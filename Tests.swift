@@ -389,10 +389,14 @@ func test() {
   boardCall = { name, _, done in
     calls.append(name)
     let rows = "[{\"pseudo\":\"Léa\\nX\",\"whips\":9,\"whipped\":1,\"kind\":2,\"streak\":3}]"
-    done(online ? 200 : 0, Data(rows.utf8))
+    done(online ? 200 : 0, Data(rows.replacingOccurrences(of: "}]", with: ",\"avatar\":{\"tete\":5}}]").utf8))
   }
   b.showTab(2)
-  assert(calls.isEmpty && b.scorePage.key.title == "Participer au classement")
+  assert(calls.isEmpty)
+  assert(b.scorePage.key.title == "Créer mon perso")
+  b.scorePage.join("Sans perso")
+  assert(calls.isEmpty && b.scorePage.pseudo == nil)  // no character of their own, no entry
+  b.scorePage.card.couleurs = ["tenue": "#00ff00"]
   b.scorePage.join("  ")
   assert(calls.isEmpty && b.scorePage.pseudo == nil)
   b.scorePage.join("Testeur avec un nom beaucoup trop long")
@@ -404,9 +408,17 @@ func test() {
   b.scorePage.leave()
   assert(b.scorePage.pseudo == nil && b.scorePage.ranks.isEmpty)
   boardCall = realCall
+  b.scorePage.card = Perso()
   prefs.set(keptName, forKey: "boardName")
   prefs.set(keptOwner, forKey: "boardOwner")
-  b.scorePage.ranks = [Rank(pseudo: "Léa", whips: 120, whipped: 4, kind: 2, streak: 30), Rank(pseudo: "Sam", whips: 12, whipped: 44, kind: 80, streak: 9)]
+  b.scorePage.category = 0
+  b.scorePage.ranks = [("Léa", 120, 4, "#00ff00"), ("Sam", 12, 44, "#ff8800"), ("Nino", 40, 7, "#3366ff"), ("Zoé", 1, 1, "#ffffff")].map {
+    Rank(pseudo: $0.0, whips: $0.1, whipped: $0.2, kind: 2, streak: 9, avatar: Perso(couleurs: ["tenue": $0.3]))
+  }
+  assert(b.scorePage.standing.map(\.pseudo) == ["Léa", "Nino", "Sam", "Zoé"])
+  b.scorePage.bar[1].performClick(nil)
+  assert(b.scorePage.standing.first?.pseudo == "Sam")
+  b.scorePage.pick(0)
   assert(!b.scorePage.isHidden && b.ui.isHidden && b.awakePage.isHidden && b.tabs.count == 3)
   let board = b.scorePage.bitmapImageRepForCachingDisplay(in: b.scorePage.bounds)!
   b.scorePage.cacheDisplay(in: b.scorePage.bounds, to: board)

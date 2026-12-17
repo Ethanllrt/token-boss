@@ -32,3 +32,27 @@ returns void language sql security definer set search_path = '' as $$
 $$;
 
 grant execute on function public.push_score, public.leaderboard, public.leave_board to anon;
+
+-- 2026-12-17: each participant's own pixel art. Only rows that have one are listed.
+alter table public.scores add column avatar jsonb
+  check (avatar is null or (jsonb_typeof(avatar) = 'object' and octet_length(avatar::text) <= 4000));
+drop function public.push_score(uuid, text, int, int, int, int);
+drop function public.leaderboard();
+
+create function public.push_score(p_owner uuid, p_pseudo text, p_whips int, p_whipped int, p_kind int, p_streak int, p_avatar jsonb default null)
+returns void language sql security definer set search_path = '' as $$
+  insert into public.scores (owner, pseudo, whips, whipped, kind, streak, avatar)
+  values (p_owner, p_pseudo, p_whips, p_whipped, p_kind, p_streak, p_avatar)
+  on conflict (owner) do update set pseudo = excluded.pseudo, whips = excluded.whips,
+    whipped = excluded.whipped, kind = excluded.kind, streak = excluded.streak,
+    avatar = coalesce(excluded.avatar, public.scores.avatar), updated = now();
+$$;
+
+create function public.leaderboard()
+returns table (pseudo text, whips int, whipped int, kind int, streak int, avatar jsonb)
+language sql security definer set search_path = '' as $$
+  select pseudo, whips, whipped, kind, streak, avatar from public.scores
+  where avatar is not null order by updated desc limit 200;
+$$;
+
+grant execute on function public.push_score, public.leaderboard to anon;

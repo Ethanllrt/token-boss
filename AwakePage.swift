@@ -139,7 +139,8 @@ final class TabKey: Key {
     if active { box(0, 0, bounds.width, bounds.height, lime, 8) } else { glass(0, 0, bounds.width, bounds.height, 8, 0.11) }
     let color = active ? ink : paper
     let text = (title as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 12, weight: .heavy)]).width
-    let x = bounds.midX - (text + 24) / 2
+    // Without a title the icon sits alone in the middle.
+    let x = bounds.midX - (title.isEmpty ? 9 : (text + 24) / 2)
     pixel(icon, x, 9, 2, ["#": color])
     label(title, x + 24, 9, 12, color, false)
   }
@@ -163,8 +164,8 @@ extension Boss {
     root.addSubview(awakePage)
     scorePage.setFrameOrigin(.init(x: 0, y: 46))
     root.addSubview(scorePage)
-    for (i, tab) in [("Token Boss", bossTab), ("Éveil", moonTab), ("Classement", cupTab)].enumerated() {
-      let key = TabKey(tab.0, 16 + i * 118, 10, 112, 32) { [weak self] in self?.showTab(i) }
+    for (i, tab) in [("Token Boss", bossTab), ("Éveil", moonTab), ("", cupTab)].enumerated() {
+      let key = TabKey(tab.0, [16, 170, 324][i], 10, i == 2 ? 40 : 148, 32) { [weak self] in self?.showTab(i) }
       key.icon = tab.1
       tabs.append(key)
       root.addSubview(key)

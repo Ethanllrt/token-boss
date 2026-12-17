@@ -25,17 +25,17 @@ func readAvatar(_ answer: String) -> Perso? {
   return try? JSONDecoder().decode(Perso.self, from: Data(answer[a...z].utf8))
 }
 
-func avatarImage(_ avatar: Perso) -> NSImage {
+func avatarImage(_ avatar: Perso, backdrop: Bool = true) -> NSImage {
   let saved = (hair, jacket, palette, violet)
   let team = b.teams[0]
   b.teams[0] = Team()  // the preview shows them fresh, not curled up
-  palette = avatar.palette(saved.2)
+  palette = avatar.palette(defaultPalette)
   hair = Perso.rows(avatar.tete, defaultHead)
   jacket = Perso.rows(avatar.haut, defaultJacket)
   violet = palette["p"]!
   let image = NSImage(size: NSSize(width: 110, height: 120), flipped: true) { _ in true }
   image.lockFocusFlipped(true)
-  box(0, 0, 110, 120, 0x23152f, 10)
+  if backdrop { box(0, 0, 110, 120, 0x23152f, 10) }
   sprite(1, 0, NSPoint(x: 55, y: 62), true, .ground, 0, 10, 0, false, false, muted: false)
   image.unlockFocus()
   (hair, jacket, palette, violet) = saved
@@ -371,19 +371,7 @@ final class Accueil: NSObject {
     return p
   }
 
-  func write(_ p: Perso) throws {
-    let files = FileManager.default
-    try files.createDirectory(at: persoFile.deletingLastPathComponent(), withIntermediateDirectories: true)
-    // Keep the previous answers: redoing the welcome never loses them.
-    let previous = persoFile.deletingLastPathComponent().appendingPathComponent("perso.avant.json")
-    if files.fileExists(atPath: persoFile.path) {
-      try? files.removeItem(at: previous)
-      try files.copyItem(at: persoFile, to: previous)
-    }
-    let encoder = JSONEncoder()
-    encoder.outputFormatting = .prettyPrinted
-    try encoder.encode(p).write(to: persoFile, options: .atomic)
-  }
+  func write(_ p: Perso) throws { try savePerso(p) }
 
   @objc func finish() {
     guard let p = answers() else { return }
@@ -395,6 +383,21 @@ final class Accueil: NSObject {
     prefs.set(max(0, aiChoices.prefix(3).firstIndex(of: p.ia ?? "") ?? 0) + 1, forKey: "mode")
     done()
   }
+}
+
+// Writes the settings, keeping the previous ones next to them.
+func savePerso(_ p: Perso) throws {
+  let files = FileManager.default
+  try files.createDirectory(at: persoFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+  // Keep the previous answers: redoing the welcome never loses them.
+  let previous = persoFile.deletingLastPathComponent().appendingPathComponent("perso.avant.json")
+  if files.fileExists(atPath: persoFile.path) {
+    try? files.removeItem(at: previous)
+    try files.copyItem(at: persoFile, to: previous)
+  }
+  let encoder = JSONEncoder()
+  encoder.outputFormatting = .prettyPrinted
+  try encoder.encode(p).write(to: persoFile, options: .atomic)
 }
 
 // Without an Edit menu, ⌘C and ⌘V do nothing in a menu bar app.
@@ -416,15 +419,18 @@ extension Boss {
   func startWelcome() {
     installEditMenu()
     let welcome = Accueil()
-    welcome.done = {
-      let open = Process()
-      open.executableURL = URL(fileURLWithPath: "/usr/bin/open")
-      open.arguments = ["-n", Bundle.main.bundlePath]
-      try? open.run()
-      NSApp.terminate(nil)
-    }
+    welcome.done = restartApp
     accueil = welcome
     update()
     welcome.show()
   }
+}
+
+// A fresh copy of the app reads the new settings.
+func restartApp() {
+  let open = Process()
+  open.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+  open.arguments = ["-n", Bundle.main.bundlePath]
+  try? open.run()
+  NSApp.terminate(nil)
 }
