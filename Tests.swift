@@ -419,6 +419,22 @@ func test() {
   b.scorePage.bar[1].performClick(nil)
   assert(b.scorePage.standing.first?.pseudo == "Sam")
   b.scorePage.pick(0)
+  // A zero earns no step, and a heal with nothing to heal does not count.
+  b.scorePage.ranks.append(Rank(pseudo: "Nul", whips: 0, whipped: 0, kind: 0, streak: 0))
+  assert(!b.scorePage.standing.contains { $0.pseudo == "Nul" })
+  b.scorePage.ranks.removeLast()
+  let cares = prefs.integer(forKey: "scoreKind")
+  tallyAllowed = true
+  var full = Team()
+  full.cooperate()
+  tallyCare(full, visible: true)
+  assert(prefs.integer(forKey: "scoreKind") == cares)
+  var hurt = Team()
+  hurt.strike(0)
+  tallyCare(hurt, visible: true)
+  assert(prefs.integer(forKey: "scoreKind") == cares + 1)
+  tallyAllowed = false
+  prefs.set(cares, forKey: "scoreKind")
   assert(!b.scorePage.isHidden && b.ui.isHidden && b.awakePage.isHidden && b.tabs.count == 3)
   let board = b.scorePage.bitmapImageRepForCachingDisplay(in: b.scorePage.bounds)!
   b.scorePage.cacheDisplay(in: b.scorePage.bounds, to: board)

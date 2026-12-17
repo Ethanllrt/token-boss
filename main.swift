@@ -233,7 +233,7 @@ class Boss: NSObject, NSApplicationDelegate {
     }
     add("Quitter", 262, 452, 98, 28) { NSApp.terminate(nil) }
     add("Soigner l’équipe", 20, 491, 155, 27) {
-      if self.visible { tally("scoreKind") }
+      tallyCare(self.teams[self.id], visible: self.visible)
       self.cooperate(self.id)
     }
     add("Soin par Entrée", 182, 491, 178, 27) {
@@ -321,6 +321,7 @@ class Boss: NSObject, NSApplicationDelegate {
       showDetails(false)
       if !testing { checkUpdate(asked: false) }
       showTab(prefs.integer(forKey: "tab"))
+      if !testing { scorePage.syncQuietly() }
       pop.show(relativeTo: status.button!.bounds, of: status.button!, preferredEdge: .minY)
     }
     animate()

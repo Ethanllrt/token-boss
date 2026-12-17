@@ -7,6 +7,11 @@ func tally(_ key: String) {
   if tallyAllowed { prefs.set(prefs.integer(forKey: key) + 1, forKey: key) }
 }
 
+// A heal only counts when there was something to heal, or "the kindest" is whoever clicks most.
+func tallyCare(_ team: Team, visible: Bool) {
+  if visible && team.hurt { tally("scoreKind") }
+}
+
 let cupTab = [
   "#########", "# ##### #", "# ##### #", " ####### ", "   ###   ", "    #    ", "  #####  ",
 ]
@@ -51,15 +56,18 @@ func cleanPseudo(_ text: String) -> String {
   return String(String.UnicodeScalarView(line.unicodeScalars.prefix(20)))
 }
 
-let categories: [(tab: String, title: String, score: KeyPath<Rank, Int>)] = [
-  ("Fouetteurs", "LE PLUS GRAND FOUETTEUR", \.whips), ("Fouettés", "LE PLUS FOUETTÉ", \.whipped),
-  ("Gentils", "LE PLUS GENTIL", \.kind), ("Séries", "LA PLUS LONGUE SÉRIE", \.streak),
+let categories: [(tab: String, title: String, rule: String, score: KeyPath<Rank, Int>)] = [
+  ("Fouetteurs", "LE PLUS GRAND FOUETTEUR", "Dès le 8e CLAP d’affilée, l’IA riposte : ça compte en Fouettés.", \.whips),
+  ("Fouettés", "LE PLUS FOUETTÉ", "Les ripostes de l’IA et les clics sur ton propre perso.", \.whipped),
+  ("Gentils", "LE PLUS GENTIL", "Un soin compte seulement quand l’équipe est blessée.", \.kind),
+  ("Séries", "LA PLUS LONGUE SÉRIE", "Coups enchaînés à moins de 1,6 s, ripostes comprises.", \.streak),
 ]
 
 final class ScorePage: NSView {
   override var isFlipped: Bool { true }
   var ranks = [Rank](), status = "", category = 0
   var card = perso  // whose drawing and name I take part with
+  var synced = Date.distantPast
   lazy var key = Key("", 16, 522, 348, 30) { [weak self] in self?.pressed() }
   lazy var bar = categories.enumerated().map { i, item in
     Key(item.tab, 16 + i * 88, 466, 84, 30) { [weak self] in self?.pick(i) }
@@ -83,11 +91,15 @@ final class ScorePage: NSView {
       whipped: prefs.integer(forKey: "scoreWhipped"), kind: prefs.integer(forKey: "scoreKind"),
       streak: prefs.integer(forKey: "best"), avatar: drawing)
   }
-  // Best first; before joining, only me, and only with my own character.
+  // My scores reach the others without my having to open this tab, at most every ten minutes.
+  func syncQuietly() {
+    if Date().timeIntervalSince(synced) > 600 { refresh() }
+  }
+  // Best first; a zero earns no step. Before joining, only me, and only with my own character.
   var standing: [Rank] {
     let all = ranks.isEmpty ? (drawing == nil ? [] : [mine]) : ranks
     let score = categories[category].score
-    return all.sorted { $0[keyPath: score] > $1[keyPath: score] }
+    return all.filter { $0[keyPath: score] > 0 }.sorted { $0[keyPath: score] > $1[keyPath: score] }
   }
 
   func show(_ text: String) {
@@ -111,6 +123,7 @@ final class ScorePage: NSView {
       ranks = []
       return show(drawing == nil ? "Il faut ton propre perso pour participer." : "Participe pour monter sur le podium.")
     }
+    synced = Date()
     show("Mise à jour…")
     let me = mine
     let avatar = (try? JSONSerialization.jsonObject(with: JSONEncoder().encode(drawing))) ?? [String: Any]()
@@ -187,6 +200,7 @@ final class ScorePage: NSView {
   override func draw(_ rect: NSRect) {
     box(0, 0, 380, 566, 0x170e20, 0, 0.3)
     label(categories[category].title, 190, 40, 16, lime, false, true)
+    label(categories[category].rule, 190, 68, 10, 0xbab6ce, false, true)
     let all = standing, score = categories[category].score
     // Second on the left, first in the middle, third on the right.
     for (place, x, height) in [(1, 20.0, 82.0), (0, 135.0, 112.0), (2, 250.0, 60.0)] {
@@ -203,8 +217,13 @@ final class ScorePage: NSView {
       let name = rank.pseudo.count > 12 ? rank.pseudo.prefix(11) + "…" : rank.pseudo[...]
       label(String(name), x + 55, top - 144, 14, rank.pseudo == pseudo ? lime : paper, false, true)
     }
-    for (i, rank) in all.dropFirst(3).prefix(3).enumerated() {
-      label("\(i + 4).  \(rank.pseudo)  ·  \(exact(rank[keyPath: score]))", 190, 408 + Double(i) * 17, 11,
+    if all.isEmpty { label("Personne pour l’instant : à toi de jouer.", 190, 180, 13, paper, false, true) }
+    // Places 4 to 6, and mine instead of the last one when I am further down.
+    var places = Array(all.indices.dropFirst(3).prefix(3))
+    if let me = all.firstIndex(where: { $0.pseudo == pseudo }), me > 5 { places[2] = me }
+    for (i, place) in places.enumerated() {
+      let rank = all[place]
+      label("\(place + 1).  \(rank.pseudo)  ·  \(exact(rank[keyPath: score]))", 190, 408 + Double(i) * 17, 11,
         rank.pseudo == pseudo ? lime : 0xbab6ce, true, true)
     }
     label(status, 190, 504, 11, 0xbab6ce, false, true)
