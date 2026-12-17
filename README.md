@@ -44,6 +44,9 @@ L'app est copiée dans `/Applications` et se trouve avec Spotlight. Elle est sig
 | Ctrl Option X | Coup manuel |
 | Ctrl Option T | Ouvrir le menu |
 
+## Mise à jour
+Le bouton **Mettre à jour**, en bas du menu, télécharge la dernière version publiée ici, la compile sur ton Mac et relance l’app. Réglages et perso ne bougent pas. À l’ouverture du menu (au plus une fois par heure), l’app demande à GitHub s’il existe une nouvelle version ; rien d’installé sans ton clic.
+
 ## Claude Code
 Token Boss lit les journaux de `~/.claude/projects`, sans rien modifier et sans rien envoyer.
 

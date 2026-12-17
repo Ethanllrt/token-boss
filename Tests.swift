@@ -17,6 +17,13 @@ func save(_ name: String, _ w: Int, _ h: Int, _ draw: () -> Void) {
   try! rep.representation(using: .png, properties: [:])!.write(
     to: URL(fileURLWithPath: name + ".png"))
 }
+// The app is built with -O, which silently drops Swift's own assert: the tests need one that runs.
+private func assert(_ ok: @autoclosure () -> Bool, _ message: @autoclosure () -> String = "", file: StaticString = #file, line: UInt = #line) {
+  guard !ok() else { return }
+  print("Assert KO \(("\(file)" as NSString).lastPathComponent):\(line) \(message())")
+  exit(1)
+}
+
 func test() {
   let d = Detector()
   assert(!d.check(0.03, 0.01, 0, 0.14))
@@ -367,6 +374,7 @@ func test() {
   testPerso()
   testBattery()
   testAccueil()
+  testUpdate()
   b.showTab(1)
   b.toggle()
   b.toggle()
@@ -667,13 +675,13 @@ func testMonitor() {
   m.start(root)
   assert(m.state == .idle && m.badge.text.isEmpty)
   write(logLine("user", "{\"content\":\"salut\"}"))
-  spin(5)
-  assert(m.state == .working && m.badge.text.contains("min"))
+  spin(8)
+  assert(m.state == .working && m.badge.text.contains("min"), "\(m.state) \(m.badge.text)")
   write(logLine("assistant", "{\"stop_reason\":\"tool_use\",\"content\":[{\"type\":\"tool_use\",\"name\":\"AskUserQuestion\"}]}"))
-  spin(5)
+  spin(8)
   assert(m.state == .waiting && alerts.isEmpty)
   write(logLine("assistant", "{\"stop_reason\":\"end_turn\"}"))
-  spin(6)
+  spin(9)
   assert(m.state == .done && alerts.count == 1)
   spin(2)
   assert(alerts.count == 1)
@@ -716,7 +724,7 @@ func testMonitor() {
     .write(to: other.appendingPathComponent("subagents/x.jsonl"), atomically: true, encoding: .utf8)
   _ = split.total(root: root)
   let mine = split.byProject().first { $0.name == "Mon titre" }
-  assert(mine?.sent == 220 && mine?.written == 10)  // the helper agent counts with its chat
+  assert(mine?.sent == 220 && mine?.written == 10, "\(split.byProject())")  // the helper agent counts with its chat
   let all = split.total(root: root)
   assert(split.byProject().reduce(0) { $0 + $1.sent + $1.written } == all.sent + all.written)
   // Clicking the count opens the detail, "Retour" closes it.
@@ -772,6 +780,64 @@ func testBattery() {
     for _ in 0..<300 { sprite(1, 0, NSPoint(x: 80, y: 75), true, .ground, 0, 10, 0, false, false, muted: false) }
   }
   print("Dessin : \(String(format: "%.2f", -start.timeIntervalSinceNow * 1000 / 300)) ms par image de perso")
+}
+
+func testUpdate() {
+  let real = (fetch, installedVersion)
+  defer { (fetch, installedVersion) = real }
+  let new = String(repeating: "a", count: 40)
+  var status = "ahead", codes = (200, 200), answer = new
+  fetch = { address, _, done in
+    address.hasSuffix("/commits/main") ? done(codes.0, Data(answer.utf8)) : done(codes.1, Data("{\"status\":\"\(status)\"}".utf8))
+  }
+  func found() -> String? {
+    var result: String?? = .none
+    findUpdate { result = $0 }
+    return result!
+  }
+  installedVersion = "bbb"
+  assert(found() == new)
+  status = "behind"; assert(found() == "")
+  codes.1 = 404; assert(found() == "")
+  codes.0 = 0; assert(found() == nil)
+  codes = (200, 200); answer = "x; rm -rf /"; assert(found() == nil)  // never reaches the shell
+  answer = new; installedVersion = new; assert(found() == "")
+  // The real script on the real sources: builds them, replaces a stand-in app, keeps settings.
+  let dir = FileManager.default.temporaryDirectory.appendingPathComponent("tb-up-\(UUID().uuidString)")
+  try! FileManager.default.createDirectory(at: dir.appendingPathComponent("src/top"), withIntermediateDirectories: true)
+  defer { try? FileManager.default.removeItem(at: dir) }
+  let here = FileManager.default.currentDirectoryPath
+  for name in try! FileManager.default.contentsOfDirectory(atPath: here)
+  where name.hasSuffix(".swift") || ["build.sh", "Info.plist", "Boss.icns"].contains(name) {
+    try! FileManager.default.copyItem(atPath: here + "/" + name, toPath: dir.path + "/src/top/" + name)
+  }
+  let tar = Process()
+  tar.executableURL = URL(fileURLWithPath: "/usr/bin/tar")
+  tar.arguments = ["czf", dir.path + "/src.tar.gz", "-C", dir.path + "/src", "top"]
+  try! tar.run()
+  tar.waitUntilExit()
+  let app = dir.path + "/Token Boss.app"
+  try! FileManager.default.createDirectory(atPath: app + "/Contents", withIntermediateDirectories: true)
+  let settings = try? Data(contentsOf: persoFile)
+  func update(_ source: String) -> Int32 {
+    let old = Process()
+    old.executableURL = URL(fileURLWithPath: "/bin/sleep")
+    old.arguments = ["600"]
+    try! old.run()
+    defer { old.terminate() }
+    var status: Int32?
+    runUpdate(source, new, app: app, pid: old.processIdentifier, reopen: "true") { status = $0 }
+    while status == nil { spin(1) }
+    if status == 0 { assert(!old.isRunning) } else { assert(old.isRunning) }
+    return status!
+  }
+  assert(update("file://" + dir.path + "/absent.tar.gz") != 0)  // failed download: nothing touched
+  assert(FileManager.default.fileExists(atPath: app + "/Contents") && !FileManager.default.fileExists(atPath: app + "/Contents/MacOS"))
+  assert(update("file://" + dir.path + "/src.tar.gz") == 0)
+  let plist = NSDictionary(contentsOfFile: app + "/Contents/Info.plist")
+  assert(plist?["TBVersion"] as? String == new && FileManager.default.isExecutableFile(atPath: app + "/Contents/MacOS/TokenBoss"))
+  assert(!FileManager.default.fileExists(atPath: app + ".old") && (try? Data(contentsOf: persoFile)) == settings)
+  print("Update button OK")
 }
 
 func testAccueil() {

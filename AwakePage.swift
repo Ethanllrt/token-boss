@@ -153,7 +153,7 @@ let moonTab = [
 extension Boss {
   func makeRoot() -> NSView {
     final class Root: NSView { override var isFlipped: Bool { true } }
-    let root = Root(frame: NSRect(x: 0, y: 0, width: 380, height: 612))
+    let root = Root(frame: NSRect(x: 0, y: 0, width: 380, height: 652))
     root.wantsLayer = true
     root.addSubview(glassBackground(root.bounds))
     ui.setFrameOrigin(.init(x: 0, y: 46))
@@ -166,6 +166,8 @@ extension Boss {
       tabs.append(key)
       root.addSubview(key)
     }
+    updateKey = makeUpdateKey()
+    root.addSubview(updateKey)
     showTab(prefs.integer(forKey: "tab"))
     return root
   }

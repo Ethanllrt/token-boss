@@ -41,7 +41,11 @@ git clone https://github.com/Ethanllrt/token-boss && cd token-boss && bash build
 open -n "/Applications/Token Boss.app" --args --accueil
 ```
 
-**Mettre à jour** (ta personnalisation reste : pas besoin de refaire l'accueil)
+**Mettre à jour** : ouvre le menu de Token Boss et clique sur **Mettre à jour** (en bas). Quand une nouvelle version existe, le bouton devient « Nouvelle version : installer ». L'app redémarre seule, tes réglages et ton perso restent. N'installe pas pendant que Claude travaille capot fermé.
+
+Si ta version n'a pas encore ce bouton, fais-le une dernière fois à la main.
+
+**À la main** (ta personnalisation reste : pas besoin de refaire l'accueil)
 
 ```bash
 cd token-boss && git pull && bash build.sh && { pkill -f "Token Boss.app/Contents/MacOS/TokenBoss"; sleep 1; open "/Applications/Token Boss.app"; }

@@ -129,6 +129,7 @@ class Boss: NSObject, NSApplicationDelegate {
   var lidFlag = "", tabs = [TabKey]()
   let details = TokenDetails(frame: NSRect(x: 0, y: 0, width: 380, height: 566))
   var countKey: NSButton!
+  var updateKey: Key!, pending: String?, updating = false, updateChecked = Date.distantPast
   let sizer = NSSlider()
   var claudeTimer: Timer?, claudeBusy = false, sawBusy = false, armedAt = Date()
   var finishedAt: Date?, lastCheck: Date?
@@ -271,6 +272,9 @@ class Boss: NSObject, NSApplicationDelegate {
     restore()
     detect()
     when = now
+    details.isHidden = true
+    details.close = { [weak self] in self?.showDetails(false) }
+    ui.addSubview(details)  // last: it covers the menu while open
     if CommandLine.arguments.contains("--test") {
       test()
       exit(0)
@@ -279,9 +283,6 @@ class Boss: NSObject, NSApplicationDelegate {
       audioCheck()
       return
     }
-    details.isHidden = true
-    details.close = { [weak self] in self?.showDetails(false) }
-    ui.addSubview(details)  // last: it covers the menu while open
     if !testing { startMonitor() }
     // No answers yet: the welcome comes first, and nothing else until it is filled.
     if !testing && (CommandLine.arguments.contains("--accueil") || !FileManager.default.fileExists(atPath: persoFile.path)) {
@@ -314,6 +315,7 @@ class Boss: NSObject, NSApplicationDelegate {
       refreshAwake()
       refreshTokens()
       showDetails(false)
+      if !testing { checkUpdate(asked: false) }
       showTab(prefs.integer(forKey: "tab"))
       pop.show(relativeTo: status.button!.bounds, of: status.button!, preferredEdge: .minY)
     }
