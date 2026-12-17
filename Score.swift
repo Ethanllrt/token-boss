@@ -95,11 +95,11 @@ final class ScorePage: NSView {
   func syncQuietly() {
     if Date().timeIntervalSince(synced) > 600 { refresh() }
   }
-  // Best first; a zero earns no step. Before joining, only me, and only with my own character.
+  // Best first. Before joining, only me, and only with my own character.
   var standing: [Rank] {
     let all = ranks.isEmpty ? (drawing == nil ? [] : [mine]) : ranks
     let score = categories[category].score
-    return all.filter { $0[keyPath: score] > 0 }.sorted { $0[keyPath: score] > $1[keyPath: score] }
+    return all.sorted { $0[keyPath: score] > $1[keyPath: score] }
   }
 
   func show(_ text: String) {
@@ -217,7 +217,7 @@ final class ScorePage: NSView {
       let name = rank.pseudo.count > 12 ? rank.pseudo.prefix(11) + "…" : rank.pseudo[...]
       label(String(name), x + 55, top - 144, 14, rank.pseudo == pseudo ? lime : paper, false, true)
     }
-    if all.isEmpty { label("Personne pour l’instant : à toi de jouer.", 190, 180, 13, paper, false, true) }
+    if all.isEmpty { label("Personne pour l’instant.", 190, 180, 13, paper, false, true) }
     // Places 4 to 6, and mine instead of the last one when I am further down.
     var places = Array(all.indices.dropFirst(3).prefix(3))
     if let me = all.firstIndex(where: { $0.pseudo == pseudo }), me > 5 { places[2] = me }
