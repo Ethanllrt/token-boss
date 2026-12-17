@@ -375,6 +375,43 @@ func test() {
   testBattery()
   testAccueil()
   testUpdate()
+  // Each kind of score counts once, and the third tab shows them.
+  let keys = ["scoreWhips", "scoreWhipped", "scoreKind"], kept = keys.map { prefs.integer(forKey: $0) }
+  tallyAllowed = true
+  keys.forEach { tally($0) }
+  assert(keys.map { prefs.integer(forKey: $0) } == kept.map { $0 + 1 })
+  tallyAllowed = false
+  for (key, value) in zip(keys, kept) { prefs.set(value, forKey: key) }
+  // The ranking, with a stand-in server: nothing is sent before joining.
+  let realCall = boardCall, keptName = prefs.string(forKey: "boardName"), keptOwner = prefs.string(forKey: "boardOwner")
+  prefs.removeObject(forKey: "boardName")
+  var calls = [String](), online = true
+  boardCall = { name, _, done in
+    calls.append(name)
+    let rows = "[{\"pseudo\":\"Léa\\nX\",\"whips\":9,\"whipped\":1,\"kind\":2,\"streak\":3}]"
+    done(online ? 200 : 0, Data(rows.utf8))
+  }
+  b.showTab(2)
+  assert(calls.isEmpty && b.scorePage.key.title == "Participer au classement")
+  b.scorePage.join("  ")
+  assert(calls.isEmpty && b.scorePage.pseudo == nil)
+  b.scorePage.join("Testeur avec un nom beaucoup trop long")
+  assert(calls == ["push_score", "leaderboard"] && b.scorePage.pseudo?.count == 20 && b.scorePage.ranks[0].pseudo == "Léa X")
+  online = false
+  b.scorePage.leave()
+  assert(b.scorePage.pseudo != nil)  // not deleted online: still a participant
+  online = true
+  b.scorePage.leave()
+  assert(b.scorePage.pseudo == nil && b.scorePage.ranks.isEmpty)
+  boardCall = realCall
+  prefs.set(keptName, forKey: "boardName")
+  prefs.set(keptOwner, forKey: "boardOwner")
+  b.scorePage.ranks = [Rank(pseudo: "Léa", whips: 120, whipped: 4, kind: 2, streak: 30), Rank(pseudo: "Sam", whips: 12, whipped: 44, kind: 80, streak: 9)]
+  assert(!b.scorePage.isHidden && b.ui.isHidden && b.awakePage.isHidden && b.tabs.count == 3)
+  let board = b.scorePage.bitmapImageRepForCachingDisplay(in: b.scorePage.bounds)!
+  b.scorePage.cacheDisplay(in: b.scorePage.bounds, to: board)
+  try! board.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: "Score.png"))
+  print("Scores OK")
   b.showTab(1)
   b.toggle()
   b.toggle()

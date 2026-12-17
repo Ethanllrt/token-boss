@@ -50,6 +50,9 @@ Le bouton **Mettre à jour**, en bas du menu, télécharge la dernière version 
 ## Claude Code
 Token Boss lit les journaux de `~/.claude/projects`, sans rien modifier et sans rien envoyer.
 
+## Classement
+L’onglet **Classement** compte les coups donnés, les coups reçus, les soins et la plus longue série. Rien n’est envoyé tant que tu n’as pas cliqué « Participer ». Ensuite, ton pseudo et ces quatre nombres partent en ligne et sont visibles par les autres ; « Quitter » les efface. La base est décrite dans `supabase.sql`. Les scores sont déclarés par chaque app : c’est un jeu entre amis, pas un classement infalsifiable.
+
 - **Barre des menus** : `● 4 min` il travaille, `● ?` il attend ta réponse (question ou plan), `✓` fini.
 - **Commandes en arrière-plan** (rendu, build) : elles comptent comme du travail ; au-delà d’une heure, seulement tant qu’elles calculent.
 - **Temps** : `● 30 min · ≈5 restantes`. L’estimation vient de la durée de tes anciennes tâches, ce n’est qu’un ordre d’idée.

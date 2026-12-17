@@ -138,9 +138,10 @@ final class TabKey: Key {
   override func draw(_ rect: NSRect) {
     if active { box(0, 0, bounds.width, bounds.height, lime, 8) } else { glass(0, 0, bounds.width, bounds.height, 8, 0.11) }
     let color = active ? ink : paper
-    let x = bounds.midX - 44
+    let text = (title as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 12, weight: .heavy)]).width
+    let x = bounds.midX - (text + 24) / 2
     pixel(icon, x, 9, 2, ["#": color])
-    label(title, x + 32, 9, 12, color, false)
+    label(title, x + 24, 9, 12, color, false)
   }
 }
 let bossTab = [
@@ -160,8 +161,10 @@ extension Boss {
     awakePage.setFrameOrigin(.init(x: 0, y: 46))
     root.addSubview(ui)
     root.addSubview(awakePage)
-    for (i, tab) in [("Token Boss", bossTab), ("Éveil", moonTab)].enumerated() {
-      let key = TabKey(tab.0, 16 + i * 176, 10, 172, 32) { [weak self] in self?.showTab(i) }
+    scorePage.setFrameOrigin(.init(x: 0, y: 46))
+    root.addSubview(scorePage)
+    for (i, tab) in [("Token Boss", bossTab), ("Éveil", moonTab), ("Classement", cupTab)].enumerated() {
+      let key = TabKey(tab.0, 16 + i * 118, 10, 112, 32) { [weak self] in self?.showTab(i) }
       key.icon = tab.1
       tabs.append(key)
       root.addSubview(key)
@@ -175,6 +178,8 @@ extension Boss {
     prefs.set(i, forKey: "tab")
     ui.isHidden = i != 0
     awakePage.isHidden = i != 1
+    scorePage.isHidden = i != 2
+    if i == 2 { scorePage.refresh() }
     for (n, tab) in tabs.enumerated() {
       tab.active = n == i
       tab.needsDisplay = true

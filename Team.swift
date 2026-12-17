@@ -48,6 +48,7 @@ extension Boss {
         let name = NSWorkspace.shared.frontmostApplication?.localizedName?.lowercased(),
         let ai = names.firstIndex(where: { name.contains($0.lowercased()) })
       else { return }
+      if self.visible { tally("scoreKind") }
       self.cooperate(ai)
     }
   }

@@ -129,6 +129,7 @@ class Boss: NSObject, NSApplicationDelegate {
   var lidFlag = "", tabs = [TabKey]()
   let details = TokenDetails(frame: NSRect(x: 0, y: 0, width: 380, height: 566))
   var countKey: NSButton!
+  let scorePage = ScorePage(frame: NSRect(x: 0, y: 0, width: 380, height: 566))
   var updateKey: Key!, pending: String?, updating = false, updateChecked = Date.distantPast
   let sizer = NSSlider()
   var claudeTimer: Timer?, claudeBusy = false, sawBusy = false, armedAt = Date()
@@ -231,7 +232,10 @@ class Boss: NSObject, NSApplicationDelegate {
       self.storePlacement()
     }
     add("Quitter", 262, 452, 98, 28) { NSApp.terminate(nil) }
-    add("Soigner l’équipe", 20, 491, 155, 27) { self.cooperate(self.id) }
+    add("Soigner l’équipe", 20, 491, 155, 27) {
+      if self.visible { tally("scoreKind") }
+      self.cooperate(self.id)
+    }
     add("Soin par Entrée", 182, 491, 178, 27) {
       if prefs.bool(forKey: "returnHealing") && self.returnMonitor != nil {
         prefs.set(false, forKey: "returnHealing")
@@ -460,6 +464,7 @@ class Boss: NSObject, NSApplicationDelegate {
     scene.needsDisplay = true
     teams[id].strike(reverse ? 1 : 0)
     countWhip(reverse ? 1 : 0)
+    tally(reverse ? "scoreWhipped" : "scoreWhips")
     let lines = perso.shouts
     line = lines[phraseIndex % lines.count]
     if reverse {

@@ -1,0 +1,34 @@
+-- Classement Token Boss. The app's key is public, so the table itself is closed: everything goes
+-- through three functions. "owner" is a random secret kept by each Mac and never readable.
+create table public.scores (
+  owner uuid primary key,
+  pseudo text not null check (char_length(pseudo) between 1 and 20),
+  whips int not null check (whips between 0 and 10000000),
+  whipped int not null check (whipped between 0 and 10000000),
+  kind int not null check (kind between 0 and 10000000),
+  streak int not null check (streak between 0 and 100000),
+  updated timestamptz not null default now()
+);
+alter table public.scores enable row level security;
+revoke all on public.scores from anon, authenticated;
+
+create function public.push_score(p_owner uuid, p_pseudo text, p_whips int, p_whipped int, p_kind int, p_streak int)
+returns void language sql security definer set search_path = '' as $$
+  insert into public.scores (owner, pseudo, whips, whipped, kind, streak)
+  values (p_owner, p_pseudo, p_whips, p_whipped, p_kind, p_streak)
+  on conflict (owner) do update set pseudo = excluded.pseudo, whips = excluded.whips,
+    whipped = excluded.whipped, kind = excluded.kind, streak = excluded.streak, updated = now();
+$$;
+
+create function public.leaderboard()
+returns table (pseudo text, whips int, whipped int, kind int, streak int)
+language sql security definer set search_path = '' as $$
+  select pseudo, whips, whipped, kind, streak from public.scores order by updated desc limit 200;
+$$;
+
+create function public.leave_board(p_owner uuid)
+returns void language sql security definer set search_path = '' as $$
+  delete from public.scores where owner = p_owner;
+$$;
+
+grant execute on function public.push_score, public.leaderboard, public.leave_board to anon;
