@@ -100,3 +100,10 @@ Un méga clap lance un combat contre Claude sur l’écran de chaque participant
 ### Animations
 
 Un perso que l’app déplace (fenêtre redimensionnée, retour à l’écran) descend en parachute ou monte sur des fusées, et atterrit dans la poussière. Là où tu poses ton perso à la main, il reste.
+
+## Combo, écrou et boîte à idées
+
+- **Combat :** c'est ton rythme qui décide. Des coups rapprochés (moins de 0,45 s) construisent un combo, chaque série de 3 ajoute des dégâts (jusqu'à ×5). À 3 clics par seconde ou plus tu gagnes ; à 1 ou 2, Claude te met KO.
+- **Écrou (réglages) :** « Mettre à jour », « Refaire mon perso et mes répliques » (anciennes réponses gardées) et la boîte à idées. Un point doré sur l'écrou signale une nouvelle version.
+- **Boîte à idées :** envoyée avec ton pseudo, 5 par jour au maximum, lisible seulement par le propriétaire du projet (table `ideas`, `supabase.sql`).
+- **Gentils :** chaque prompt envoyé à Claude compte, en plus des soins.

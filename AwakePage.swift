@@ -135,14 +135,17 @@ final class AwakePage: NSView {
 // Pixel icons for the two tabs.
 final class TabKey: Key {
   var icon = [String]()
+  var badge = false
   override func draw(_ rect: NSRect) {
     if active { box(0, 0, bounds.width, bounds.height, lime, 8) } else { glass(0, 0, bounds.width, bounds.height, 8, 0.11) }
     let color = active ? ink : paper
     let text = (title as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 12, weight: .heavy)]).width
     // Without a title the icon sits alone in the middle.
-    let x = bounds.midX - (title.isEmpty ? 9 : (text + 24) / 2)
-    pixel(icon, x, 9, 2, ["#": color])
+    let width = Double(icon.first?.count ?? 9) * 2
+    let x = bounds.midX - (title.isEmpty ? width / 2 : (text + 24) / 2)
+    pixel(icon, x, 16 - Double(icon.count), 2, ["#": color])
     label(title, x + 24, 9, 12, color, false)
+    if badge { box(bounds.width - 12, 4, 8, 8, gold, 4) }
   }
 }
 let bossTab = [
@@ -165,13 +168,20 @@ extension Boss {
     scorePage.setFrameOrigin(.init(x: 0, y: 46))
     root.addSubview(scorePage)
     for (i, tab) in [("Token Boss", bossTab), ("Éveil", moonTab), ("", cupTab)].enumerated() {
-      let key = TabKey(tab.0, [16, 170, 324][i], 10, i == 2 ? 40 : 148, 32) { [weak self] in self?.showTab(i) }
+      let key = TabKey(tab.0, [16, 148, 284][i], 10, i == 2 ? 40 : 128, 32) { [weak self] in self?.showTab(i) }
       key.icon = tab.1
       tabs.append(key)
       root.addSubview(key)
     }
     updateKey = makeUpdateKey()
-    root.addSubview(updateKey)
+    gearKey = TabKey("", 332, 10, 32, 32) { [weak self] in
+      guard let self else { return }
+      self.showSettings(self.settings.isHidden)
+    }
+    gearKey.icon = cogTab
+    root.addSubview(gearKey)
+    settings = makeSettings()
+    root.addSubview(settings)
     showTab(prefs.integer(forKey: "tab"))
     return root
   }
@@ -181,6 +191,7 @@ extension Boss {
     ui.isHidden = i != 0
     awakePage.isHidden = i != 1
     scorePage.isHidden = i != 2
+    if settings != nil { showSettings(false) }
     if before != i && !testing {
       // A short cross-fade instead of a cut.
       let page: NSView = [ui, awakePage, scorePage][i]

@@ -364,6 +364,28 @@ func test() {
   b.tabs[0].performClick(nil)
   assert(!b.ui.isHidden && page.isHidden)
   print("Every Éveil button OK")
+  // The cog: the update button lives inside, a dot on the cog says when something is ready.
+  assert(b.settings.isHidden && b.updateKey.superview === b.settings)
+  b.showSettings(true)
+  b.showUpdate("Nouvelle version : installer", ready: true)
+  assert(!b.settings.isHidden && b.gearKey.active && b.gearKey.badge)
+  save("Reglages", 380, 606) {
+    b.settings.draw(b.settings.bounds)
+    let g = NSGraphicsContext.current!.cgContext
+    for v in b.settings.subviews {
+      g.saveGState()
+      g.translateBy(x: v.frame.minX, y: v.frame.minY)
+      v.draw(v.bounds)
+      g.restoreGState()
+    }
+  }
+  b.settings.ideaField.stringValue = "a"
+  b.sendIdea()
+  assert(b.settings.note.contains("quelques mots"))  // too short: nothing is sent
+  b.showUpdate("Mettre à jour")
+  b.tabs[1].performClick(nil)
+  assert(b.settings.isHidden && !b.gearKey.badge)  // choosing a page closes it
+  b.tabs[0].performClick(nil)
   let was = b.sleepWhenDone
   b.awakePage.finish.performClick(nil)
   assert(b.sleepWhenDone != was && b.awakePage.finish.active == b.sleepWhenDone)
@@ -454,10 +476,25 @@ func test() {
   func replay(_ claps: [Clap], _ upTo: Double = Rules.length) -> Standing { standing(claps, ids: [1, 2], count: 2, upTo: upTo) }
   assert(replay(rhythm(3, through: false)).ko != nil)  // a steady pace that rests during attacks wins
   assert(replay([Clap(n: 1, t: 1), Clap(n: 1, t: Rules.start(0) + 1.0)], 5).hp == Rules.perPlayer * 2)  // a clap during a shield heals Claude
-  assert(replay([Clap(n: 1, t: 1), Clap(n: 1, t: 2), Clap(n: 1, t: 3.5)], 5).lives[1] == 100)  // and costs the player nothing
+  assert((replay([Clap(n: 1, t: 1), Clap(n: 1, t: Rules.start(0) + 1.0)], 5).lives[1] ?? 0) >= (replay([Clap(n: 1, t: 1)], 5).lives[1] ?? 0))  // and costs the player nothing
+  // Speed decides: both players clicking at a given rate, outside the shields.
+  func clicks(_ rate: Double, players: [Int] = [1, 2]) -> [Clap] {
+    var out = [Clap]()
+    for n in players {
+      var t = 0.05 * Double(n)
+      while t < Rules.length { if Rules.striking(t) == nil { out.append(Clap(n: n, t: t)) }; t += 1 / rate }
+    }
+    return out
+  }
+  assert(replay(clicks(5)).ko != nil && replay(clicks(4)).ko != nil && replay(clicks(3)).ko != nil)  // fast clicks win
+  assert(replay(clicks(2)).ko == nil && replay(clicks(1)).ko == nil && replay(clicks(0.33)).ko == nil)  // slow ones never do
+  assert(replay(clicks(5), 6).hp < replay(clicks(2), 6).hp)  // and the faster, the harder it hurts
+  assert(replay(clicks(5, players: [1])).ko != nil && replay(clicks(3, players: [1])).ko == nil)  // a lone fast clicker can carry a silent mate
+  assert(replay(clicks(0.33)).lives[1] ?? 1 <= 0)  // one click every 3 s: knocked out
+  assert(replay(clicks(5), 3.2).combos[1] ?? 0 >= 4)  // on a roll: the combo shows
   let silence = replay([])
   assert(silence.hp == Rules.perPlayer * 2 && silence.wipe != nil)  // nobody clapping: Claude knocks everyone out
-  assert(replay([Clap(n: 1, t: 1), Clap(n: 1, t: 1.1)], 5).hp == Rules.perPlayer * 2 - 1)  // too close together: one clap
+  assert(replay([Clap(n: 1, t: 1), Clap(n: 1, t: 1.05)], 5).hp == Rules.perPlayer * 2 - 1)  // too close together: one clap
   assert(lastMove(1, 5.0, [Clap(n: 1, t: 4.8)], 1)?.age ?? 9 < 0.3 && lastMove(1, 6.0, [Clap(n: 1, t: 4.8)], 1) == nil)
   assert(lastMove(2, 5.0, [Clap(n: 2, t: 4.1)], 1) != nil && lastMove(2, 5.0, [Clap(n: 2, t: 3.4)], 1) == nil && lastMove(2, 5.0, [Clap(n: 2, t: 4.4)], 1) == nil)  // the others come 0.8 s late
   var lone = [Clap]()

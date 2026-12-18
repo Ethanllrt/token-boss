@@ -297,7 +297,12 @@ let tokenQueue = DispatchQueue(label: "tokens", qos: .utility)
 extension Boss {
   var notifyEnd: Bool { prefs.object(forKey: "notifyEnd") as? Bool ?? true }
   func startMonitor() {
+    // Whoever talks to Claude the most is the kindest to them: each time Claude starts working on a prompt, that counts.
+    var wasWorking = false
     monitor.changed = { [weak self] in
+      let working = self?.monitor.state == .working
+      if working && !wasWorking { tally("scoreKind") }
+      wasWorking = working
       self?.holdWhileWorking()
       self?.refreshIcon()
     }

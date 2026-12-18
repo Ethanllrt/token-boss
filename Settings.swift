@@ -1,0 +1,95 @@
+import AppKit
+
+// The cog: what is rarely needed (updating, redoing the character) lives here, off the main pages.
+let cogTab = [
+  "    ###    ", " ## ### ## ", " ######### ", "  ##   ##  ", "###     ###", "###     ###", "###     ###",
+  "  ##   ##  ", " ######### ", " ## ### ## ", "    ###    ",
+]
+
+final class SettingsPage: NSView {
+  override var isFlipped: Bool { true }
+  let ideaField = NSTextField()
+  var note = ""
+  func say(_ text: String) {
+    note = text
+    needsDisplay = true
+  }
+  override func draw(_ rect: NSRect) {
+    box(0, 0, bounds.width, bounds.height, 0x170e20, 0, 0.97)
+    label("Réglages", 190, 22, 16, lime, false, true)
+    label("Une mise à jour ne touche ni tes réglages ni ton perso.", 190, 112, 10, 0xbab6ce, false, true)
+    label("Tes anciennes réponses sont gardées si tu refais ton perso.", 190, 198, 10, 0xbab6ce, false, true)
+    label("Une idée pour Token Boss ?", 190, 252, 13, lime, false, true)
+    label("Elle m’arrive directement, avec ton pseudo. Rien d’autre ne part.", 190, 428, 10, 0xbab6ce, false, true)
+    label(note, 190, 450, 11, gold, false, true)
+  }
+}
+
+extension Boss {
+  func makeSettings() -> SettingsPage {
+    let page = SettingsPage(frame: NSRect(x: 0, y: 46, width: 380, height: 606))
+    page.isHidden = true
+    updateKey.frame = NSRect(x: 16, y: 64, width: 348, height: 40)
+    page.addSubview(updateKey)
+    let redo = Key("Refaire mon perso et mes répliques", 16, 150, 348, 40) { [weak self] in self?.redoPerso() }
+    page.addSubview(redo)
+    let idea = page.ideaField
+    idea.frame = NSRect(x: 16, y: 280, width: 348, height: 86)
+    idea.placeholderString = "Une idée, une envie, un bug…"
+    idea.font = .systemFont(ofSize: 13)
+    idea.isBezeled = true
+    idea.bezelStyle = .roundedBezel
+    idea.usesSingleLineMode = false
+    idea.lineBreakMode = .byWordWrapping
+    idea.cell?.wraps = true
+    idea.cell?.isScrollable = false
+    page.addSubview(idea)
+    page.addSubview(Key("Envoyer mon idée", 16, 376, 348, 40) { [weak self] in self?.sendIdea() })
+    return page
+  }
+
+  func showSettings(_ on: Bool) {
+    settings.isHidden = !on
+    gearKey.active = on
+    gearKey.needsDisplay = true
+    if on {
+      if NSApp.mainMenu == nil { installEditMenu() }  // without an Edit menu, ⌘V does nothing here
+      checkUpdate(asked: false)
+    }
+  }
+
+  // The suggestion box: one closed table on the server, read only by me. Five a day per person.
+  func sendIdea() {
+    let text = settings.ideaField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard text.count >= 3 else { return settings.say("Écris au moins quelques mots.") }
+    settings.say("Envoi…")
+    let who = scorePage.pseudo ?? perso.surnom ?? ""
+    boardCall("suggest", ["p_owner": scorePage.owner, "p_pseudo": who, "p_text": text, "p_version": String(installedVersion.prefix(7))]) {
+      [weak self] code, _ in
+      guard let page = self?.settings else { return }
+      if (200..<300).contains(code) {
+        page.ideaField.stringValue = ""
+        page.say("Merci ! Ton idée est bien arrivée ✓")
+      } else {
+        page.say("Pas envoyé : 5 idées par jour au maximum, ou pas de connexion.")
+      }
+    }
+  }
+
+  // The welcome again, with a way back; the old answers stay in perso.avant.json.
+  func redoPerso() {
+    guard accueil == nil else { return }
+    pop.performClose(nil)
+    let welcome = Accueil()
+    welcome.done = restartApp
+    welcome.window.contentView?.subviews.compactMap { $0 as? NSButton }.first { $0.title == "Quitter" }?.title = "Annuler"
+    welcome.message.stringValue = "Tes anciennes réponses sont gardées au cas où."
+    welcome.cancel = { [weak self] in
+      self?.accueil = nil
+      self?.update()
+    }
+    accueil = welcome
+    update()
+    welcome.show()
+  }
+}

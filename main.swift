@@ -131,6 +131,7 @@ class Boss: NSObject, NSApplicationDelegate {
   let details = TokenDetails(frame: NSRect(x: 0, y: 0, width: 380, height: 566))
   var countKey: NSButton!
   let scorePage = ScorePage(frame: NSRect(x: 0, y: 0, width: 380, height: 566))
+  var gearKey: TabKey!, settings: SettingsPage!
   var updateKey: Key!, pending: String?, updating = false, updateChecked = Date.distantPast
   let sizer = NSSlider()
   var claudeTimer: Timer?, claudeBusy = false, sawBusy = false, armedAt = Date()

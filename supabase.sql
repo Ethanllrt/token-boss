@@ -159,3 +159,28 @@ language sql security definer set search_path = '' as $$
 $$;
 
 grant execute on function public.fight_claps(timestamptz, uuid) to anon;
+
+-- 2026-12-18 (c): the suggestion box. A closed table nobody can read or write directly; people only
+-- send through suggest() (five a day each), and the owner reads them in the dashboard.
+create table public.ideas (
+  id bigint generated always as identity primary key,
+  at timestamptz not null default now(),
+  owner uuid not null,
+  pseudo text,
+  version text,
+  text text not null check (char_length(text) between 3 and 500)
+);
+alter table public.ideas enable row level security;
+
+create function public.suggest(p_owner uuid, p_pseudo text, p_text text, p_version text default null)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if (select count(*) from public.ideas where owner = p_owner and at > now() - interval '1 day') >= 5 then
+    raise exception 'too many ideas today';
+  end if;
+  insert into public.ideas (owner, pseudo, version, text)
+  values (p_owner, left(p_pseudo, 40), left(p_version, 40), left(trim(p_text), 500));
+end;
+$$;
+
+grant execute on function public.suggest to anon;

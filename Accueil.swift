@@ -119,6 +119,7 @@ final class Accueil: NSObject {
   let aiLines = NSTextView(), myLines = NSTextView(), answer = NSTextView()
   let avatar = NSImageView(), message = NSTextField(labelWithString: "")
   var done: () -> Void = {}
+  var cancel: (() -> Void)?  // set when this is a redo: the first button then goes back instead of quitting
 
   override init() {
     super.init()
@@ -326,7 +327,11 @@ final class Accueil: NSObject {
     copy(avatarPrompt())
     message.stringValue = "Copié. Colle-le dans ton IA avec ta photo."
   }
-  @objc func quit() { NSApp.terminate(nil) }
+  @objc func quit() {
+    guard let cancel else { return NSApp.terminate(nil) }
+    window.orderOut(nil)
+    cancel()
+  }
 
   // nil while something required is missing; the message says what.
   func answers() -> Perso? {

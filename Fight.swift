@@ -4,11 +4,14 @@ import Cocoa
 // The boss fight that follows a mega clap. Everything that decides it comes from the clap times
 // the server holds, so every Mac in the coalition computes the same fight and the same verdict.
 enum Rules {
-  static let length = 26.0, perPlayer = 20, heal = 1, spacing = 0.2
+  static let length = 26.0, perPlayer = 45, heal = 2, spacing = 0.08, chain = 0.45
   // Everyone has 100 life, and Claude only hits those who stop hitting him: a player who has not
-  // clapped for a second and a half loses 10 a second. The time of a shield does not count, and a
+  // clapped for a second and a half loses 18 a second. The time of a shield does not count, and a
   // clap during a shield costs nothing but heals Claude.
-  static let drain = 10.0, grace = 1.5
+  static let drain = 18.0, grace = 1.0
+  // Speed decides: a hit that follows the last one within `chain` seconds builds a combo, and each
+  // three hits in a row add one point of damage, up to 5. About 3 hits a second wins, 2 never does.
+  static func damage(_ streak: Int) -> Int { 1 + min(4, streak / 3) }
   static let offset = 9.0  // the fight starts this long after the first clap of the coalition
   static let attacks = [
     "LIMITE DE CONTEXTE", "RATE LIMIT", "HALLUCINATION", "REFUS POLI", "QUOTA ÉPUISÉ",
@@ -31,6 +34,7 @@ struct Clap { var n: Int, t: Double }
 struct Standing {
   var hp: Int, full: Int, ko: Double?, wipe: Double?
   var lives: [Int: Double]
+  var combos: [Int: Int]  // the damage of the next hit, for those who are on a roll
   var idle: Set<Int>
 }
 
@@ -39,12 +43,13 @@ func standing(_ claps: [Clap], ids: [Int], count: Int, upTo: Double) -> Standing
   let full = max(count, ids.count) * Rules.perPlayer
   var hp = full
   var life = [Int: Double](uniqueKeysWithValues: ids.map { ($0, 100.0) })
-  var quiet = [Int: Double](), counted = [Int: Double]()
+  var quiet = [Int: Double](), counted = [Int: Double](), streak = [Int: Int]()
   var idle = Set<Int>()
   let sorted = claps.sorted { $0.t < $1.t }
   var next = 0, step = 0
   func result(_ ko: Double?, _ wipe: Double?) -> Standing {
-    Standing(hp: max(0, hp), full: full, ko: ko, wipe: wipe, lives: life, idle: idle)
+    let rolling = streak.filter { upTo - (counted[$0.key] ?? -9) <= Rules.chain && $0.value >= 3 }.mapValues { Rules.damage($0) }
+    return Standing(hp: max(0, hp), full: full, ko: ko, wipe: wipe, lives: life, combos: rolling, idle: idle)
   }
   while Double(step) * 0.05 <= upTo + 1e-9 {
     let t = Double(step) * 0.05
@@ -55,12 +60,15 @@ func standing(_ claps: [Clap], ids: [Int], count: Int, upTo: Double) -> Standing
       guard clap.t >= 0, let mine = life[clap.n], mine > 0 else { continue }
       _ = mine
       if let before = counted[clap.n], clap.t - before < Rules.spacing { continue }
+      let gap: Double = clap.t - (counted[clap.n] ?? -9)
       counted[clap.n] = clap.t
       quiet[clap.n] = 0
       if Rules.striking(clap.t) != nil {
         hp = min(full, hp + Rules.heal)
+        streak[clap.n] = 0
       } else {
-        hp -= 1
+        streak[clap.n] = gap <= Rules.chain ? (streak[clap.n] ?? 0) + 1 : 0
+        hp -= Rules.damage(streak[clap.n] ?? 0)
       }
       if hp <= 0 { return result(clap.t, nil) }
     }
@@ -140,10 +148,9 @@ final class Fight {
   var me: Int { myN ?? -1 }
 
   func clap(owner: String) {
-    guard !finished, rel >= 0, rel < Rules.length else { return }
-    mine.append(rel)  // my own claps show at once; the server's list replaces them on the next reading
-    guard now - sent > 0.15 else { return }
+    guard !finished, rel >= 0, rel < Rules.length, now - sent > 0.1 else { return }
     sent = now
+    mine.append(rel)  // my own claps show at once; the server's list replaces them on the next reading
     boardCall("clap", ["p_owner": owner]) { _, _ in }
   }
   func tick() {
@@ -302,7 +309,7 @@ final class FightView: NSView {
     } else if t >= 0 {
       let pop: Double = calm ? 0 : abs(sin(t * 9)) * 8
       big("FOUETTEZ CLAUDE !", 165 - pop, 64, gold)
-      label("Clique n’importe où ou claque, tous ensemble. Claude ne frappe que ceux qui s’arrêtent.", 0, 245, 22, paper, false, true)
+      label("Clique vite, n’importe où : 3 clics par seconde et plus, ça combote. Claude ne frappe que ceux qui ralentissent.", 0, 245, 20, paper, false, true)
     }
     if !fight.finished { label("Échap · quitter", -610, -392, 18, paper, false, true) }
     // Everyone in the fight: each clap sends the player around Claude with a different lash.
@@ -356,6 +363,7 @@ final class FightView: NSView {
       if silent && !dead { box(-41, -45, 82, 91, 0xff3355, 0, 0.22 + (calm ? 0 : 0.1 * sin(t * 18))) }
       g.restoreGState()
       if dead { label("K.O.", x, 332, 26, 0xff679d, true, true) }
+      if !dead, let n, let m = life.combos[n], m >= 2 { label("COMBO ×\(m)", x, 292 + (calm ? 0 : sin(t * 30) * 2), 18, m >= 4 ? 0xff679d : gold, true, true) }
       let myFace: Bool = n == fight.me && (n != nil)
       label(names[i], x, 400, 16, myFace ? gold : paper, false, true)
       box(x - 41, 426, 82, 8, paper, 3, 0.25)
