@@ -38,6 +38,7 @@ final class Scene: NSView {
         b.points.map { NSPoint(x: $0.x / s, y: $0.y / s) },
         NSSize(width: b.area.width / s, height: b.area.height / s), now - b.when, b.combo, b.line,
         b.asleep, b.activity, reverse: b.reverse, pace: b.pace)
+      b.flightFX(s)
       return
     }
     let g = NSGraphicsContext.current!.cgContext
@@ -154,6 +155,7 @@ class Boss: NSObject, NSApplicationDelegate {
   let monitor = ClaudeMonitor(), counter = TokenCounter()
   var tokenText = "TOKENS", tokenNote = ""
   var listening: Bool { mic?.isRunning == true }
+  var glide: [Glide?] = [nil, nil], landed = [-10.0, -10.0], liftUntil = [0.0, 0.0], glideTimer: Timer?, lastHidden = -1000.0
   var area = NSRect.zero, offset = NSPoint.zero, points = [NSPoint.zero, NSPoint.zero],
     players = [NSPanel](), drag: Int?
   var heard = -100.0, meter: Float = 0, claps = 0, phraseIndex = 0, meterTime = 0.0
@@ -457,6 +459,7 @@ class Boss: NSObject, NSApplicationDelegate {
     animate()
   }
   func hit(target: Int? = nil) {
+    if target == nil { activeFight?.clap(owner: scorePage.owner) }
     guard visible && (panel.isVisible || pop.isShown) else { return }
     lastCare = -100
     clickTarget = target
@@ -480,7 +483,7 @@ class Boss: NSObject, NSApplicationDelegate {
       prefs.set(best, forKey: "best")
     }
     playEffect()
-    if target == nil { megaClap(scorePage) }  // a clap, not a click on a character
+    if target == nil && activeFight == nil { megaClap(scorePage) }  // a clap, not a click on a character
     ui.needsDisplay = true
     animate()
   }

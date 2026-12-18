@@ -47,6 +47,7 @@ final class Player: NSView {
     if b.drag != index {
       guard hypot(m.x - start.x, m.y - start.y) >= 5 else { return }
       b.drag = index
+      b.glide[index] = nil
       NSCursor.closedHand.push()
     }
     b.move(index, NSPoint(x: origin.x + m.x - start.x, y: origin.y - m.y + start.y), false)
@@ -66,12 +67,19 @@ final class Player: NSView {
   override func draw(_ dirtyRect: NSRect) {
     NSColor.black.withAlphaComponent(0.012).setFill()
     bounds.fill(using: .copy)
-    let pos = b.points[index]
+    let pos = b.shown(index)
     let s = zoom
+    let squash: Double = max(0, 1 - (now - b.landed[index]) / 0.25)
+    if squash > 0 {
+      let g = NSGraphicsContext.current!.cgContext
+      g.translateBy(x: bounds.midX, y: bounds.midY + (index == 0 ? 31 : 43))
+      g.scaleBy(x: 1 + 0.15 * squash, y: 1 - 0.18 * squash)
+      g.translateBy(x: -bounds.midX, y: -(bounds.midY + (index == 0 ? 31 : 43)))
+    }
     let boosted = b.turbo && b.turboTarget == index
     sprite(
       index, b.id, NSPoint(x: bounds.midX, y: bounds.midY), b.points[1 - index].x >= pos.x,
-      spritePose(
+      b.glide[index].map { $0.start <= now } == true ? .held : spritePose(
         NSPoint(x: pos.x / s, y: (pos.y - b.topInset) / s), (b.floorY - b.topInset) / s, b.drag == index),
       boosted ? now * 3 : now, (now - b.when) * b.pace, b.combo, b.asleep,
       b.activity == "work" || boosted, reverse: b.reverse)
@@ -239,6 +247,8 @@ extension Boss {
   }
   func move(_ i: Int, _ new: NSPoint, _ finish: Bool) {
     var p = bounded(new, i)
+    let before = points[i]
+    if !finish && p.y < before.y - 3 { liftUntil[i] = now + 0.2 }  // being carried up: rockets
     if finish && abs(p.y + foot(i) - floorY) < 37 { p.y = floorY - foot(i) }
     let other = points[1 - i]
     if finish && abs(p.x - other.x) < 82 * zoom && abs(p.y - other.y) < 98 * zoom {
@@ -247,6 +257,8 @@ extension Boss {
       if p.x < 42 * zoom || p.x > area.width - 42 * zoom { p.x = other.x - sign * 90 * zoom }
     }
     points[i] = bounded(p, i)
+    // Let go a little above the floor: it drops back down and lands in a puff of dust.
+    if finish && points[i].y > before.y + 6 && before.y + foot(i) < floorY - 4 { fly(i, from: before) }
     layoutPlayers()
   }
   func layoutPlayers() {
@@ -255,12 +267,12 @@ extension Boss {
       let win = players[i]
       win.setFrameOrigin(
         .init(
-          x: area.minX + points[i].x - win.frame.width / 2,
-          y: area.maxY - points[i].y - win.frame.height / 2))
+          x: area.minX + shown(i).x - win.frame.width / 2,
+          y: area.maxY - shown(i).y - win.frame.height / 2))
       win.contentView?.needsDisplay = true
     }
-    let a = points[0]
-    let d = points[1]
+    let a = shown(0)
+    let d = shown(1)
     let extent = NSRect(
       x: min(a.x, d.x) - 330 * zoom, y: min(a.y, d.y) - 155 * zoom,
       width: abs(a.x - d.x) + 660 * zoom, height: abs(a.y - d.y) + 310 * zoom

@@ -48,9 +48,17 @@ extension Boss {
   func setOnScreen(_ show: Bool) {
     guard show != panel.isVisible else { return }
     if show {
+      // Coming back after a while: they drop in from the top.
+      if now - lastHidden > 20 && !testing {
+        for i in 0...1 {
+          let top = NSPoint(x: points[i].x, y: max(60 * zoom, topInset + 50 * zoom))
+          if points[i].y > top.y + 90 * zoom { fly(i, from: top, delay: Double(i) * 0.18) }
+        }
+      }
       players.forEach { $0.orderFrontRegardless() }
       panel.orderFrontRegardless()
     } else {
+      lastHidden = now
       (players + [panel]).forEach { $0.orderOut(nil) }
     }
     hint.display(show)
@@ -70,12 +78,15 @@ extension Boss {
       ]
     if saved == nil { prefs.set(anchors, forKey: key) }
     following = true
+    let resized = area.size != frame.size, old = points
     area = frame
     points = (0...1).map { i in
       bounded(
         .init(x: anchors[i * 2] * area.width, y: anchors[i * 2 + 1] * (area.height - foot(i))), i)
     }
     move(1, points[1], true)
+    // A window that changed size moves the floor: they come down by parachute or fly up on rockets.
+    if resized && !testing { for i in 0...1 { fly(i, from: old[i]) } }
   }
   func scheduleFollow() {
     followJob?.cancel()

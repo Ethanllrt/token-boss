@@ -105,3 +105,38 @@ language sql security definer set search_path = '' as $$
 $$;
 
 grant execute on function public.clap, public.coalition to anon;
+
+-- 2026-12-18: the boss fight after a mega clap. coalition() also gives the shared start moment,
+-- fight_claps() the clap times of the coalition, so every Mac computes the same fight.
+create or replace function public.clap(p_owner uuid)
+returns timestamptz language sql security definer set search_path = '' as $$
+  delete from public.claps where at < clock_timestamp() - interval '90 seconds';
+  insert into public.claps (owner) values (p_owner) returning at;
+$$;
+
+drop function public.coalition(timestamptz);
+create function public.coalition(p_at timestamptz)
+returns table (pseudo text, avatar jsonb, t0 timestamptz)
+language sql security definer set search_path = '' as $$
+  with near as (
+    select s.owner, s.pseudo, s.avatar, min(c.at) as first from public.scores s
+    join public.claps c on c.owner = s.owner
+      and c.at between p_at - interval '1.2 seconds' and p_at + interval '1.2 seconds'
+    where s.avatar is not null group by s.owner, s.pseudo, s.avatar)
+  select pseudo, avatar, (select min(first) from near) from near limit 30;
+$$;
+
+create function public.fight_claps(p_t0 timestamptz)
+returns table (n int, t float8)
+language sql security definer set search_path = '' as $$
+  with crew as (
+    select s.owner from public.scores s where s.avatar is not null and exists (
+      select 1 from public.claps c where c.owner = s.owner
+      and c.at between p_t0 and p_t0 + interval '2.4 seconds'))
+  select (dense_rank() over (order by c.owner))::int, extract(epoch from c.at - p_t0)::float8
+  from public.claps c join crew on crew.owner = c.owner
+  where c.at between p_t0 and p_t0 + interval '45 seconds'
+  order by 2 limit 1500;
+$$;
+
+grant execute on function public.clap, public.coalition, public.fight_claps to anon;

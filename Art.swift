@@ -110,8 +110,13 @@ func sprite(
   g.translateBy(x: round(pos.x), y: round(pos.y))
   if stance == .ground || seat {
     let y = seat ? feet - 13 : feet
+    // Sitting means a little hovering seat: flames underneath.
+    if seat { for x in [-20.0, 20] { flames(x, y + 6, 0.7, t) } }
     box(-34, y, 68, 5, ink, 2, 0.65)
     box(-29, y, 58, 2, human ? lime : colors[id])
+  }
+  if stance == .held && now < b.liftUntil[index] {
+    for x in [-9.0, 9] { flames(x, feet - 2, 0.9, t) }
   }
   if !right { g.scaleBy(x: -1, y: 1) }
   g.translateBy(x: -round(6 * bounce), y: wave - round(9 * bounce))
@@ -380,6 +385,7 @@ func effects(
     let start = NSPoint(x: from.x + dir * 27, y: from.y + (rebel ? -3 : 6))
     let end = NSPoint(x: to.x - dir * 19, y: to.y - 6)
     whip(start, end, throwAge, dir, accent)
+    burst(end, throwAge, accent, combo)
   }
   let close = abs(dx) < 235
   if age > 0.14 && age < 1.2 && active && (!close || abs(dy) > 150) {

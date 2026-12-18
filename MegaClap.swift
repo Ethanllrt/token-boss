@@ -3,33 +3,37 @@ import Cocoa
 // A clap heard by several Macs at once: each one tells the server, then asks who else did.
 var megaSent = -10.0, megaShown = -10.0
 var megaWindow: NSWindow?
+var megaOffset = 0.0  // server clock minus mine
 var megaDelay = 2.0  // time for the slower Macs to report in
 
 struct Ally: Decodable {
   var pseudo: String
   var avatar: Perso?
+  var t0: String?  // when the coalition's first clap reached the server
 }
 extension Ally {
-  enum Keys: String, CodingKey { case pseudo, avatar }
+  enum Keys: String, CodingKey { case pseudo, avatar, t0 }
   // Someone else wrote these: one unreadable drawing must not cancel everyone's show.
   init(from decoder: Decoder) throws {
     let c = try decoder.container(keyedBy: Keys.self)
-    self.init(pseudo: try c.decode(String.self, forKey: .pseudo), avatar: try? c.decode(Perso.self, forKey: .avatar))
+    self.init(pseudo: try c.decode(String.self, forKey: .pseudo), avatar: try? c.decode(Perso.self, forKey: .avatar), t0: try? c.decode(String.self, forKey: .t0))
   }
 }
 
 // Only ranking members take part: joining is what allows anything to be sent.
 func megaClap(_ page: ScorePage) {
-  guard page.pseudo != nil, page.drawing != nil, now - megaSent > 1 else { return }
+  guard page.pseudo != nil, page.drawing != nil, activeFight == nil, now - megaSent > 1 else { return }
   megaSent = now
+  let sentAt = Date().timeIntervalSince1970
   boardCall("clap", ["p_owner": page.owner]) { code, data in
     guard (200..<300).contains(code),
       let at = try? JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed) as? String else { return }
+    if let server = serverTime(at) { megaOffset = server - (sentAt + Date().timeIntervalSince1970) / 2 }
     DispatchQueue.main.asyncAfter(deadline: .now() + megaDelay) {
       boardCall("coalition", ["p_at": at]) { code, data in
         guard code == 200, let allies = try? JSONDecoder().decode([Ally].self, from: data),
-          allies.count > 1, now - megaShown > 8 else { return }
-        megaShown = now
+          allies.count > 1, activeFight == nil, now - megaShown > 8 else { return }
+        megaShown = now + 32  // no second show while the fight runs
         showMega(allies)
       }
     }
@@ -38,7 +42,7 @@ func megaClap(_ page: ScorePage) {
 
 final class MegaView: NSView {
   override var isFlipped: Bool { true }
-  var age = 0.0
+  var age = 0.0, length = 4.5
   let names: [String], faces: [NSImage]
   let calm = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
   init(_ frame: NSRect, _ allies: [Ally]) {
@@ -52,7 +56,7 @@ final class MegaView: NSView {
     let g = NSGraphicsContext.current!.cgContext
     let w = Double(bounds.width), h = Double(bounds.height)
     let unit: Double = min(w / 1440, h / 900)
-    let fadeOut: Double = max(0, (4.5 - age) / 0.5)
+    let fadeOut: Double = max(0, (length - age) / 0.5)
     let fade: Double = min(1, age / 0.15) * min(1, fadeOut)
     g.setAlpha(fade)
     box(0, 0, w, h, ink, 0, 0.82)
@@ -146,7 +150,18 @@ func showMega(_ allies: [Ally]) {
   window.level = .screenSaver
   window.ignoresMouseEvents = true  // it is a show, never something in the way
   window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-  let view = MegaView(NSRect(origin: .zero, size: screen.frame.size), allies)
+  let size = NSRect(origin: .zero, size: screen.frame.size)
+  let view = MegaView(size, allies)
+  // The fight starts at the same server moment on every Mac, whenever each one heard about it.
+  var fight: Fight?
+  if let t0 = allies.compactMap(\.t0).first, let first = serverTime(t0) {
+    let begins = now + (first + Rules.offset - megaOffset - Date().timeIntervalSince1970)
+    if begins - now > -10 {
+      fight = Fight(t0: t0, start: begins, allies: allies)
+      activeFight = fight
+      view.length = max(1.5, begins - now - 2.2)
+    }
+  }
   window.contentView = view
   megaWindow?.close()
   megaWindow = window
@@ -163,13 +178,32 @@ func showMega(_ allies: [Ally]) {
       }
     }
   }
+  var arena: FightView?
+  func close(_ timer: Timer) {
+    timer.invalidate()
+    window.close()
+    if megaWindow === window { megaWindow = nil }
+    if activeFight === fight { activeFight = nil }
+    megaShown = now
+  }
   Timer.scheduledTimer(withTimeInterval: 1.0 / 30, repeats: true) { timer in
-    view.age = now - start
-    view.needsDisplay = true
-    if view.age >= 4.5 || megaWindow !== window {
-      timer.invalidate()
-      window.close()
-      if megaWindow === window { megaWindow = nil }
+    guard megaWindow === window else { return close(timer) }
+    guard let fight else {
+      view.age = now - start
+      view.needsDisplay = true
+      return view.age >= view.length ? close(timer) : ()
     }
+    fight.tick()
+    if fight.rel > -2.2 {
+      if arena == nil {
+        arena = FightView(size, fight)
+        window.contentView = arena
+      }
+      arena?.needsDisplay = true
+    } else {
+      view.age = now - start
+      view.needsDisplay = true
+    }
+    if fight.finished && now - fight.ended > 7 || now - start > 90 { close(timer) }
   }
 }

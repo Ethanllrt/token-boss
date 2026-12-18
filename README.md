@@ -92,3 +92,11 @@ La mise en veille est remplacée pendant les tests.
 Clique « Retirer » si tu as activé l'écran rabattu, quitte l'app, puis supprime-la de `/Applications`.
 
 Copie personnelle : adapte-la pour toi, ne la redistribue pas. Projet personnel, sans affiliation avec Anthropic ni OpenAI.
+
+### Combat de boss
+
+Un méga clap lance un combat contre Claude sur l’écran de chaque participant. Le serveur garde les instants des claps de la coalition ; chaque Mac en déduit le même combat : 3 phases, 10 attaques (« rate limit », « hallucination »…), vie = 26 par joueur. Pendant une attaque il faut arrêter de claquer : chaque clap soigne alors Claude. Victoire : +1 ♥ de lien avec Claude et l’équipe récupère de l’énergie. Les décisions sont dans `Fight.swift`, la base dans `supabase.sql`.
+
+### Animations
+
+Un perso que l’app déplace (fenêtre redimensionnée, retour à l’écran) descend en parachute ou monte sur des fusées, et atterrit dans la poussière. Là où tu poses ton perso à la main, il reste.

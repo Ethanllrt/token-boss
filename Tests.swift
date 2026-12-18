@@ -392,7 +392,8 @@ func test() {
     done(online ? 200 : 0, Data(rows.replacingOccurrences(of: "}]", with: ",\"avatar\":{\"tete\":5}}]").utf8))
   }
   b.showTab(2)
-  assert(calls.isEmpty)
+  assert(calls == ["leaderboard"])  // the ranking can be read without taking part
+  calls = []
   assert(b.scorePage.key.title == "Créer mon perso")
   b.scorePage.join("Sans perso")
   assert(calls.isEmpty && b.scorePage.pseudo == nil)  // no character of their own, no entry
@@ -406,7 +407,7 @@ func test() {
   assert(b.scorePage.pseudo != nil)  // not deleted online: still a participant
   online = true
   b.scorePage.leave()
-  assert(b.scorePage.pseudo == nil && b.scorePage.ranks.isEmpty)
+  assert(b.scorePage.pseudo == nil && b.scorePage.ranks.count == 1)  // others stay visible
   // The mega clap: nothing without joining; alone, no show; two Macs at once, the show.
   megaDelay = 0
   calls = []
@@ -437,6 +438,82 @@ func test() {
   let show = MegaView(NSRect(x: 0, y: 0, width: 1440, height: 900), crew)
   show.age = 0.95
   save("MegaClap", 1440, 900) { show.draw(show.bounds) }
+  // The boss fight: the rules first, then whole fights against a stand-in server.
+  assert(Rules.attacks.count == 10 && Rules.start(9) + 0.8 + Rules.window(9) < Rules.length)
+  func rhythm(_ rate: Double, through: Bool) -> [Clap] {
+    var out = [Clap]()
+    for n in 1...2 {
+      var t = 0.0
+      while t < Rules.length {
+        if through || Rules.striking(t) == nil { out.append(Clap(n: n, t: t + Double(n) * 0.05)) }
+        t += 1 / rate
+      }
+    }
+    return out
+  }
+  assert(standing(rhythm(3, through: false), players: 2, upTo: Rules.length).ko != nil)  // a steady pace that rests during attacks wins
+  assert(standing(rhythm(4, through: true), players: 2, upTo: Rules.length).ko == nil)  // spamming through them heals Claude
+  assert(standing([], players: 2, upTo: Rules.length).hp == 52)
+  assert(standing([Clap(n: 1, t: 1), Clap(n: 1, t: 1.1)], players: 2, upTo: 5).hp == 51)  // too close together: one clap
+  assert(abs(abs((serverTime("2026-12-17T21:49:37.500000+00:00") ?? 0) - (serverTime("2026-12-17T21:49:37+00:00") ?? 9)) - 0.5) < 0.001)
+  let keptFight = ["bond", "bossWins", "bossFights"].map { prefs.integer(forKey: $0) }, keptTeam = b.teams[0]
+  let smart = rhythm(3, through: false), pair = Array(crew.prefix(2))
+  var fightCalls = [String]()
+  var answer = ""
+  boardCall = { name, _, done in
+    fightCalls.append(name)
+    done(answer.isEmpty ? 0 : 200, Data(answer.utf8))
+  }
+  answer = "[" + smart.map { "{\"n\":\($0.n),\"t\":\($0.t + Rules.offset)}" }.joined(separator: ",") + "]"
+  let won = Fight(t0: "2026-12-17T21:49:37+00:00", start: now - 30, allies: pair)
+  won.tick()
+  assert(fightCalls == ["fight_claps"] && won.outcome == true && won.players == 2)
+  assert(["bond", "bossWins", "bossFights"].map { prefs.integer(forKey: $0) } == keptFight.map { $0 + 1 })
+  answer = "[]"
+  let lost = Fight(t0: "2026-12-17T21:49:37+00:00", start: now - 30, allies: pair)
+  lost.tick()
+  assert(lost.outcome == false && prefs.integer(forKey: "bond") == keptFight[0] + 1)  // no reward for a defeat
+  answer = ""
+  let dropped = Fight(t0: "2026-12-17T21:49:37+00:00", start: now - 40, allies: pair)
+  dropped.tick()
+  assert(dropped.cancelled && dropped.outcome == nil)
+  let live = Fight(t0: "2026-12-17T21:49:37+00:00", start: now - 8.1, allies: crew)
+  live.rows = smart.map { Clap(n: $0.n, t: $0.t) }
+  let arena = FightView(NSRect(x: 0, y: 0, width: 1440, height: 900), live)
+  save("Fight1", 1440, 900) { arena.draw(arena.bounds) }
+  live.finish(true)
+  save("Fight2", 1440, 900) { arena.draw(arena.bounds) }
+  for (key, value) in zip(["bond", "bossWins", "bossFights"], keptFight) { prefs.set(value, forKey: key) }
+  b.teams[0] = keptTeam
+  // Flights: a long fall goes by parachute, a climb by rockets, a tiny move not at all.
+  let rest = b.points[1]
+  b.fly(1, from: NSPoint(x: rest.x, y: rest.y - 300))
+  assert(b.glide[1]?.chute == true && abs(b.shown(1).y - (rest.y - 300)) < 1)
+  b.glide[1]!.start = now - 100
+  assert(abs(b.shown(1).x - rest.x) < 0.01 && abs(b.shown(1).y - rest.y) < 0.01)
+  b.flightTick()
+  assert(b.glide[1] == nil && now - b.landed[1] < 1)
+  b.fly(1, from: NSPoint(x: rest.x, y: rest.y + 120))
+  assert(b.glide[1]?.rocket == true && b.glide[1]?.chute == false)
+  b.glide = [nil, nil]
+  b.fly(1, from: NSPoint(x: rest.x, y: rest.y - 20))
+  assert(b.glide[1] == nil)
+  b.landed = [-10, -10]
+  b.glideTimer?.invalidate()
+  b.glideTimer = nil
+  b.layoutPlayers()
+  save("Vol", 440, 330) {
+    box(0, 0, 440, 330, 0x23152f)
+    sprite(1, 0, NSPoint(x: 80, y: 130), true, .held, 1, 10, 0, false, false, muted: false)
+    parachute(80, 130 - 44, 4)
+    sprite(0, 0, NSPoint(x: 220, y: 130), true, .held, 1, 10, 0, false, false, muted: false)
+    for x in [211.0, 229] { flames(x, 159, 1, 1) }
+    sprite(1, 0, NSPoint(x: 360, y: 130), true, .seat, 1, 10, 0, false, false, muted: false)
+    sprite(1, 0, NSPoint(x: 80, y: 250), true, .ground, 1, 10, 0, false, false, muted: false)
+    dust(80, 293, 0.2)
+    sprite(0, 0, NSPoint(x: 280, y: 250), true, .ground, 1, 0.3, 1, false, false, muted: false, reverse: false)
+    burst(NSPoint(x: 280, y: 250), 0.3, gold, 8)
+  }
   boardCall = realCall
   b.scorePage.card = Perso()
   prefs.set(keptName, forKey: "boardName")

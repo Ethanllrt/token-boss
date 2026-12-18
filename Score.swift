@@ -7,6 +7,7 @@ func tally(_ key: String) {
   guard tallyAllowed else { return }
   rollWeek()
   for name in [key, "w." + key] { prefs.set(prefs.integer(forKey: name) + 1, forKey: name) }
+  b.scorePage.pushSoon()
 }
 func tallyStreak(_ combo: Int) {
   guard tallyAllowed, combo > 1 else { return }
@@ -102,7 +103,7 @@ final class ScorePage: NSView {
   override var isFlipped: Bool { true }
   var ranks = [Rank](), status = "", category = 0, weekly = true
   var card = perso  // whose drawing and name I take part with
-  var synced = Date.distantPast
+  var synced = Date.distantPast, pushPending = false, ticker: Timer?
   lazy var key = Key("", 16, 522, 348, 30) { [weak self] in self?.pressed() }
   lazy var bar = categories.enumerated().map { i, item in
     Key(item.tab, 16 + i * 88, 466, 84, 30) { [weak self] in self?.pick(i) }
@@ -142,12 +143,22 @@ final class ScorePage: NSView {
   func syncQuietly() {
     if Date().timeIntervalSince(synced) > 600 { refresh() }
   }
+  // Scores reach the others soon after they change, not only when the menu is opened.
+  func pushSoon() {
+    guard pseudo != nil, !testing, !pushPending else { return }
+    pushPending = true
+    DispatchQueue.main.asyncAfter(deadline: .now() + max(15, 60 - Date().timeIntervalSince(synced))) { [weak self] in
+      self?.pushPending = false
+      self?.refresh()
+    }
+  }
   // Best first. Before joining, only me, and only with my own character.
   var standing: [Rank] {
     var all = ranks.isEmpty ? (drawing == nil ? [] : [mine]) : ranks
     if weekly { all = all.map(\.thisWeek) }
     let score = categories[category].score
-    return all.sorted { $0[keyPath: score] > $1[keyPath: score] }
+    // Ties are broken by name, so everyone sees the very same order.
+    return all.sorted { $0[keyPath: score] != $1[keyPath: score] ? $0[keyPath: score] > $1[keyPath: score] : $0.pseudo < $1.pseudo }
   }
 
   func show(_ text: String) {
@@ -168,12 +179,18 @@ final class ScorePage: NSView {
     category = i
     show(status)
   }
-  // Sends my scores and drawing, then reads everyone's. Does nothing until I have joined.
+  // Sends my scores and drawing if I took part, then reads everyone's: the ranking is the same
+  // for all, members or not. While this tab is on screen it renews itself every 30 s.
   func refresh() {
     if key.superview == nil { ([key] + bar + spans).forEach(addSubview) }
+    if ticker == nil && !testing {
+      ticker = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
+        guard let self, !self.isHidden, self.window?.isVisible == true else { return }
+        self.refresh()
+      }
+    }
     guard let pseudo, let drawing else {
-      ranks = []
-      return show(drawing == nil ? "Il faut ton propre perso pour participer." : "Participe pour monter sur le podium.")
+      return read(drawing == nil ? "Crée ton perso pour participer." : "Participe pour apparaître au classement.")
     }
     synced = Date()
     show("Mise à jour…")
@@ -185,14 +202,17 @@ final class ScorePage: NSView {
       "p_kind": me.kind, "p_streak": me.streak, "p_avatar": json(drawing), "p_week": json(myWeek)]) { [weak self] code, _ in
       guard let self, self.pseudo != nil else { return }
       guard (200..<300).contains(code) else { return self.show("Classement injoignable, réessaie plus tard.") }
-      boardCall("leaderboard", [:]) { [weak self] code, data in
-        guard let self, self.pseudo != nil else { return }
-        guard code == 200, let found = try? JSONDecoder().decode([Rank].self, from: data) else {
-          return self.show("Classement injoignable, réessaie plus tard.")
-        }
-        self.ranks = found
-        self.show("\(found.count) participant\(found.count > 1 ? "s" : "")")
+      self.read(nil)
+    }
+  }
+  func read(_ note: String?) {
+    boardCall("leaderboard", [:]) { [weak self] code, data in
+      guard let self else { return }
+      guard code == 200, let found = try? JSONDecoder().decode([Rank].self, from: data) else {
+        return self.show("Classement injoignable, réessaie plus tard.")
       }
+      self.ranks = found
+      self.show(note ?? "\(found.count) participant\(found.count > 1 ? "s" : "")")
     }
   }
   func join(_ name: String) {
@@ -279,6 +299,9 @@ final class ScorePage: NSView {
       let rank = all[place]
       label("\(place + 1).  \(rank.pseudo)  ·  \(exact(rank[keyPath: score]))", 190, 408 + Double(i) * 17, 11,
         rank.pseudo == pseudo ? lime : 0xbab6ce, true, true)
+    }
+    if prefs.integer(forKey: "bossFights") > 0 {
+      label("♥ \(prefs.integer(forKey: "bond"))  ·  boss battus \(prefs.integer(forKey: "bossWins"))/\(prefs.integer(forKey: "bossFights"))", 190, 554, 10, 0xbab6ce, true, true)
     }
     label(weekly && !ranks.isEmpty ? status + " · remis à zéro lundi" : status, 190, 504, 11, 0xbab6ce, false, true)
   }
