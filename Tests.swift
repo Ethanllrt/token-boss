@@ -379,6 +379,18 @@ func test() {
       g.restoreGState()
     }
   }
+  // Auto-clickers: a steady or inhumanly fast rhythm is flagged, a human one is not.
+  let steady = (0..<30).map { Double($0) * 0.1 }
+  let fast = (0..<30).map { Double($0) * 0.04 }
+  var human = [Double](), at = 0.0
+  for i in 0..<30 { at += 0.14 + Double((i * 7) % 9) * 0.012; human.append(at) }
+  assert(isRobotic(steady) && isRobotic(fast) && !isRobotic(human) && !isRobotic(Array(steady.prefix(10))))
+  assert(shortcutsOn && b.refs.count == 5)
+  b.toggleShortcuts()  // off: nothing is bound, no legend, the rows below move up
+  assert(!shortcutsOn && b.refs.isEmpty && !b.hint.text.isVisible && b.shift == 28)
+  assert(b.lower.allSatisfy { abs($0.0.frame.minY - ($0.1 - 28)) < 0.5 })
+  b.toggleShortcuts()
+  assert(shortcutsOn && b.refs.count == 5 && b.shift == 0)
   b.settings.ideaField.stringValue = "a"
   b.sendIdea()
   assert(b.settings.note.contains("quelques mots"))  // too short: nothing is sent

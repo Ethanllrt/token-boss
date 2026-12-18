@@ -6,9 +6,13 @@ let cogTab = [
   "  ##   ##  ", " ######### ", " ## ### ## ", "    ###    ",
 ]
 
+// The global shortcuts (⌃⌥ + B X M S T) are off until someone asks for them.
+var shortcutsOn: Bool { prefs.bool(forKey: "shortcuts") }
+
 final class SettingsPage: NSView {
   override var isFlipped: Bool { true }
   let ideaField = NSTextField()
+  var shortcutKey: Key!
   var note = ""
   func say(_ text: String) {
     note = text
@@ -19,9 +23,13 @@ final class SettingsPage: NSView {
     label("Réglages", 190, 22, 16, lime, false, true)
     label("Une mise à jour ne touche ni tes réglages ni ton perso.", 190, 112, 10, 0xbab6ce, false, true)
     label("Tes anciennes réponses sont gardées si tu refais ton perso.", 190, 198, 10, 0xbab6ce, false, true)
-    label("Une idée pour Token Boss ?", 190, 252, 13, lime, false, true)
-    label("Elle m’arrive directement, avec ton pseudo. Rien d’autre ne part.", 190, 428, 10, 0xbab6ce, false, true)
-    label(note, 190, 450, 11, gold, false, true)
+    label(
+      shortcutsOn ? "⌃⌥B ON/OFF · X Clap · M Micro · S Son · T Menu" : "Désactivés : ⌃⌥ + B, X, M, S, T ne font rien.",
+      190, 284, 10, 0xbab6ce, false, true)
+    label("Une idée pour Token Boss ?", 190, 330, 13, lime, false, true)
+    label("Elle m’arrive directement, avec ton pseudo. Rien d’autre ne part.", 190, 502, 10, 0xbab6ce, false, true)
+    label(note, 190, 520, 11, gold, false, true)
+    if !installedVersion.isEmpty { label("Token Boss · " + installedVersion.prefix(7), 190, 542, 10, 0x8a86a0, false, true) }
   }
 }
 
@@ -34,7 +42,7 @@ extension Boss {
     let redo = Key("Refaire mon perso et mes répliques", 16, 150, 348, 40) { [weak self] in self?.redoPerso() }
     page.addSubview(redo)
     let idea = page.ideaField
-    idea.frame = NSRect(x: 16, y: 280, width: 348, height: 86)
+    idea.frame = NSRect(x: 16, y: 358, width: 348, height: 86)
     idea.placeholderString = "Une idée, une envie, un bug…"
     idea.font = .systemFont(ofSize: 13)
     idea.isBezeled = true
@@ -44,12 +52,55 @@ extension Boss {
     idea.cell?.wraps = true
     idea.cell?.isScrollable = false
     page.addSubview(idea)
-    page.addSubview(Key("Envoyer mon idée", 16, 376, 348, 40) { [weak self] in self?.sendIdea() })
+    page.addSubview(Key("Envoyer mon idée", 16, 454, 348, 40) { [weak self] in self?.sendIdea() })
+    let shortcuts = Key("", 16, 236, 348, 40) { [weak self] in self?.toggleShortcuts() }
+    page.shortcutKey = shortcuts
+    page.addSubview(shortcuts)
+    shortcuts.title = shortcutsOn ? "Raccourcis clavier · ON" : "Raccourcis clavier · OFF"
+    shortcuts.active = shortcutsOn
     return page
+  }
+
+  func refreshShortcutKey() {
+    settings.shortcutKey.title = shortcutsOn ? "Raccourcis clavier · ON" : "Raccourcis clavier · OFF"
+    settings.shortcutKey.active = shortcutsOn
+    settings.shortcutKey.needsDisplay = true
+    settings.needsDisplay = true
+  }
+  func toggleShortcuts() {
+    prefs.set(!shortcutsOn, forKey: "shortcuts")
+    bindKeys()
+    layoutLower()
+    refreshShortcutKey()
+    update()
+  }
+
+  // Each page gets the height of its content: no empty band under it.
+  func fitPopover() {
+    guard !testing else { return }
+    let height: Double
+    if !settings.isHidden {
+      height = 616
+    } else {
+      switch prefs.integer(forKey: "tab") {
+      case 0: height = 620 - shift
+      case 1: height = 578
+      default: height = 620
+      }
+    }
+    pop.contentSize = NSSize(width: 380, height: height)
+  }
+  // Without the shortcut legend, the rows below move up.
+  var shift: Double { shortcutsOn ? 0 : 28 }
+  func layoutLower() {
+    for (view, y) in lower { view.setFrameOrigin(NSPoint(x: view.frame.minX, y: y - shift)) }
+    ui.needsDisplay = true
+    fitPopover()
   }
 
   func showSettings(_ on: Bool) {
     settings.isHidden = !on
+    fitPopover()
     gearKey.active = on
     gearKey.needsDisplay = true
     if on {

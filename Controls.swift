@@ -33,6 +33,7 @@ extension Boss {
   @objc func bindKeys() {
     refs.forEach { UnregisterEventHotKey($0) }
     refs.removeAll()
+    guard shortcutsOn else { return }
     for (i, pair) in bindings.enumerated() {
       let key = keyCode(pair.0, pair.1)
       var ref: EventHotKeyRef?

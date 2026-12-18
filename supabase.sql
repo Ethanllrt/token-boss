@@ -184,3 +184,58 @@ end;
 $$;
 
 grant execute on function public.suggest to anon;
+
+-- 2026-12-18 (d): fair play. Nobody whips more than about ten times a second, so between two updates
+-- a score can only grow so far; the rest is cut. A first push is capped too. Claps are limited to
+-- twelve a second per person.
+create or replace function public.push_score(p_owner uuid, p_pseudo text, p_whips int, p_whipped int, p_kind int, p_streak int, p_avatar jsonb default null, p_week jsonb default null)
+returns void language plpgsql security definer set search_path = '' as $$
+declare
+  old public.scores%rowtype;
+  room int;
+  nw int; nwd int; nk int;
+  w jsonb := p_week;
+  same boolean;
+  ww int; wwd int; wk int;
+begin
+  select * into old from public.scores where owner = p_owner;
+  if found then
+    room := least(1000000, (greatest(1, extract(epoch from now() - old.updated)) * 10)::int + 100);
+    nw := least(p_whips, old.whips + room);
+    nwd := least(p_whipped, old.whipped + room);
+    nk := least(p_kind, old.kind + room);
+  else
+    room := 3000;
+    nw := least(p_whips, room);
+    nwd := least(p_whipped, room);
+    nk := least(p_kind, room);
+  end if;
+  if p_week is not null then
+    same := coalesce(found and (old.week->>'id') = (p_week->>'id'), false);
+    ww := least(coalesce((p_week->>'whips')::int, 0), nw, case when same then coalesce((old.week->>'whips')::int, 0) + room else room end);
+    wwd := least(coalesce((p_week->>'whipped')::int, 0), nwd, case when same then coalesce((old.week->>'whipped')::int, 0) + room else room end);
+    wk := least(coalesce((p_week->>'kind')::int, 0), nk, case when same then coalesce((old.week->>'kind')::int, 0) + room else room end);
+    w := jsonb_build_object('id', p_week->>'id', 'whips', ww, 'whipped', wwd, 'kind', wk,
+      'streak', least(coalesce((p_week->>'streak')::int, 0), ww + wwd));
+  end if;
+  insert into public.scores (owner, pseudo, whips, whipped, kind, streak, avatar, week)
+  values (p_owner, p_pseudo, nw, nwd, nk, least(p_streak, nw + nwd), p_avatar, w)
+  on conflict (owner) do update set pseudo = excluded.pseudo, whips = excluded.whips,
+    whipped = excluded.whipped, kind = excluded.kind, streak = excluded.streak,
+    avatar = coalesce(excluded.avatar, public.scores.avatar),
+    week = coalesce(excluded.week, public.scores.week), updated = now();
+end;
+$$;
+
+create or replace function public.clap(p_owner uuid)
+returns timestamptz language plpgsql security definer set search_path = '' as $$
+declare t timestamptz;
+begin
+  delete from public.claps where at < clock_timestamp() - interval '30 seconds';
+  if (select count(*) from public.claps where owner = p_owner and at > clock_timestamp() - interval '1 second') >= 12 then
+    return clock_timestamp();
+  end if;
+  insert into public.claps (owner) values (p_owner) returning at into t;
+  return t;
+end;
+$$;

@@ -1,4 +1,5 @@
 import Cocoa
+import UserNotifications
 
 // The button that updates the app from the public GitHub repository. An update rebuilds the app on
 // this Mac from the published sources. Settings live outside the app, so nothing personal changes.
@@ -13,6 +14,16 @@ var fetch: (String, String, @escaping (Int, Data) -> Void) -> Void = { address, 
   URLSession.shared.dataTask(with: request) { data, response, _ in
     DispatchQueue.main.async { done((response as? HTTPURLResponse)?.statusCode ?? 0, data ?? Data()) }
   }.resume()
+}
+
+func announceUpdate() {
+  let center = UNUserNotificationCenter.current()
+  center.requestAuthorization(options: [.alert]) { _, _ in
+    let content = UNMutableNotificationContent()
+    content.title = "Token Boss : fais la mise à jour"
+    content.body = "Une nouvelle version est prête. Ouvre le menu, l’écrou, puis « Mettre à jour »."
+    center.add(UNNotificationRequest(identifier: "maj", content: content, trigger: nil))
+  }
 }
 
 // The commit to install, "" if already up to date, nil if GitHub could not be reached.
@@ -84,8 +95,13 @@ extension Boss {
     findUpdate { [weak self] found in
       guard let self, !self.updating else { return }
       self.pending = found?.isEmpty == false ? found : nil
-      if self.pending != nil {
+      if let ready = self.pending {
         self.showUpdate("Nouvelle version : installer", ready: true)
+        // Once per version, the day it comes out.
+        if !testing && prefs.string(forKey: "notifiedUpdate") != ready {
+          prefs.set(ready, forKey: "notifiedUpdate")
+          announceUpdate()
+        }
       } else if asked {
         self.showUpdate(found == nil ? "Pas de connexion à GitHub : réessaie" : "Tu as la dernière version ✓")
       }

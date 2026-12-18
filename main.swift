@@ -84,10 +84,10 @@ class Console: NSView {
           ? (b.mode == 0 && !b.detected
             ? "En attente de Claude, ChatGPT ou Codex" : "Écran actif  ·  \(names[b.id])")
           : "Masqué  ·  Micro coupé") : b.notice, 20, 279, 12, paper, false)
-    label("⌃⌥B ON/OFF   ⌃⌥X Clap   ⌃⌥M Micro   ⌃⌥S Son   ⌃⌥T Menu", 20, 421, 10, 0xbab6ce)
-    box(20, 444, 340, 1, 0x593060)
-    label("TAILLE", 20, 533, 11, lime)
-    label("\(Int((zoom * 100).rounded())) %", 336, 533, 11, paper, false, true)
+    if shortcutsOn { label("⌃⌥B ON/OFF   ⌃⌥X Clap   ⌃⌥M Micro   ⌃⌥S Son   ⌃⌥T Menu", 20, 421, 10, 0xbab6ce) }
+    box(20, 444 - b.shift, 340, 1, 0x593060)
+    label("TAILLE", 20, 533 - b.shift, 11, lime)
+    label("\(Int((zoom * 100).rounded())) %", 336, 533 - b.shift, 11, paper, false, true)
   }
 }
 class Key: NSButton {
@@ -132,6 +132,7 @@ class Boss: NSObject, NSApplicationDelegate {
   var countKey: NSButton!
   let scorePage = ScorePage(frame: NSRect(x: 0, y: 0, width: 380, height: 566))
   var gearKey: TabKey!, settings: SettingsPage!
+  var lower = [(NSView, CGFloat)]()
   var updateKey: Key!, pending: String?, updating = false, updateChecked = Date.distantPast
   let sizer = NSSlider()
   var claudeTimer: Timer?, claudeBusy = false, sawBusy = false, armedAt = Date()
@@ -259,6 +260,8 @@ class Boss: NSObject, NSApplicationDelegate {
     sizer.target = self
     sizer.action = #selector(resize)
     ui.addSubview(sizer)
+    lower = ui.subviews.filter { $0.frame.minY >= 440 }.map { ($0, $0.frame.minY) }
+    layoutLower()
     register()
     NSWorkspace.shared.notificationCenter.addObserver(
       self, selector: #selector(detect), name: NSWorkspace.didActivateApplicationNotification,
@@ -477,7 +480,8 @@ class Boss: NSObject, NSApplicationDelegate {
     animate()
   }
   func hit(target: Int? = nil) {
-    if target == nil { activeFight?.clap(owner: scorePage.owner) }
+    let fair = countsForRanking()
+    if target == nil && fair { activeFight?.clap(owner: scorePage.owner) }
     guard visible && (panel.isVisible || pop.isShown) else { return }
     lastCare = -100
     clickTarget = target
@@ -486,7 +490,7 @@ class Boss: NSObject, NSApplicationDelegate {
     scene.needsDisplay = true
     teams[id].strike(reverse ? 1 : 0)
     countWhip(reverse ? 1 : 0)
-    tally(reverse ? "scoreWhipped" : "scoreWhips")
+    if fair { tally(reverse ? "scoreWhipped" : "scoreWhips") }
     let lines = perso.shouts
     line = lines[phraseIndex % lines.count]
     if reverse {
@@ -495,7 +499,7 @@ class Boss: NSObject, NSApplicationDelegate {
     } else {
       phraseIndex += 1
     }
-    tallyStreak(combo)
+    if fair { tallyStreak(combo) }
     if combo > best && combo > 1 && !CommandLine.arguments.contains("--test") {
       best = combo
       prefs.set(best, forKey: "best")
@@ -654,6 +658,7 @@ if CommandLine.arguments.count == 3 && CommandLine.arguments[1] == "--signal" {
   exit(0)
 }
 let app = NSApplication.shared
+if testing { prefs.set(true, forKey: "shortcuts") }  // the tests exercise the shortcuts
 let b = Boss()
 if CommandLine.arguments.count == 3 && CommandLine.arguments[1] == "--apercu" {
   preview(CommandLine.arguments[2])

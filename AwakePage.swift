@@ -160,7 +160,9 @@ extension Boss {
     final class Root: NSView { override var isFlipped: Bool { true } }
     let root = Root(frame: NSRect(x: 0, y: 0, width: 380, height: 652))
     root.wantsLayer = true
-    root.addSubview(glassBackground(root.bounds))
+    let glass = glassBackground(root.bounds)
+    glass.autoresizingMask = [.width, .height]
+    root.addSubview(glass)
     ui.setFrameOrigin(.init(x: 0, y: 46))
     awakePage.setFrameOrigin(.init(x: 0, y: 46))
     root.addSubview(ui)
@@ -202,6 +204,7 @@ extension Boss {
         page.animator().alphaValue = 1
       }
     }
+    fitPopover()
     if i == 2 {
       scorePage.refresh()
       scorePage.opened()

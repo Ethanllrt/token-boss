@@ -316,6 +316,11 @@ extension Boss {
       }
     }
     askNotifications()
+    // A new version is noticed within hours, not only when the menu opens: one small request every 3 h.
+    DispatchQueue.main.asyncAfter(deadline: .now() + 30) { [weak self] in self?.checkUpdate(asked: false) }
+    let watch = Timer(timeInterval: 3 * 3600, repeats: true) { [weak self] _ in self?.checkUpdate(asked: false) }
+    watch.tolerance = 1800
+    RunLoop.main.add(watch, forMode: .common)
   }
   // macOS shows its own Allow / Don't allow question; only you answer it.
   func askNotifications() {
