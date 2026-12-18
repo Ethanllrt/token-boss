@@ -451,10 +451,18 @@ func test() {
     }
     return out
   }
-  assert(standing(rhythm(3, through: false), players: 2, upTo: Rules.length).ko != nil)  // a steady pace that rests during attacks wins
-  assert(standing(rhythm(4, through: true), players: 2, upTo: Rules.length).ko == nil)  // spamming through them heals Claude
-  assert(standing([], players: 2, upTo: Rules.length).hp == 52)
-  assert(standing([Clap(n: 1, t: 1), Clap(n: 1, t: 1.1)], players: 2, upTo: 5).hp == 51)  // too close together: one clap
+  func replay(_ claps: [Clap], _ upTo: Double = Rules.length) -> Standing { standing(claps, ids: [1, 2], count: 2, upTo: upTo) }
+  assert(replay(rhythm(3, through: false)).ko != nil)  // a steady pace that rests during attacks wins
+  let spam = replay(rhythm(4, through: true))
+  assert(spam.ko == nil && spam.wipe != nil)  // spamming through strikes heals Claude and gets everyone knocked out
+  let silence = replay([])
+  assert(silence.hp == 52 && silence.wipe != nil)  // nobody claps: Claude knocks everyone out
+  assert(replay([Clap(n: 1, t: 1), Clap(n: 1, t: 1.1)], 5).hp == 51)  // too close together: one clap
+  var lone = [Clap]()
+  var tc = 0.0
+  while tc < Rules.length { if Rules.striking(tc) == nil { lone.append(Clap(n: 1, t: tc)) }; tc += 0.7 }
+  let carried = replay(lone)
+  assert(carried.ko == nil && (carried.lives[1] ?? 0) > 0 && (carried.lives[2] ?? 1) <= 0)  // the one who stays silent falls alone
   assert(abs(abs((serverTime("2026-12-17T21:49:37.500000+00:00") ?? 0) - (serverTime("2026-12-17T21:49:37+00:00") ?? 9)) - 0.5) < 0.001)
   let keptFight = ["bond", "bossWins", "bossFights"].map { prefs.integer(forKey: $0) }, keptTeam = b.teams[0]
   let smart = rhythm(3, through: false), pair = Array(crew.prefix(2))
@@ -464,23 +472,33 @@ func test() {
     fightCalls.append(name)
     done(answer.isEmpty ? 0 : 200, Data(answer.utf8))
   }
-  answer = "[" + smart.map { "{\"n\":\($0.n),\"t\":\($0.t + Rules.offset)}" }.joined(separator: ",") + "]"
-  let won = Fight(t0: "2026-12-17T21:49:37+00:00", start: now - 30, allies: pair)
+  answer = "[" + smart.map { "{\"n\":\($0.n),\"t\":\($0.t + Rules.offset),\"mine\":\($0.n == 1),\"pseudo\":\"\($0.n == 1 ? "Ethan" : "Léa")\"}" }.joined(separator: ",") + "]"
+  let won = Fight(t0: "2026-12-17T21:49:37+00:00", start: now - 30, allies: pair, owner: "x")
   won.tick()
   assert(fightCalls == ["fight_claps"] && won.outcome == true && won.players == 2)
   assert(["bond", "bossWins", "bossFights"].map { prefs.integer(forKey: $0) } == keptFight.map { $0 + 1 })
   answer = "[]"
-  let lost = Fight(t0: "2026-12-17T21:49:37+00:00", start: now - 30, allies: pair)
+  let lost = Fight(t0: "2026-12-17T21:49:37+00:00", start: now - 30, allies: pair, owner: "x")
   lost.tick()
   assert(lost.outcome == false && prefs.integer(forKey: "bond") == keptFight[0] + 1)  // no reward for a defeat
   answer = ""
-  let dropped = Fight(t0: "2026-12-17T21:49:37+00:00", start: now - 40, allies: pair)
+  let dropped = Fight(t0: "2026-12-17T21:49:37+00:00", start: now - 40, allies: pair, owner: "x")
   dropped.tick()
   assert(dropped.cancelled && dropped.outcome == nil)
-  let live = Fight(t0: "2026-12-17T21:49:37+00:00", start: now - 8.1, allies: crew)
-  live.rows = smart.map { Clap(n: $0.n, t: $0.t) }
+  let live = Fight(t0: "2026-12-17T21:49:37+00:00", start: now - 8.1, allies: crew, owner: "x")
+  live.rows = smart.filter { $0.t < 5 }.map { Clap(n: $0.n, t: $0.t) }  // only the first two are clapping: the others get hit
+  live.nOf = ["Ethan": 1, "Léa": 2]
+  live.myN = 1
+  live.players = 4
   let arena = FightView(NSRect(x: 0, y: 0, width: 1440, height: 900), live)
   save("Fight1", 1440, 900) { arena.draw(arena.bounds) }
+  save("Fight3", 1440, 900) { live.start = now - 9.4; arena.draw(arena.bounds) }  // a lash has just landed
+  let leaver = Fight(t0: "2026-12-17T21:49:37+00:00", start: now - 5, allies: pair, owner: "x")
+  leaver.leave()
+  assert(leaver.left && leaver.finished && leaver.outcome == nil)
+  leaver.clap(owner: "x")
+  assert(leaver.mine.isEmpty)  // no more claps once out
+  live.start = now - 8.1
   live.finish(true)
   save("Fight2", 1440, 900) { arena.draw(arena.bounds) }
   for (key, value) in zip(["bond", "bossWins", "bossFights"], keptFight) { prefs.set(value, forKey: key) }

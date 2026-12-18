@@ -54,6 +54,7 @@ extension Boss {
     case 3: micro()
     case 4: toggle()
     case 5: toggleSound()
+    case 6: activeFight?.leave()
     default: break
     }
   }

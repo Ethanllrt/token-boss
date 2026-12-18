@@ -140,3 +140,22 @@ language sql security definer set search_path = '' as $$
 $$;
 
 grant execute on function public.clap, public.coalition, public.fight_claps to anon;
+
+-- 2026-12-18 (b): lives. fight_claps(p_t0, p_owner) also says which claps are the caller's and
+-- each player's pseudo, and numbers the players by crew so the numbers stay put during the fight.
+-- The older fight_claps(p_t0) stays for the clients that are already out there.
+create function public.fight_claps(p_t0 timestamptz, p_owner uuid)
+returns table (n int, t float8, mine boolean, pseudo text)
+language sql security definer set search_path = '' as $$
+  with crew as (
+    select s.owner, s.pseudo, (dense_rank() over (order by s.owner))::int as n from public.scores s
+    where s.avatar is not null and exists (
+      select 1 from public.claps c where c.owner = s.owner
+      and c.at between p_t0 and p_t0 + interval '2.4 seconds'))
+  select crew.n, extract(epoch from c.at - p_t0)::float8, crew.owner = p_owner, crew.pseudo
+  from public.claps c join crew on crew.owner = c.owner
+  where c.at between p_t0 and p_t0 + interval '45 seconds'
+  order by 2 limit 1500;
+$$;
+
+grant execute on function public.fight_claps(timestamptz, uuid) to anon;

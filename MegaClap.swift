@@ -157,7 +157,7 @@ func showMega(_ allies: [Ally]) {
   if let t0 = allies.compactMap(\.t0).first, let first = serverTime(t0) {
     let begins = now + (first + Rules.offset - megaOffset - Date().timeIntervalSince1970)
     if begins - now > -10 {
-      fight = Fight(t0: t0, start: begins, allies: allies)
+      fight = Fight(t0: t0, start: begins, allies: allies, owner: b.scorePage.owner)
       activeFight = fight
       view.length = max(1.5, begins - now - 2.2)
     }
@@ -179,10 +179,13 @@ func showMega(_ allies: [Ally]) {
     }
   }
   var arena: FightView?
+  var leave: NSPanel?
   func close(_ timer: Timer) {
     timer.invalidate()
     window.close()
     if megaWindow === window { megaWindow = nil }
+    fight?.disarm()
+    leave?.close()
     if activeFight === fight { activeFight = nil }
     megaShown = now
   }
@@ -198,12 +201,38 @@ func showMega(_ allies: [Ally]) {
       if arena == nil {
         arena = FightView(size, fight)
         window.contentView = arena
+        leave = leaveButton(fight, on: screen)
+        fight.arm()
       }
       arena?.needsDisplay = true
     } else {
       view.age = now - start
       view.needsDisplay = true
     }
-    if fight.finished && now - fight.ended > 7 || now - start > 90 { close(timer) }
+    if fight.finished && now - fight.ended > (fight.left ? 2.5 : 7) || now - start > 90 { close(timer) }
   }
+}
+
+// A real button over the show, for whoever prefers the mouse to the Esc key.
+final class Quit: NSObject {
+  let fight: Fight
+  init(_ fight: Fight) { self.fight = fight }
+  @objc func go() { fight.leave() }
+}
+var quitHolder: Quit?
+func leaveButton(_ fight: Fight, on screen: NSScreen) -> NSPanel {
+  let panel = NSPanel(contentRect: NSRect(x: screen.frame.minX + 24, y: screen.frame.maxY - 76, width: 190, height: 40), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+  panel.isReleasedWhenClosed = false
+  panel.level = NSWindow.Level(rawValue: NSWindow.Level.screenSaver.rawValue + 1)
+  panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+  panel.backgroundColor = .clear
+  panel.isOpaque = false
+  let quit = Quit(fight)
+  quitHolder = quit
+  let button = NSButton(title: "Quitter le combat", target: quit, action: #selector(Quit.go))
+  button.frame = NSRect(x: 0, y: 0, width: 190, height: 40)
+  button.bezelStyle = .rounded
+  panel.contentView = button
+  if !testing { panel.orderFrontRegardless() }
+  return panel
 }
