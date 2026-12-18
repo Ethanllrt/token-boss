@@ -201,6 +201,7 @@ func showMega(_ allies: [Ally]) {
       if arena == nil {
         arena = FightView(size, fight)
         window.contentView = arena
+        window.ignoresMouseEvents = false  // clicks whip Claude during the fight
         leave = leaveButton(fight, on: screen)
         fight.arm()
       }
@@ -209,7 +210,7 @@ func showMega(_ allies: [Ally]) {
       view.age = now - start
       view.needsDisplay = true
     }
-    if fight.finished && now - fight.ended > (fight.left ? 2.5 : 7) || now - start > 90 { close(timer) }
+    if fight.finished && now - fight.ended > (fight.left ? 2.5 : fight.outcome == true ? 10 : 7) || now - start > 90 { close(timer) }
   }
 }
 

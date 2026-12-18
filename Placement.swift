@@ -257,8 +257,6 @@ extension Boss {
       if p.x < 42 * zoom || p.x > area.width - 42 * zoom { p.x = other.x - sign * 90 * zoom }
     }
     points[i] = bounded(p, i)
-    // Let go a little above the floor: it drops back down and lands in a puff of dust.
-    if finish && points[i].y > before.y + 6 && before.y + foot(i) < floorY - 4 { fly(i, from: before) }
     layoutPlayers()
   }
   func layoutPlayers() {

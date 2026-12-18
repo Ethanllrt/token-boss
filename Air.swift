@@ -89,12 +89,20 @@ extension Boss {
     guard dist > 40 else { return }
     let falling: Bool = points[i].y > from.y + 20
     let chute: Bool = falling && dist > 90 * zoom
-    let dur: Double = chute ? min(1.6, 0.7 + dist / 700) : min(0.7, 0.25 + dist / 1200)
+    let dur: Double = chute ? min(1.3, 0.6 + dist / 900) : min(0.7, 0.25 + dist / 1200)
     glide[i] = Glide(from: from, start: now + delay, dur: dur, chute: chute, rocket: !falling)
     if glideTimer == nil {
       glideTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 30, repeats: true) { [weak self] _ in self?.flightTick() }
     }
     layoutPlayers()  // starts from where it flies from, not from where it ends
+  }
+  // Back after alt-tab (or at launch): they drop in from the top left and settle in their spots.
+  func arrive() {
+    guard !testing, now - lastHidden > 1.5, !following || area != .zero else { return }
+    for i in 0...1 {
+      let corner = NSPoint(x: (50 + Double(i) * 70) * zoom, y: topInset + 40 * zoom)
+      fly(i, from: corner, delay: Double(i) * 0.15)
+    }
   }
   func flightTick() {
     for i in 0...1 {
@@ -104,6 +112,8 @@ extension Boss {
       }
     }
     layoutPlayers()
+    players.forEach { $0.contentView?.needsDisplay = true }
+    scene.needsDisplay = true  // parachute, flames and dust live in the effects layer
     if glide.allSatisfy({ $0 == nil }) && landed.allSatisfy({ now - $0 > 0.5 }) {
       glideTimer?.invalidate()
       glideTimer = nil

@@ -453,11 +453,13 @@ func test() {
   }
   func replay(_ claps: [Clap], _ upTo: Double = Rules.length) -> Standing { standing(claps, ids: [1, 2], count: 2, upTo: upTo) }
   assert(replay(rhythm(3, through: false)).ko != nil)  // a steady pace that rests during attacks wins
-  let spam = replay(rhythm(4, through: true))
-  assert(spam.ko == nil && spam.wipe != nil)  // spamming through strikes heals Claude and gets everyone knocked out
+  assert(replay([Clap(n: 1, t: 1), Clap(n: 1, t: Rules.start(0) + 1.0)], 5).hp == Rules.perPlayer * 2)  // a clap during a shield heals Claude
+  assert(replay([Clap(n: 1, t: 1), Clap(n: 1, t: 2), Clap(n: 1, t: 3.5)], 5).lives[1] == 100)  // and costs the player nothing
   let silence = replay([])
-  assert(silence.hp == 52 && silence.wipe != nil)  // nobody claps: Claude knocks everyone out
-  assert(replay([Clap(n: 1, t: 1), Clap(n: 1, t: 1.1)], 5).hp == 51)  // too close together: one clap
+  assert(silence.hp == Rules.perPlayer * 2 && silence.wipe != nil)  // nobody clapping: Claude knocks everyone out
+  assert(replay([Clap(n: 1, t: 1), Clap(n: 1, t: 1.1)], 5).hp == Rules.perPlayer * 2 - 1)  // too close together: one clap
+  assert(lastMove(1, 5.0, [Clap(n: 1, t: 4.8)], 1)?.age ?? 9 < 0.3 && lastMove(1, 6.0, [Clap(n: 1, t: 4.8)], 1) == nil)
+  assert(lastMove(2, 5.0, [Clap(n: 2, t: 4.1)], 1) != nil && lastMove(2, 5.0, [Clap(n: 2, t: 3.4)], 1) == nil && lastMove(2, 5.0, [Clap(n: 2, t: 4.4)], 1) == nil)  // the others come 0.8 s late
   var lone = [Clap]()
   var tc = 0.0
   while tc < Rules.length { if Rules.striking(tc) == nil { lone.append(Clap(n: 1, t: tc)) }; tc += 0.7 }
@@ -500,6 +502,8 @@ func test() {
   assert(leaver.mine.isEmpty)  // no more claps once out
   live.start = now - 8.1
   live.finish(true)
+  save("Fight4", 1440, 900) { live.ended = now - 1.6; arena.draw(arena.bounds) }  // the final leap and the flattened Claude
+  live.ended = now - 3.8
   save("Fight2", 1440, 900) { arena.draw(arena.bounds) }
   for (key, value) in zip(["bond", "bossWins", "bossFights"], keptFight) { prefs.set(value, forKey: key) }
   b.teams[0] = keptTeam
@@ -576,6 +580,22 @@ func test() {
   let board = b.scorePage.bitmapImageRepForCachingDisplay(in: b.scorePage.bounds)!
   b.scorePage.cacheDisplay(in: b.scorePage.bounds, to: board)
   try! board.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: "Score.png"))
+  // A newcomer takes a place on the podium: found once, animated for a few seconds.
+  let top3: [String] = b.scorePage.standing.prefix(3).map(\.pseudo)
+  let podKey = "podium.\(b.scorePage.category).\(b.scorePage.weekly)"
+  prefs.set([top3[0], top3[1], "Ancien"], forKey: podKey)
+  b.scorePage.show("x")
+  assert(b.scorePage.usurp?.newcomer == top3[2] && b.scorePage.usurp?.fallen == "Ancien" && b.scorePage.usurp?.place == 2)
+  b.scorePage.usurp = nil
+  b.scorePage.show("x")
+  assert(b.scorePage.usurp == nil)  // the new podium is now the reference: nothing to announce
+  b.scorePage.usurp = Usurp(place: 0, newcomer: top3[0], fallen: top3[2], start: now - 1.0)
+  b.scorePage.emoteStart = now - 0.3
+  let stage2 = b.scorePage.bitmapImageRepForCachingDisplay(in: b.scorePage.bounds)!
+  b.scorePage.cacheDisplay(in: b.scorePage.bounds, to: stage2)
+  try! stage2.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: "Podium.png"))
+  b.scorePage.usurp = nil
+  b.scorePage.emoteStart = -100
   print("Scores OK")
   b.showTab(1)
   b.toggle()

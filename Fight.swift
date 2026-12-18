@@ -4,10 +4,11 @@ import Cocoa
 // The boss fight that follows a mega clap. Everything that decides it comes from the clap times
 // the server holds, so every Mac in the coalition computes the same fight and the same verdict.
 enum Rules {
-  static let length = 26.0, perPlayer = 26, heal = 2, spacing = 0.2
-  // Everyone has 100 life. Claude's attacks cost 4 each; a player who has not clapped for a second
-  // (the time of a strike does not count) loses 12 a second; a clap during a strike costs 15.
-  static let attackDamage = 4.0, drain = 12.0, grace = 1.0, rash = 15.0
+  static let length = 26.0, perPlayer = 20, heal = 1, spacing = 0.2
+  // Everyone has 100 life, and Claude only hits those who stop hitting him: a player who has not
+  // clapped for a second and a half loses 10 a second. The time of a shield does not count, and a
+  // clap during a shield costs nothing but heals Claude.
+  static let drain = 10.0, grace = 1.5
   static let offset = 9.0  // the fight starts this long after the first clap of the coalition
   static let attacks = [
     "LIMITE DE CONTEXTE", "RATE LIMIT", "HALLUCINATION", "REFUS POLI", "QUOTA ÉPUISÉ",
@@ -39,7 +40,7 @@ func standing(_ claps: [Clap], ids: [Int], count: Int, upTo: Double) -> Standing
   var hp = full
   var life = [Int: Double](uniqueKeysWithValues: ids.map { ($0, 100.0) })
   var quiet = [Int: Double](), counted = [Int: Double]()
-  var landed = Set<Int>(), idle = Set<Int>()
+  var idle = Set<Int>()
   let sorted = claps.sorted { $0.t < $1.t }
   var next = 0, step = 0
   func result(_ ko: Double?, _ wipe: Double?) -> Standing {
@@ -52,20 +53,16 @@ func standing(_ claps: [Clap], ids: [Int], count: Int, upTo: Double) -> Standing
       let clap = sorted[next]
       next += 1
       guard clap.t >= 0, let mine = life[clap.n], mine > 0 else { continue }
+      _ = mine
       if let before = counted[clap.n], clap.t - before < Rules.spacing { continue }
       counted[clap.n] = clap.t
       quiet[clap.n] = 0
       if Rules.striking(clap.t) != nil {
         hp = min(full, hp + Rules.heal)
-        life[clap.n] = mine - Rules.rash
       } else {
         hp -= 1
       }
       if hp <= 0 { return result(clap.t, nil) }
-    }
-    for i in Rules.attacks.indices where !landed.contains(i) && t >= Rules.start(i) + 0.8 {
-      landed.insert(i)
-      for (n, value) in life where value > 0 { life[n] = value - Rules.attackDamage }
     }
     idle = []
     // Silence is only held against you outside the strikes, when staying quiet is the right move.
@@ -150,7 +147,7 @@ final class Fight {
     boardCall("clap", ["p_owner": owner]) { _, _ in }
   }
   func tick() {
-    if !finished && now - asked > 1.0 && rel > -2 && rel < Rules.length + 8 { poll() }
+    if !finished && now - asked > 0.6 && rel > -2 && rel < Rules.length + 8 { poll() }
     guard !finished else { return }
     let live = state(min(rel, Rules.length))
     if live.ko != nil {
@@ -194,6 +191,14 @@ final class Fight {
   }
 }
 
+// What a player's latest clap makes them do: which move, and how far into it (0.7 s long).
+func lastMove(_ n: Int, _ t: Double, _ claps: [Clap], _ me: Int) -> (kind: Int, age: Double)? {
+  let delay: Double = n == me ? 0 : 0.8  // the others' claps come through the server
+  let times: [Double] = claps.filter { $0.n == n }.map { $0.t + delay }.sorted()
+  guard let last = times.lastIndex(where: { $0 <= t }), t - times[last] < 0.7 else { return nil }
+  return (last % 5, t - times[last])
+}
+
 final class FightView: NSView {
   override var isFlipped: Bool { true }
   let fight: Fight, faces: [NSImage], names: [String]
@@ -206,6 +211,8 @@ final class FightView: NSView {
     super.init(frame: frame)
   }
   required init?(coder: NSCoder) { fatalError() }
+  override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+  override func mouseDown(with event: NSEvent) { b.hit() }  // a click whips Claude too
 
   // Big text with a dark edge, centred on x.
   func big(_ text: String, _ y: Double, _ size: Double, _ color: Int) {
@@ -243,14 +250,20 @@ final class FightView: NSView {
     label(Rules.phases[phase], 0, -356, 22, tint[phase], false, true)
     let left = max(0, Int((Rules.length - max(t, 0)).rounded(.up)))
     label("0:\(String(format: "%02d", left))", 590, -400, 30, paper, true, true)
-    // Claude, hurt by each clap, striking while an attack is on.
-    let flinch: Double = t - (claps.map(\.t).filter { $0 <= t }.max() ?? -9)
+    // Claude, hurt by each clap, squashed flat when the team wins.
+    let seen: [Double] = claps.map { $0.t + ($0.n == fight.me ? 0 : 0.8) }
+    let flinch: Double = t - (seen.filter { $0 <= t }.max() ?? -9)
     let attackStart: Double = Rules.start(strike ?? warn ?? 0)
     let attacking: Bool = strike != nil || warn != nil
     let age: Double = attacking ? max(0, t - attackStart) : 0.15 + min(0.28, max(0, flinch))
     let wobble: Double = (flinch < 0.3 && !calm) ? sin(t * 90) * 5 : 0
+    let victory: Bool = fight.outcome == true
+    let since: Double = victory ? now - fight.ended : 0
+    let squash: Double = min(1, max(0, (since - 1.2) / 0.25))
     g.saveGState()
-    g.translateBy(x: wobble, y: -75)
+    g.translateBy(x: wobble, y: 75)
+    g.scaleBy(x: 1 + 0.3 * squash, y: 1 - 0.7 * squash)
+    g.translateBy(x: 0, y: -150)
     g.scaleBy(x: 5, y: 5)
     let fresh: Bool = flinch < 0.29 && !attacking
     sprite(0, 0, .zero, true, .ground, t, age, (attacking || fresh) ? (attacking ? 8 : 1) : 0, false, false, muted: false, reverse: attacking)
@@ -273,59 +286,96 @@ final class FightView: NSView {
       label("Ton équipe continue sans toi. Échap pour sortir.", 0, 245, 26, paper, false, true)
     } else if let i = warn ?? strike {
       let live: Bool = strike != nil
-      big(live ? "STOP ! NE CLAPEZ PLUS !" : "ATTAQUE : " + Rules.attacks[i], 165, live ? 64 : 48, live ? 0xff679d : gold)
+      big(live ? "BOUCLIER ! STOP !" : "ATTAQUE : " + Rules.attacks[i], 165, live ? 64 : 48, live ? 0xff679d : gold)
       if live {
-        label(Rules.attacks[i], 0, 235, 30, paper, false, true)
+        label(Rules.attacks[i] + " · chaque coup le soigne", 0, 235, 28, paper, false, true)
         let spent: Double = (t - Rules.start(i) - 0.8) / Rules.window(i)
         box(-300, 272, 600, 14, paper, 4, 0.25)
         box(-300, 272, 600 * max(0, 1 - spent), 14, 0xff679d, 4)
       } else {
-        label("Ça frappe dans un instant : lâche les mains.", 0, 235, 26, paper, false, true)
+        label("Il va se protéger : lâche tout une seconde.", 0, 235, 26, paper, false, true)
       }
     } else if imIdle && t >= 0 {
       let pop: Double = calm ? 0 : abs(sin(t * 12)) * 8
-      big("CLAPE ! CLAUDE TE FRAPPE !", 165 - pop, 56, 0xff3355)
-      label("Tu perds de la vie tant que tu te tais.", 0, 240, 26, paper, false, true)
+      big("FOUETTE ! CLAUDE TE FRAPPE !", 165 - pop, 52, 0xff3355)
+      label("Tu perds de la vie tant que tu ne le fouettes pas.", 0, 240, 26, paper, false, true)
     } else if t >= 0 {
       let pop: Double = calm ? 0 : abs(sin(t * 9)) * 8
-      big("CLAPEZ ! CLAPEZ !", 165 - pop, 64, gold)
-      label("Le plus vite possible, tous ensemble. Si tu t’arrêtes, Claude te frappe.", 0, 245, 24, paper, false, true)
+      big("FOUETTEZ CLAUDE !", 165 - pop, 64, gold)
+      label("Clique n’importe où ou claque, tous ensemble. Claude ne frappe que ceux qui s’arrêtent.", 0, 245, 22, paper, false, true)
     }
     if !fight.finished { label("Échap · quitter", -610, -392, 18, paper, false, true) }
-    // Claude strikes back: a lash to everyone when an attack lands, and one to each silent player.
-    let landed: Double = Rules.attacks.indices.map { t - (Rules.start($0) + 0.8) }.filter { $0 >= 0 && $0 < 0.9 }.min() ?? 9
-    // Everyone in the fight, bouncing on each clap.
+    // Everyone in the fight: each clap sends the player around Claude with a different lash.
     let spread: Double = 150
+    let accents: [Int] = [gold, 0xff679d, 0x53ebc1, lime, 0xffffff]
+    let hitPoint = NSPoint(x: 0, y: -45)
+    var strikes = [(Int, Double, Double, Double)]()
     for (i, face) in faces.enumerated() {
       let x: Double = (Double(i) - Double(faces.count - 1) / 2) * spread
       let n: Int? = slots[i]
       let value: Double = n.flatMap { life.lives[$0] } ?? 100
       let dead: Bool = value <= 0
       let silent: Bool = n.map { life.idle.contains($0) } ?? false
-      let beat: Bool = !calm && flinch < 0.15 && !dead
-      let lift: Double = beat ? Double((i + 1) % 3) * 6 : 0
-      let shake: Double = (!calm && landed < 0.35 && !dead) ? sin(t * 80 + Double(i)) * 5 : 0
-      let target = NSPoint(x: x, y: 350)
-      if !dead && landed < 0.53 {
-        whip(NSPoint(x: 0, y: 30), target, landed, x >= 0 ? 1 : -1, 0xff679d)
-      } else if silent && !calm && t.truncatingRemainder(dividingBy: 0.6) < 0.53 {
-        whip(NSPoint(x: 0, y: 30), target, t.truncatingRemainder(dividingBy: 0.6), x >= 0 ? 1 : -1, 0xff3355)
+      let side: Double = x >= 0 ? 1 : -1
+      let base = NSPoint(x: x, y: 350)
+      var spot = base, turn = 0.0, grow = 1.0
+      if victory {
+        // Everyone leaps onto Claude's head and flattens it.
+        let u: Double = min(1, since / 1.1)
+        let top: Double = 75 - 230 * (1 - 0.7 * squash)
+        let goal = NSPoint(x: x * 0.25, y: top - 45)
+        let e: Double = 1 - pow(1 - u, 2)
+        spot = NSPoint(x: base.x + (goal.x - base.x) * e, y: base.y + (goal.y - base.y) * e - 130 * sin(Double.pi * u))
+        turn = (i % 2 == 0 ? 1 : -1) * 2 * Double.pi * e
+        grow = 1 + 0.3 * sin(Double.pi * u)
+      } else if !dead && !calm, let n, let mv = lastMove(n, t, claps, fight.me) {
+        let p: Double = mv.age / 0.7
+        let u: Double = sin(Double.pi * p)
+        let target: NSPoint
+        switch mv.kind {
+        case 0: target = NSPoint(x: side * 200, y: 120)
+        case 1: target = NSPoint(x: side * 40, y: -235)
+        case 2: target = NSPoint(x: side * 170, y: -80)
+        case 3: target = NSPoint(x: side * 300 * cos(2 * Double.pi * p), y: 100 - 45 * sin(2 * Double.pi * p))
+        default: target = NSPoint(x: side * 120, y: 200)
+        }
+        spot = NSPoint(x: base.x + (target.x - base.x) * u, y: base.y + (target.y - base.y) * u)
+        if mv.kind == 2 { turn = side * 2 * Double.pi * p }
+        if mv.kind == 3 { grow = 1 + 0.25 * sin(2 * Double.pi * p) }
+        strikes.append((mv.kind, mv.age, spot.x, spot.y))
       }
-      face.draw(in: NSRect(x: x - 41 + shake, y: 304 - lift, width: 82, height: 91), from: .zero, operation: .sourceOver, fraction: dead ? 0.28 : 1, respectFlipped: true, hints: [.interpolation: NSImageInterpolation.none.rawValue])
-      if !dead && (landed < 0.5 || silent) {
-        let flash: Double = silent ? 0.22 + (calm ? 0 : 0.1 * sin(t * 18)) : 0.5 * (1 - landed / 0.5)
-        box(x - 41, 304, 82, 91, 0xff3355, 0, max(0, flash))
+      if silent && !dead && !calm && t.truncatingRemainder(dividingBy: 0.6) < 0.53 {
+        whip(NSPoint(x: 0, y: 30), base, t.truncatingRemainder(dividingBy: 0.6), side, 0xff3355)
       }
-      if !dead && landed < 0.9 {
-        label("−\(Int(Rules.attackDamage))", x, 296 - landed * 34, 20, 0xff679d, true, true)
-        burst(NSPoint(x: x, y: 350), landed, 0xff3355, 4)
-      }
+      if spot != base { box(x - 30, 388, 60, 5, ink, 2, 0.4) }  // its shadow stays behind
+      g.saveGState()
+      g.translateBy(x: spot.x, y: spot.y)
+      g.rotate(by: turn)
+      g.scaleBy(x: grow, y: grow)
+      face.draw(in: NSRect(x: -41, y: -45, width: 82, height: 91), from: .zero, operation: .sourceOver, fraction: dead ? 0.28 : 1, respectFlipped: true, hints: [.interpolation: NSImageInterpolation.none.rawValue])
+      if silent && !dead { box(-41, -45, 82, 91, 0xff3355, 0, 0.22 + (calm ? 0 : 0.1 * sin(t * 18))) }
+      g.restoreGState()
       if dead { label("K.O.", x, 332, 26, 0xff679d, true, true) }
       let myFace: Bool = n == fight.me && (n != nil)
       label(names[i], x, 400, 16, myFace ? gold : paper, false, true)
       box(x - 41, 426, 82, 8, paper, 3, 0.25)
       let fill: Double = max(0, min(1, value / 100))
       box(x - 41, 426, 82 * fill, 8, fill > 0.5 ? 0x53ebc1 : fill > 0.25 ? gold : 0xff679d, 3)
+    }
+    // The lashes themselves, over everything: a different one for each kind of move.
+    for (kind, lashAge, sx, sy) in strikes {
+      let accent: Int = accents[kind % accents.count]
+      let dir: Double = sx >= 0 ? 1 : -1
+      let from = NSPoint(x: sx + dir * 30, y: sy + 20)
+      let to = NSPoint(x: hitPoint.x + dir * 50, y: hitPoint.y)
+      if lashAge < 0.53 { whip(from, to, lashAge, -dir, accent) }
+      if kind == 4 && lashAge > 0.25 && lashAge < 0.7 { whip(from, NSPoint(x: hitPoint.x - dir * 50, y: hitPoint.y + 30), lashAge - 0.25, -dir, accents[0]) }
+      if kind == 3 && lashAge > 0.1 && lashAge < 0.63 { whip(NSPoint(x: -dir * 200, y: 80), to, lashAge - 0.1, dir, accents[3]) }
+      burst(to, lashAge, accent, kind == 2 ? 8 : 4)
+    }
+    if victory && squash > 0 {
+      burst(NSPoint(x: 0, y: -20), since - 1.3, gold, 12)
+      if since > 1.3 && since < 2.3 { big("ÉCRASÉ !", 90, 90, gold) }
     }
     if t < 0 {
       big(String(Int((-t).rounded(.up))), -60, 220, gold)
@@ -336,7 +386,9 @@ final class FightView: NSView {
   }
 
   func result(_ g: CGContext) {
-    let since: Double = now - fight.ended
+    let wait: Double = fight.outcome == true ? 2.3 : 0  // first they flatten Claude
+    let since: Double = now - fight.ended - wait
+    guard since > 0 else { return }
     box(-720, -450, 1440, 900, ink, 0, min(0.86, since * 3))
     if fight.left {
       big("COMBAT QUITTÉ", -80, 90, paper)

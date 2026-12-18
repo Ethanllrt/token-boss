@@ -99,8 +99,48 @@ let categories: [(tab: String, title: String, rule: String, score: KeyPath<Rank,
   ("Séries", "LA PLUS LONGUE SÉRIE", "Coups enchaînés à moins de 1,6 s, ripostes comprises.", \.streak),
 ]
 
+struct Usurp {
+  var place: Int
+  var newcomer: String
+  var fallen: String?
+  var start: Double
+}
+
 final class ScorePage: NSView {
   override var isFlipped: Bool { true }
+  var emoteStart = -100.0, usurp: Usurp?, danceTimer: Timer?
+  // The podium shows off when the tab opens, and a newcomer knocks the one he replaces off the stand.
+  func opened() {
+    emoteStart = now
+    dance()
+  }
+  func dance() {
+    guard !testing, danceTimer == nil else { return }
+    danceTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 30, repeats: true) { [weak self] timer in
+      guard let self else { return timer.invalidate() }
+      let end: Double = max(self.emoteStart + 1.9, (self.usurp?.start ?? -100) + 2.8)
+      let over: Bool = now > end
+      if over || self.isHidden || self.window?.isVisible != true {
+        timer.invalidate()
+        self.danceTimer = nil
+        if over { self.usurp = nil }
+      }
+      self.needsDisplay = true
+    }
+  }
+  func podiumCheck() {
+    guard window?.isVisible == true || testing, !isHidden || testing else { return }
+    let top: [String] = standing.prefix(3).map(\.pseudo)
+    guard top.count == 3 else { return }
+    let key = "podium.\(category).\(weekly)"
+    let old: [String] = prefs.stringArray(forKey: key) ?? []
+    prefs.set(top, forKey: key)
+    guard old.count == 3 else { return }
+    for (place, name) in top.enumerated() where !old.contains(name) {
+      usurp = Usurp(place: place, newcomer: name, fallen: old.first { !top.contains($0) }, start: now)
+      dance()
+    }
+  }
   var ranks = [Rank](), status = "", category = 0, weekly = true
   var card = perso  // whose drawing and name I take part with
   var synced = Date.distantPast, pushPending = false, ticker: Timer?
@@ -174,6 +214,7 @@ final class ScorePage: NSView {
     }
     key.needsDisplay = true
     needsDisplay = true
+    podiumCheck()
   }
   func pick(_ i: Int) {
     category = i
@@ -277,19 +318,79 @@ final class ScorePage: NSView {
     label(categories[category].rule, 190, 68, 10, 0xbab6ce, false, true)
     let all = standing, score = categories[category].score
     // Second on the left, first in the middle, third on the right.
+    let usurper: Usurp? = (usurp.map { now - $0.start < 2.8 } ?? false) ? usurp : nil
+    let g = NSGraphicsContext.current!.cgContext
     for (place, x, height) in [(1, 20.0, 82.0), (0, 135.0, 112.0), (2, 250.0, 60.0)] {
-      let top = 396 - height
+      let top: Double = 396 - height
       glass(x, top, 110, height, 8, place == 0 ? 0.14 : 0.07)
       label("\(place + 1)", x + 55, top + 8, 24, place == 0 ? gold : paper, false, true)
       guard place < all.count else { continue }
       let rank = all[place]
-      label(exact(rank[keyPath: score]), x + 55, top + 40, 12, paper, true, true)
-      rank.face?.draw(in: NSRect(x: x - 18, y: top - 142, width: 146, height: 160), from: .zero,
+      // While a newcomer is on his way, the old holder still stands here.
+      let u: Double = usurper.map { now - $0.start } ?? 9
+      let replaced: Bool = usurper?.place == place && u < 0.8
+      let holder: Rank? = replaced ? ranks.first { $0.pseudo == usurper?.fallen } : rank
+      if !replaced { label(exact(rank[keyPath: score]), x + 55, top + 40, 12, paper, true, true) }
+      // Little shows: the first hops, the second waves, the third bounces shyly.
+      let a: Double = now - emoteStart - Double(place) * 0.25
+      var lift = 0.0, tilt = 0.0, squash = 1.0
+      if a >= 0 && a < 1.3 {
+        switch place {
+        case 0: lift = -20 * abs(sin(Double.pi * a / 0.65))
+        case 1: tilt = sin(a * 14) * 0.09 * (1 - a / 1.3)
+        default:
+          squash = 1 - 0.09 * abs(sin(Double.pi * a / 0.4))
+          lift = -5 * abs(sin(Double.pi * a / 0.4))
+        }
+      }
+      if usurper?.place == place && u >= 0.8 && u < 1.6 { lift = -26 * abs(sin(Double.pi * (u - 0.8) / 0.4)) }  // the winner's own hop
+      g.saveGState()
+      g.translateBy(x: x + 55, y: top + 18 + lift)
+      g.rotate(by: tilt)
+      g.scaleBy(x: 1, y: squash)
+      holder?.face?.draw(in: NSRect(x: -73, y: -160, width: 146, height: 160), from: .zero,
         operation: .sourceOver, fraction: 1, respectFlipped: true,
         hints: [.interpolation: NSImageInterpolation.none.rawValue])
+      g.restoreGState()
       // Long names would run into the neighbour.
-      let name = rank.pseudo.count > 12 ? rank.pseudo.prefix(11) + "…" : rank.pseudo[...]
-      label(String(name), x + 55, top - 144, 14, rank.pseudo == pseudo ? lime : paper, false, true)
+      let shown: String = holder?.pseudo ?? rank.pseudo
+      let name = shown.count > 12 ? shown.prefix(11) + "…" : shown[...]
+      label(String(name), x + 55, top - 144, 14, shown == pseudo ? lime : paper, false, true)
+    }
+    if let up = usurper {
+      let u: Double = now - up.start
+      let spot: Double = [20.0, 135.0, 250.0][min(2, max(0, up.place == 0 ? 1 : up.place == 1 ? 0 : 2))] + 55
+      let topY: Double = [396.0 - 112, 396.0 - 82, 396.0 - 60][min(2, up.place)]
+      let winner: Rank? = ranks.first { $0.pseudo == up.newcomer }
+      let faceRect = NSRect(x: -73, y: -160, width: 146, height: 160)
+      if u < 0.8 {
+        // He storms in from the right.
+        let k: Double = 1 - pow(1 - u / 0.8, 3)
+        g.saveGState()
+        g.translateBy(x: 560 + (spot - 560) * k, y: topY + 18)
+        g.rotate(by: -0.18)
+        winner?.face?.draw(in: faceRect, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: [.interpolation: NSImageInterpolation.none.rawValue])
+        g.restoreGState()
+        let runX: Double = 560 + (spot - 560) * k + 40
+        for j in 0..<5 {
+          let trail: Double = Double(j)
+          box(runX + trail * 16, topY + 8 - (trail.truncatingRemainder(dividingBy: 2)) * 6, 10, 3, paper, 1, 0.5 - trail * 0.08)
+        }
+      } else if u < 1.7, let fallen = ranks.first(where: { $0.pseudo == up.fallen }) {
+        // The old holder is sent flying, spinning.
+        let f: Double = (u - 0.8) / 0.9
+        g.saveGState()
+        g.translateBy(x: spot - 330 * f, y: topY + 18 - 190 * sin(Double.pi * f) + 140 * f * f)
+        g.rotate(by: -9 * f)
+        fallen.face?.draw(in: faceRect, from: .zero, operation: .sourceOver, fraction: 1 - f, respectFlipped: true, hints: [.interpolation: NSImageInterpolation.none.rawValue])
+        g.restoreGState()
+        if u < 1.2 { label("BOUM !", spot, topY - 70, 26, gold, true, true) }
+      }
+      let other: String = up.fallen ?? "quelqu’un"
+      var line: String = up.newcomer + " prend la place de " + other + " !"
+      if up.newcomer == pseudo { line = "Tu prends la place de " + other + " !" }
+      if up.fallen == pseudo { line = up.newcomer + " te prend ta place !" }
+      if u > 0.7 { label(line, 190, 121, 12, up.fallen == pseudo ? 0xff679d : lime, true, true) }
     }
     if all.isEmpty { label("Personne pour l’instant.", 190, 180, 13, paper, false, true) }
     // Places 4 to 6, and mine instead of the last one when I am further down.

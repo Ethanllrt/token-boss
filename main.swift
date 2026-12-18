@@ -316,7 +316,12 @@ class Boss: NSObject, NSApplicationDelegate {
   @objc func toggle() {
     if let accueil { return accueil.show() }
     if pop.isShown {
-      pop.performClose(nil)
+      // Fade out, then close.
+      guard let content = pop.contentViewController?.view, !testing else { return pop.performClose(nil) }
+      NSAnimationContext.runAnimationGroup({ c in
+        c.duration = 0.12
+        content.animator().alphaValue = 0
+      }, completionHandler: { [weak self] in self?.pop.performClose(nil) })
     } else {
       refreshAwake()
       refreshTokens()
@@ -324,7 +329,17 @@ class Boss: NSObject, NSApplicationDelegate {
       if !testing { checkUpdate(asked: false) }
       showTab(prefs.integer(forKey: "tab"))
       if !testing { scorePage.syncQuietly() }
+      pop.animates = true
+      let content = pop.contentViewController?.view
+      if !testing { content?.alphaValue = 0 }
       pop.show(relativeTo: status.button!.bounds, of: status.button!, preferredEdge: .minY)
+      if !testing {
+        NSAnimationContext.runAnimationGroup { c in
+          c.duration = 0.24
+          c.timingFunction = CAMediaTimingFunction(name: .easeOut)
+          content?.animator().alphaValue = 1
+        }
+      }
     }
     animate()
   }
@@ -415,9 +430,11 @@ class Boss: NSObject, NSApplicationDelegate {
     scene.needsDisplay = true
     let show = visible && detected && accueil == nil
     if show {
+      if !panel.isVisible { arrive() }
       players.forEach { $0.orderFrontRegardless() }
       panel.orderFrontRegardless()
     } else {
+      if panel.isVisible { lastHidden = now }
       players.forEach {
         ($0.contentView as? Player)?.cancelPress()
         $0.orderOut(nil)

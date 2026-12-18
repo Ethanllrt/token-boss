@@ -64,13 +64,16 @@ func runUpdate(_ source: String, _ version: String, app: String, pid: Int32, reo
 
 extension Boss {
   func makeUpdateKey() -> Key {
-    let key = Key("Mettre à jour", 16, 612, 348, 30) { [weak self] in self?.updatePressed() }
+    let key = Key("Mettre à jour", 245, 616, 119, 24) { [weak self] in self?.updatePressed() }
     key.toolTip = "Tes réglages et ton perso ne changent pas."
     return key
   }
   func showUpdate(_ title: String, ready: Bool = false) {
     updateKey.title = title
     updateKey.active = ready
+    // Small and quiet, until there is something to install or say.
+    let wide: Double = ready ? 348 : min(348, max(119, Double(title.count) * 7 + 28))
+    updateKey.frame = NSRect(x: 364 - wide, y: ready ? 612 : 616, width: wide, height: ready ? 30 : 24)
     updateKey.needsDisplay = true
   }
   // Also run quietly when the menu opens, at most once an hour.

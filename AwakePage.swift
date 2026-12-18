@@ -176,11 +176,25 @@ extension Boss {
     return root
   }
   func showTab(_ i: Int) {
+    let before = prefs.integer(forKey: "tab")
     prefs.set(i, forKey: "tab")
     ui.isHidden = i != 0
     awakePage.isHidden = i != 1
     scorePage.isHidden = i != 2
-    if i == 2 { scorePage.refresh() }
+    if before != i && !testing {
+      // A short cross-fade instead of a cut.
+      let page: NSView = [ui, awakePage, scorePage][i]
+      page.alphaValue = 0
+      NSAnimationContext.runAnimationGroup { c in
+        c.duration = 0.18
+        c.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        page.animator().alphaValue = 1
+      }
+    }
+    if i == 2 {
+      scorePage.refresh()
+      scorePage.opened()
+    }
     for (n, tab) in tabs.enumerated() {
       tab.active = n == i
       tab.needsDisplay = true
