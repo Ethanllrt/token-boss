@@ -121,7 +121,7 @@ final class ScorePage: NSView {
     guard !testing, danceTimer == nil else { return }
     danceTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 30, repeats: true) { [weak self] timer in
       guard let self else { return timer.invalidate() }
-      let end: Double = max(self.emoteStart + danceLength, (self.usurp?.start ?? -100) + 2.8)
+      let end: Double = max(self.emoteStart + danceLength + 0.6, (self.usurp?.start ?? -100) + 2.8)  // + the last dancer's delay
       let over: Bool = now > end
       if over || self.isHidden || self.window?.isVisible != true {
         timer.invalidate()

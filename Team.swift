@@ -3,15 +3,23 @@ import CoreGraphics
 
 struct Team {
   var energy = [6, 6]
+  // Snow stuck on each one: every snowball adds some, even once the life is at zero; care and life steal melt it.
+  var snow = [0, 0]
+  static let snowMax = 30
   var trust = 4
   // Life steal: whoever lands the hit takes back what the other one loses.
   mutating func strike(_ member: Int) {
-    if energy[member] > 0 { energy[1 - member] = min(6, energy[1 - member] + 1) }
+    if energy[member] > 0 {
+      energy[1 - member] = min(6, energy[1 - member] + 1)
+      snow[1 - member] = max(0, snow[1 - member] - 2)
+    }
+    snow[member] = min(Team.snowMax, snow[member] + 1)
     energy[member] = max(0, energy[member] - 1)
     trust = max(0, trust - 1)
   }
   mutating func cooperate() {
     energy = energy.map { min(6, $0 + 2) }
+    snow = snow.map { max(0, $0 - 4) }
     trust = min(6, trust + 2)
   }
   var hurt: Bool { energy.contains { $0 < 6 } || trust < 6 }

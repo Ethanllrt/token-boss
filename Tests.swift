@@ -311,6 +311,33 @@ func test() {
     }
     b.teams[b.id] = team
   }
+  do {  // snow keeps piling up even at zero life, and melts with care
+    var team = Team(energy: [0, 6], trust: 6)
+    for _ in 0..<40 { team.strike(0) }
+    assert(team.energy[0] == 0 && team.snow[0] == Team.snowMax)
+    team.cooperate()
+    assert(team.snow[0] == Team.snowMax - 4)
+    var e = Team()
+    e.strike(1)
+    e.strike(1)
+    assert(e.snow[1] == 2 && e.snow[0] == 0)
+    save("Neige", 700, 300) {
+      box(0, 0, 700, 300, 0x23152f)
+      let saved = b.teams[b.id]
+      for (k, level) in [0, 6, 11, 16, 22, 30].enumerated() {
+        b.teams[b.id].snow = [level, level]
+        sprite(1, b.id, NSPoint(x: 60 + Double(k) * 112, y: 200), true, .ground, 2, 10, 0, false, false)
+        sprite(0, b.id, NSPoint(x: 60 + Double(k) * 112, y: 80), true, .ground, 2, 10, 0, false, false)
+      }
+      b.teams[b.id] = saved
+    }
+  }
+  for (reverse, snow) in [(false, false), (true, false), (false, true), (true, true)] {  // every sound has a body and never clips
+    let d = effectData(reverse, snow: snow)
+    let peak = d.dropFirst(44).withUnsafeBytes { Array($0.bindMemory(to: Int16.self)) }.map { abs(Int($0)) }.max() ?? 0
+    assert(peak > 6000 && peak < 32000)
+    assert(snow ? d.count > 30000 : d.count < 10000)
+  }
   var last = 0.0
   for n in 1...14 {
     b.combo = n

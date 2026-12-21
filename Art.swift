@@ -141,16 +141,29 @@ func sprite(
   }
   if curled {
     curledEthan(muted)
+    if throwMode == 1 { snowCover(true, b.teams[id].snow[index], curled: true) }
   } else if human {
     for i in [-1.0, 1.0] {
       let x = i * 9 + (seat ? 4 : 0)
-      let y = round((seat || hang || stance == .held || dance >= 0 ? sin(t * (dance >= 0 ? 9 : 6)) * i * 3 : 0))
+      let y = round((seat || hang || stance == .held || dance >= 0 ? sin(t * (dance >= 0 ? 9 : 6)) * i * 3 * (dance >= 0 ? amp : 1) : 0))
       box(x - 6, 23, 12, 17 + y, ink)
       box(x - 3, 26, 6, 9 + y, 0x3f3157)
       box(x - 6, 36 + y, 15, 7, ink)
       box(x - 5, 38 + y, 13, 3, paper)
     }
-    pixel(jacket, -25, 3, u, palette)
+    // While dancing, the jacket's own painted sleeves and hands go away: the dance arms are the only ones.
+    let armless = dance >= 0 && min(amp, danceT / 0.25) > 0.06
+    if armless {
+      let body = jacket.enumerated().map { (i, row) -> String in
+        guard (2...6).contains(i) else { return row }
+        return String(row.enumerated().map { ($0.offset <= 2 || $0.offset >= 14) ? " " : $0.element })
+      }
+      pixel(body, -25, 3, u, palette)
+      box(-19, 9, 3, 15, ink)
+      box(17, 9, 3, 15, ink)
+    } else {
+      pixel(jacket, -25, 3, u, palette)
+    }
     for (i, row) in hair.prefix(9).enumerated() {
       if let start = row.firstIndex(where: { $0 != " " }),
         let end = row.lastIndex(where: { $0 != " " })
@@ -193,7 +206,7 @@ func sprite(
       }
     }
     if dance >= 0 { danceArms(dance, danceT, amp) }
-    if throwMode == 1 { snowCover(true, b.teams[id].energy[index]) }
+    if throwMode == 1 { snowCover(true, b.teams[id].snow[index]) }
   } else {
     let color = colors[id]
     let shadow = [0xcb5039, 0x108e80, 0x3558d8][id]
@@ -226,7 +239,6 @@ func sprite(
       box(6, -24, 12, 8, color)
     }
     if christmas { pixel(santaHat, -4.5 * u, body + 3 - 6 * u, u, santaColors) }
-    if throwMode == 1 { snowCover(false, b.teams[id].energy[index]) }
     for x in [-13.0, 13.0] {
       let eye = id == 0 ? ink : paper
       if hurt {
@@ -245,6 +257,7 @@ func sprite(
     }
     if sleepy { box(-2, 6, 5, 4, ink) }
     if hurt { box(-6, 7, 12, 4, ink) }
+    if throwMode == 1 { snowCover(false, b.teams[id].snow[index]) }
   }
 }
 // Knees up, arms around them, head down: your avatar after too many hits.
@@ -304,8 +317,8 @@ func lash(_ from: NSPoint, _ to: NSPoint, _ age: Double, _ count: Int) -> [NSPoi
 }
 // Snow that stays on whoever was hit: small random clumps on the head, shoulders and body, more at the top, never outside.
 // The spread is fixed (seeded), so it does not flicker between frames; each hit adds more and healing melts it.
-func snowCover(_ human: Bool, _ energy: Int) {
-  let n = max(0, 6 - energy) * 6
+func snowCover(_ human: Bool, _ snow: Int, curled: Bool = false) {
+  let n = min(snow, Team.snowMax) * 2
   var seed: UInt64 = human ? 11 : 29
   func rnd() -> Double {
     seed = seed &* 6364136223846793005 &+ 1442695040888963407
@@ -314,7 +327,10 @@ func snowCover(_ human: Bool, _ energy: Int) {
   for _ in 0..<n {
     let r = rnd(), q = rnd(), size = 3 + (rnd() * 3).rounded(.down)
     let x: Double, y: Double
-    if human {
+    if curled {  // knees up, head down: the whole lump is lower
+      x = -24 + q * 48
+      y = -12 + r * r * 50
+    } else if human {
       if rnd() < 0.55 {  // hair and shoulders
         x = -24 + q * 48
         y = -43 + r * r * 30
@@ -330,33 +346,58 @@ func snowCover(_ human: Bool, _ energy: Int) {
     box(x + 1, y + size - 2, size - 1, 1, 0xbcd9ff)
     if rnd() < 0.4 { box(x + size - 1, y + 1, 2, 2, paper) }
   }
+  snowMound(human, snow, curled)
+}
+// Past about ten snowballs the clumps merge into a heap that grows until the character is nearly buried.
+func snowMound(_ human: Bool, _ snow: Int, _ curled: Bool = false) {
+  let level = clamp(Double(snow - 8) / 20, 0, 1)
+  guard level > 0 else { return }
+  let bottom = human ? 42.0 : 28.0, top = curled ? -12.0 : human ? -42.0 : -20.0
+  let h = (bottom - top) * level, w = (human ? 33.0 : 31.0) * (0.55 + 0.45 * level)
+  var seed: UInt64 = human ? 5 : 17
+  var y = bottom
+  while y > bottom - h {
+    seed = seed &* 6364136223846793005 &+ 1442695040888963407
+    let bump = Double(seed >> 60) / 15 * 3 - 1.5
+    let up = (bottom - y) / h
+    let half = (w * (1 - up * up).squareRoot() + bump).rounded()
+    box(-half, y - 3, half * 2, 3.5, paper)
+    box(half - 5, y - 3, 5, 3.5, 0xbcd9ff)
+    y -= 3
+  }
 }
 // Six short dances. Arms are two segments (upper arm, forearm) from the shoulder; `u` and `f` are their angles seen from the
 // character: 0 down, π/2 out to the side, π straight up. `amp` brings them back to rest at the end of the dance.
 let danceNames = ["Floss", "Dab", "Disco", "Raise the roof", "Robot", "Victoire"]
-func danceArm(_ dir: Double, _ u: Double, _ f: Double) {
-  let l = 19.0
-  let s = NSPoint(x: dir * 21, y: 10)
-  let e = NSPoint(x: s.x + dir * sin(u) * l, y: s.y + cos(u) * l)
-  let h = NSPoint(x: e.x + dir * sin(f) * l, y: e.y + cos(f) * l)
-  // Outline first, then the sleeve on top, so the stamps do not cut each other into stripes.
+func danceArm(_ dir: Double, _ u: Double, _ f: Double, _ pres: Double) {
+  // Small, snapped to the 3 px grid of the sprite, like the other arms. `pres` grows them out of the shoulder.
+  let l1 = 13.0 * pres, l2 = 12.0 * pres
+  func snap(_ p: NSPoint) -> NSPoint { NSPoint(x: (p.x / 3).rounded() * 3, y: (p.y / 3).rounded() * 3) }
+  let s = NSPoint(x: dir * 23, y: 9)
+  let e = NSPoint(x: s.x + dir * sin(u) * l1, y: s.y + cos(u) * l1)
+  let h = NSPoint(x: e.x + dir * sin(f) * l2, y: e.y + cos(f) * l2)
   var stamps = [NSPoint]()
   for (a, b) in [(s, e), (e, h)] {
-    for k in 0...10 {
-      let p = Double(k) / 10
-      stamps.append(NSPoint(x: a.x + (b.x - a.x) * p, y: a.y + (b.y - a.y) * p))
+    for k in 0...6 {
+      let p = Double(k) / 6
+      stamps.append(snap(NSPoint(x: a.x + (b.x - a.x) * p, y: a.y + (b.y - a.y) * p)))
     }
   }
-  for p in stamps { box(p.x - 6, p.y - 6, 12, 12, ink) }
-  for p in stamps { box(p.x - 4, p.y - 4, 8, 8, violet) }
-  box(h.x - 6, h.y - 6, 12, 12, ink)
-  box(h.x - 4.5, h.y - 4.5, 9, 9, 0xffbc92)
+  // Outline first, then the sleeve on top, so the stamps do not cut each other into stripes.
+  for p in stamps { box(p.x - 5, p.y - 5, 10, 10, ink) }
+  for p in stamps { box(p.x - 3, p.y - 3, 6, 6, violet) }
+  let hand = snap(h)
+  box(hand.x - 5, hand.y - 5, 10, 10, ink)
+  box(hand.x - 3, hand.y - 3, 6, 6, 0xffbc92)
 }
 func danceArms(_ kind: Int, _ t: Double, _ amp: Double) {
+  // The arms come out at the start and go back in at the end: nothing pops in or stays after the dance.
+  let pres = min(amp, clamp(t / 0.25, 0, 1))
+  guard pres > 0.06 else { return }
   for dir in [-1.0, 1.0] {
     let rest = 0.12
     var u = rest, f = rest
-    let s = sin(t * 12), beat = t * 2.4
+    let beat = t * 2.4
     switch kind {
     case 0:  // Floss: both arms swing across the body, straight
       u = 0.95 * sin(t * 12) * dir
@@ -382,7 +423,7 @@ func danceArms(_ kind: Int, _ t: Double, _ amp: Double) {
     default:  // Victory: arms in a V, pumped
       u = 2.45 + 0.2 * sin(t * 9); f = u
     }
-    danceArm(dir, rest + (u - rest) * amp, rest + (f - rest) * amp)
+    danceArm(dir, rest + (u - rest) * pres, rest + (f - rest) * pres, pres)
   }
 }
 // A round pixel snowball with a blue shadow side.

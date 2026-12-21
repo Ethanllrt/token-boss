@@ -67,10 +67,11 @@ extension Boss {
   }
   func playEffect() {
     guard sound else { return }
-    fx = reverse ? reverseFX : normalFX
+    let snow = throwMode == 1
+    fx = snow ? (reverse ? snowReverseFX : snowFX) : (reverse ? reverseFX : normalFX)
     fx?.currentTime = 0
     fx?.volume = testing ? 0 : 1
-    if fx?.play() == true { muteUntil = now + 0.29 }
+    if fx?.play() == true { muteUntil = now + (snow ? 0.7 : 0.29) }
   }
   func micIssue(_ message: String) {
     stop()
@@ -80,7 +81,7 @@ extension Boss {
   }
 }
 // Two short, synthesized arcade sounds. No files or speaker volume changes.
-func effectData(_ reverse: Bool) -> Data {
+func effectData(_ reverse: Bool, snow: Bool = false) -> Data {
   var data = Data()
   func tag(_ s: String) { data.append(contentsOf: s.utf8) }
   func number<T: FixedWidthInteger>(_ x: T) {
@@ -88,7 +89,7 @@ func effectData(_ reverse: Bool) -> Data {
     withUnsafeBytes(of: &v) { data.append(contentsOf: $0) }
   }
   let rate = 24000
-  let n = 4080
+  let n = snow ? 16800 : 4080
   tag("RIFF")
   number(UInt32(36 + n * 2))
   tag("WAVEfmt ")
@@ -103,6 +104,31 @@ func effectData(_ reverse: Bool) -> Data {
   number(UInt32(n * 2))
   var seed: UInt32 = 77
   var phase = 0.0
+  if snow {
+    // A snowball: a soft whoosh while it flies (0.4 s), then a dull thump and a crunch of packed snow where it lands.
+    var low = 0.0, grain = 0.0, soft = 0.0
+    let pitch = reverse ? 1.35 : 1.0, hit = 0.4
+    for i in 0..<n {
+      let t = Double(i) / Double(rate)
+      seed = 1_664_525 &* seed &+ 1_013_904_223
+      let noise = Double(seed) / 2_147_483_648 - 1
+      var sample = 0.0
+      if t < hit {
+        let p = t / hit
+        low += (0.04 + 0.22 * sin(p * .pi) * pitch) * (noise - low)  // the filter opens and closes: fwoosh
+        sample += 1.5 * low * pow(sin(p * .pi), 2) * 0.5
+      } else {
+        let d = t - hit
+        if i % 30 == 0 { grain = Double((seed >> 8) % 100) > 62 ? 1 : 0 }  // random gate: crunchy grains
+        soft += 0.18 * (noise - soft)
+        sample += 0.55 * sin(2 * .pi * 95 * pitch * d) * exp(-26 * d)  // thump
+        sample += 0.32 * grain * noise * exp(-16 * d)  // crunch
+        sample += 0.7 * soft * exp(-30 * d)  // puff
+      }
+      number(Int16(clamping: Int(32767 * max(-0.95, min(0.95, sample)))))
+    }
+    return data
+  }
   for i in 0..<n {
     let t = Double(i) / Double(rate)
     seed = 1_664_525 &* seed &+ 1_013_904_223

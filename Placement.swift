@@ -11,6 +11,8 @@ final class FloatPanel: NSPanel {
     frameRect
   }
 }
+// Invisible margin above the sprite: the Santa hat, jumps and the snow mound never touch the window edge.
+let playerPad = 26.0
 let sizeRange = 0.5...1.6
 var zoom: Double {
   let saved = prefs.double(forKey: "size")
@@ -21,11 +23,15 @@ final class Player: NSView {
   var start = NSPoint.zero, origin = NSPoint.zero
   init(_ i: Int) {
     index = i
-    super.init(frame: .init(x: 0, y: 0, width: 84, height: i == 0 ? 94 : 106))
+    super.init(frame: .init(x: 0, y: 0, width: 84, height: (i == 0 ? 94 : 106) + playerPad))
   }
   required init?(coder: NSCoder) { fatalError() }
   override var isFlipped: Bool { true }
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+  // The invisible margin above the sprite lets clicks through.
+  override func hitTest(_ point: NSPoint) -> NSView? {
+    NSRect(x: 0, y: playerPad, width: bounds.width, height: bounds.height - playerPad).contains(convert(point, from: superview)) ? self : nil
+  }
   override func resetCursorRects() { addCursorRect(bounds, cursor: .openHand) }
   override func mouseDown(with event: NSEvent) {
     start = window!.convertPoint(toScreen: event.locationInWindow)
@@ -67,31 +73,31 @@ final class Player: NSView {
   override func draw(_ dirtyRect: NSRect) {
     NSColor.black.withAlphaComponent(0.012).setFill()
     bounds.fill(using: .copy)
-    let pos = b.shown(index)
+    let pos = b.shown(index), cy = bounds.midY + playerPad / 2
     let s = zoom
     let squash: Double = max(0, 1 - (now - b.landed[index]) / 0.25)
     if squash > 0 {
       let g = NSGraphicsContext.current!.cgContext
-      g.translateBy(x: bounds.midX, y: bounds.midY + (index == 0 ? 31 : 43))
+      g.translateBy(x: bounds.midX, y: cy + (index == 0 ? 31 : 43))
       g.scaleBy(x: 1 + 0.15 * squash, y: 1 - 0.18 * squash)
-      g.translateBy(x: -bounds.midX, y: -(bounds.midY + (index == 0 ? 31 : 43)))
+      g.translateBy(x: -bounds.midX, y: -(cy + (index == 0 ? 31 : 43)))
     }
     let boosted = b.turbo && b.turboTarget == index
     sprite(
-      index, b.id, NSPoint(x: bounds.midX, y: bounds.midY), b.points[1 - index].x >= pos.x,
+      index, b.id, NSPoint(x: bounds.midX, y: cy), b.points[1 - index].x >= pos.x,
       b.glide[index].map { $0.start <= now } == true ? .held : spritePose(
         NSPoint(x: pos.x / s, y: (pos.y - b.topInset) / s), (b.floorY - b.topInset) / s, b.drag == index),
       boosted ? now * 3 : now, (now - b.when) * b.pace, b.combo, b.asleep,
       b.activity == "work" || boosted, reverse: b.reverse)
-    if b.asleep && index == 0 { snore(bounds.midX + 27, bounds.midY - 25) }
+    if b.asleep && index == 0 { snore(bounds.midX + 27, cy - 25) }
     if boosted {
       // The badge hops and blinks while the boost lasts.
       let beat = now * 16
       label(
-        "⚡ TURBO", bounds.midX + sin(beat * 0.7) * 4, 3 + abs(sin(beat)) * -3 + 2, 11,
+        "⚡ TURBO", bounds.midX + sin(beat * 0.7) * 4, 3 + playerPad + abs(sin(beat)) * -3 + 2, 11,
         Int(beat / 2) % 2 == 0 ? gold : paper, true, true)
       for k in 0..<3 {
-        box(4 + Double(k) * 3, 30 + Double(k) * 17 + sin(beat + Double(k)) * 3, 11 - Double(k), 2, gold)
+        box(4 + Double(k) * 3, 30 + playerPad + Double(k) * 17 + sin(beat + Double(k)) * 3, 11 - Double(k), 2, gold)
       }
     }
   }
@@ -119,7 +125,7 @@ extension Boss {
   // Same drawing, scaled: the window grows, the view keeps its own coordinates.
   func resizePlayers() {
     for (i, win) in players.enumerated() {
-      let base = NSSize(width: 84, height: i == 0 ? 94 : 106)
+      let base = NSSize(width: 84, height: (i == 0 ? 94 : 106) + playerPad)
       win.setContentSize(.init(width: base.width * zoom, height: base.height * zoom))
       win.contentView?.setBoundsSize(base)
       win.contentView?.needsDisplay = true
@@ -267,7 +273,7 @@ extension Boss {
       win.setFrameOrigin(
         .init(
           x: area.minX + shown(i).x - win.frame.width / 2,
-          y: area.maxY - shown(i).y - win.frame.height / 2))
+          y: area.maxY - shown(i).y - win.frame.height / 2 + playerPad * zoom / 2))
       win.contentView?.needsDisplay = true
     }
     let a = shown(0)

@@ -150,6 +150,8 @@ class Boss: NSObject, NSApplicationDelegate {
   var muteUntil = 0.0
   lazy var normalFX = try? AVAudioPlayer(data: effectData(false))
   lazy var reverseFX = try? AVAudioPlayer(data: effectData(true))
+  lazy var snowFX = try? AVAudioPlayer(data: effectData(false, snow: true))
+  lazy var snowReverseFX = try? AVAudioPlayer(data: effectData(true, snow: true))
   var fx: AVAudioPlayer?
   var mic: AVAudioEngine?, level = prefs.integer(forKey: "level"), requesting = false
   var keys = [Key](), refs = [EventHotKeyRef](), timer: Timer?, effectsVisible = false
