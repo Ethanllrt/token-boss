@@ -304,11 +304,11 @@ final class FightView: NSView {
       }
     } else if imIdle && t >= 0 {
       let pop: Double = calm ? 0 : abs(sin(t * 12)) * 8
-      big("FOUETTE ! CLAUDE TE FRAPPE !", 165 - pop, 52, 0xff3355)
-      label("Tu perds de la vie tant que tu ne le fouettes pas.", 0, 240, 26, paper, false, true)
+      big("ATTAQUE ! CLAUDE TE FRAPPE !", 165 - pop, 52, 0xff3355)
+      label("Tu perds de la vie tant que tu ne le frappes pas.", 0, 240, 26, paper, false, true)
     } else if t >= 0 {
       let pop: Double = calm ? 0 : abs(sin(t * 9)) * 8
-      big("FOUETTEZ CLAUDE !", 165 - pop, 64, gold)
+      big("FRAPPEZ CLAUDE !", 165 - pop, 64, gold)
       label("Clique vite, n’importe où : 3 clics par seconde et plus, ça combote. Claude ne frappe que ceux qui ralentissent.", 0, 245, 20, paper, false, true)
     }
     if !fight.finished { label("Échap · quitter", -610, -392, 18, paper, false, true) }

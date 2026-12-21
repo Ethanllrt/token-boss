@@ -93,6 +93,7 @@ class Console: NSView {
 class Key: NSButton {
   var actionBlock: () -> Void = {}
   var active = false
+  var dim = false  // greyed out: the setting it controls has no effect right now
   var accent = lime
   init(_ title: String, _ x: Int, _ y: Int, _ w: Int, _ h: Int, _ block: @escaping () -> Void) {
     super.init(frame: NSRect(x: x, y: y, width: w, height: h))
@@ -105,11 +106,11 @@ class Key: NSButton {
   }
   required init?(coder: NSCoder) { fatalError() }
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-  @objc func go() { actionBlock() }
+  @objc func go() { if !dim { actionBlock() } }
   override func draw(_ rect: NSRect) {
-    let on = active != isHighlighted
+    let on = !dim && active != isHighlighted
     if on { box(0, 0, bounds.width, bounds.height, accent, 7) } else { glass(0, 0, bounds.width, bounds.height, 7, 0.11) }
-    label(title, bounds.midX, bounds.midY - 8, 12, on ? ink : paper, false, true)
+    label(title, bounds.midX, bounds.midY - 8, 12, dim ? 0x8a86a0 : on ? ink : paper, false, true)
   }
 }
 class Boss: NSObject, NSApplicationDelegate {

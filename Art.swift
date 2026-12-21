@@ -92,7 +92,7 @@ func spritePose(_ center: NSPoint, _ height: Double, _ held: Bool) -> Pose {
 func sprite(
   _ index: Int, _ id: Int, _ pos: NSPoint, _ right: Bool, _ stance: Pose, _ t: Double,
   _ age: Double, _ combo: Int, _ sleepy: Bool, _ working: Bool, muted: Bool = !b.listening,
-  reverse: Bool? = nil
+  reverse: Bool? = nil, dance: Int = -1, danceT: Double = 0, amp: Double = 1
 ) {
   let g = NSGraphicsContext.current!.cgContext
   g.saveGState()
@@ -144,7 +144,7 @@ func sprite(
   } else if human {
     for i in [-1.0, 1.0] {
       let x = i * 9 + (seat ? 4 : 0)
-      let y = round((seat || hang || stance == .held ? sin(t * 6) * i * 3 : 0))
+      let y = round((seat || hang || stance == .held || dance >= 0 ? sin(t * (dance >= 0 ? 9 : 6)) * i * 3 : 0))
       box(x - 6, 23, 12, 17 + y, ink)
       box(x - 3, 26, 6, 9 + y, 0x3f3157)
       box(x - 6, 36 + y, 15, 7, ink)
@@ -192,6 +192,8 @@ func sprite(
         box(dir * 27 - 4, y - 2, 9, 7, 0xffbc92)
       }
     }
+    if dance >= 0 { danceArms(dance, danceT, amp) }
+    if throwMode == 1 { snowCover(true, b.teams[id].energy[index]) }
   } else {
     let color = colors[id]
     let shadow = [0xcb5039, 0x108e80, 0x3558d8][id]
@@ -224,6 +226,7 @@ func sprite(
       box(6, -24, 12, 8, color)
     }
     if christmas { pixel(santaHat, -4.5 * u, body + 3 - 6 * u, u, santaColors) }
+    if throwMode == 1 { snowCover(false, b.teams[id].energy[index]) }
     for x in [-13.0, 13.0] {
       let eye = id == 0 ? ink : paper
       if hurt {
@@ -299,6 +302,48 @@ func lash(_ from: NSPoint, _ to: NSPoint, _ age: Double, _ count: Int) -> [NSPoi
       y: from.y + (to.y - from.y) * reach * p - sin(p * .pi) * arc + wave)
   }
 }
+// The more snowballs a character took, the more snow sits on it; healing melts it away.
+let humanSnow: [(Double, Double)] = [
+  (-14, -44), (10, -45), (0, -47), (-22, -30), (22, -30), (-24, 5), (24, 5), (-8, -38), (14, -36),
+  (-20, 12), (20, 12), (0, 8), (-12, 20), (12, 20),
+]
+let machineSnow: [(Double, Double)] = [
+  (-22, -17), (0, -18), (22, -17), (-26, -4), (26, -4), (-14, 8), (14, 8), (-24, 18), (24, 18),
+  (0, -6), (-8, 16), (8, 18), (-18, -8), (18, -8),
+]
+func snowCover(_ human: Bool, _ energy: Int) {
+  let spots = human ? humanSnow : machineSnow
+  let count = Int((Double(max(0, 6 - energy)) * Double(spots.count) / 6).rounded(.up))
+  for (x, y) in spots.prefix(count) {
+    box(x - 4, y, 8, 5, paper)
+    box(x - 4, y + 3, 8, 2, 0xbcd9ff)
+  }
+}
+// Arms for the podium dances, as pixel blocks from the shoulder: 0 floss, 1 criss-cross, 2 pump.
+// `amp` settles them back to rest at the end of the dance.
+func danceArms(_ kind: Int, _ t: Double, _ amp: Double) {
+  for dir in [-1.0, 1.0] {
+    let s = sin(t * (kind == 0 ? 12 : 9))
+    let wanted: Double
+    switch kind {
+    case 0: wanted = s * 1.15 + dir * 0.15
+    case 1: wanted = -dir * (0.7 + 0.8 * s)
+    default: wanted = dir * (Double.pi - 0.5 - 0.7 * max(0, sin(t * 8 + (dir > 0 ? 0 : Double.pi))))
+    }
+    let angle = wanted * amp + dir * 0.12 * (1 - amp)
+    let steps = 7
+    let arm = (0...steps).map { k -> NSPoint in
+      let f = Double(k) / Double(steps) * 34
+      return NSPoint(x: dir * 24 + sin(angle) * f, y: 10 + cos(angle) * f)
+    }
+    for p in arm { box(p.x - 6, p.y - 6, 12, 12, ink) }
+    for p in arm.dropLast() { box(p.x - 4, p.y - 4, 8, 8, violet) }
+    if let hand = arm.last {
+      box(hand.x - 5, hand.y - 5, 10, 10, ink)
+      box(hand.x - 4, hand.y - 4, 8, 8, 0xffbc92)
+    }
+  }
+}
 // A round pixel snowball with a blue shadow side.
 func snowball(_ c: NSPoint) {
   let u: Double = 4
@@ -313,7 +358,7 @@ func whip(
   _ from: NSPoint, _ to: NSPoint, _ age: Double, _ dir: Double, _ accent: Int
 ) {
   // The setting "throw": 1 = a snowball thrown in an arc instead of the lash.
-  let snow = prefs.integer(forKey: "throw") == 1
+  let snow = throwMode == 1
   let count = max(36, Int(hypot(to.x - from.x, to.y - from.y) / 2.5))
   let points = snow ? [] : lash(from, to, age, count)
   func block(_ p: NSPoint, _ size: Double, _ color: Int) {
@@ -331,6 +376,14 @@ func whip(
     if p < 1 {
       let arc = sin(p * .pi) * 46
       snowball(NSPoint(x: from.x + (to.x - from.x) * p, y: from.y + (to.y - from.y) * p - arc))
+    } else {
+      // Splat: flakes fly out of the spot where it landed.
+      let s = clamp((age - 0.4) / 0.13, 0, 1)
+      for k in 0..<10 {
+        let a = Double(k) / 10 * 2 * .pi
+        let r = 8 + 26 * s * (k % 2 == 0 ? 1 : 0.6)
+        box(to.x + cos(a) * r - 3, to.y + sin(a) * r - 3, 6, 6, k % 3 == 0 ? 0xbcd9ff : paper)
+      }
     }
   }
   box(from.x - 9 * dir - 5, from.y - 4, 14, 10, ink, 3)

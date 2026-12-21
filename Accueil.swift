@@ -25,21 +25,27 @@ func readAvatar(_ answer: String) -> Perso? {
   return try? JSONDecoder().decode(Perso.self, from: Data(answer[a...z].utf8))
 }
 
-func avatarImage(_ avatar: Perso, backdrop: Bool = true) -> NSImage {
+// Runs `body` with this player's drawing and colours on a fresh team (not curled up), then puts everything back.
+func withAvatar(_ avatar: Perso, _ body: () -> Void) {
   let saved = (hair, jacket, palette, violet)
   let team = b.teams[0]
-  b.teams[0] = Team()  // the preview shows them fresh, not curled up
+  b.teams[0] = Team()
   palette = avatar.palette(defaultPalette)
   hair = Perso.rows(avatar.tete, defaultHead)
   jacket = Perso.rows(avatar.haut, defaultJacket)
   violet = palette["p"]!
-  let image = NSImage(size: NSSize(width: 110, height: 120), flipped: true) { _ in true }
-  image.lockFocusFlipped(true)
-  if backdrop { box(0, 0, 110, 120, 0x23152f, 10) }
-  sprite(1, 0, NSPoint(x: 55, y: 62), true, .ground, 0, 10, 0, false, false, muted: false)
-  image.unlockFocus()
+  body()
   (hair, jacket, palette, violet) = saved
   b.teams[0] = team
+}
+func avatarImage(_ avatar: Perso, backdrop: Bool = true) -> NSImage {
+  let image = NSImage(size: NSSize(width: 110, height: 120), flipped: true) { _ in true }
+  image.lockFocusFlipped(true)
+  withAvatar(avatar) {
+    if backdrop { box(0, 0, 110, 120, 0x23152f, 10) }
+    sprite(1, 0, NSPoint(x: 55, y: 62), true, .ground, 0, 10, 0, false, false, muted: false)
+  }
+  image.unlockFocus()
   return image
 }
 

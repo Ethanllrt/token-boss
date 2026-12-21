@@ -59,7 +59,7 @@ extension Boss {
     page.throwKey = throwing
     page.addSubview(throwing)
     throwing.title = throwTitle
-    throwing.active = prefs.integer(forKey: "throw") == 1
+    throwing.active = throwMode == 1
     let shortcuts = Key("", 16, 236, 170, 40) { [weak self] in self?.toggleShortcuts() }
     page.shortcutKey = shortcuts
     page.addSubview(shortcuts)
@@ -70,11 +70,12 @@ extension Boss {
     shortcuts.active = shortcutsOn
     hint.title = hintTitle
     hint.active = !prefs.bool(forKey: "hintHidden")
+    hint.dim = !shortcutsOn
     return page
   }
 
   var shortcutTitle: String { shortcutsOn ? "Raccourcis · ON" : "Raccourcis · OFF" }
-  var hintTitle: String { prefs.bool(forKey: "hintHidden") ? "Barre · masquée" : "Barre · visible" }
+  var hintTitle: String { !shortcutsOn ? "Barre · inutile" : prefs.bool(forKey: "hintHidden") ? "Barre · masquée" : "Barre · visible" }
   func refreshShortcutKey() {
     settings.shortcutKey.title = shortcutTitle
     settings.shortcutKey.active = shortcutsOn
@@ -84,6 +85,7 @@ extension Boss {
   func refreshHintKey() {
     settings.hintKey.title = hintTitle
     settings.hintKey.active = !prefs.bool(forKey: "hintHidden")
+    settings.hintKey.dim = !shortcutsOn
     settings.hintKey.needsDisplay = true
   }
   func toggleShortcuts() {
@@ -91,24 +93,26 @@ extension Boss {
     bindKeys()
     layoutLower()
     refreshShortcutKey()
+    refreshHintKey()
     update()
   }
   // Hides the legend only: the keys keep working. Characters step down when the bar leaves, up when it returns.
   func toggleHint() {
+    guard shortcutsOn else { return }
     settle { prefs.set(!prefs.bool(forKey: "hintHidden"), forKey: "hintHidden") }
     layoutLower()
     refreshHintKey()
     update()
   }
   func toggleThrow() {
-    prefs.set(1 - prefs.integer(forKey: "throw"), forKey: "throw")
+    prefs.set(1 - throwMode, forKey: "throw")
     refreshThrowKey()
   }
   func refreshThrowKey() {
     settings.throwKey.title = throwTitle
     settings.throwKey.needsDisplay = true
   }
-  var throwTitle: String { prefs.integer(forKey: "throw") == 1 ? "Coup · Boule de neige" : "Coup · Fouet" }
+  var throwTitle: String { throwMode == 1 ? "Coup · Boule de neige" : "Coup · Fouet" }
 
   // Each page gets the height of its content: no empty band under it.
   func fitPopover() {

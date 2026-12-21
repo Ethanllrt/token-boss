@@ -653,6 +653,12 @@ func test() {
   b.scorePage.cacheDisplay(in: b.scorePage.bounds, to: stage2)
   try! stage2.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: "Podium.png"))
   b.scorePage.usurp = nil
+  for (n, delay) in [("Danse1", 0.55), ("Danse2", 1.1)] {
+    b.scorePage.emoteStart = now - delay
+    let frame = b.scorePage.bitmapImageRepForCachingDisplay(in: b.scorePage.bounds)!
+    b.scorePage.cacheDisplay(in: b.scorePage.bounds, to: frame)
+    try! frame.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: n + ".png"))
+  }
   b.scorePage.emoteStart = -100
   print("Scores OK")
   b.showTab(1)

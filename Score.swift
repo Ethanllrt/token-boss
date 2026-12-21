@@ -93,8 +93,8 @@ func cleanPseudo(_ text: String) -> String {
 }
 
 let categories: [(tab: String, title: String, rule: String, score: KeyPath<Rank, Int>)] = [
-  ("Fouetteurs", "LE PLUS GRAND FOUETTEUR", "Dès le 8e CLAP d’affilée, l’IA riposte : ça compte en Fouettés.", \.whips),
-  ("Fouettés", "LE PLUS FOUETTÉ", "Les ripostes de l’IA et les clics sur ton propre perso.", \.whipped),
+  ("Lanceurs", "LE MEILLEUR LANCEUR", "Dès le 8e CLAP d’affilée, l’IA riposte : ça compte en Touchés.", \.whips),
+  ("Touchés", "LE PLUS TOUCHÉ", "Les ripostes de l’IA et les clics sur ton propre perso.", \.whipped),
   ("Gentils", "LE PLUS GENTIL", "Chaque prompt envoyé à Claude compte, et chaque soin quand l’équipe est blessée.", \.kind),
   ("Séries", "LA PLUS LONGUE SÉRIE", "Coups enchaînés à moins de 1,6 s, ripostes comprises.", \.streak),
 ]
@@ -325,14 +325,14 @@ final class ScorePage: NSView {
     for (place, x, height) in [(1, 20.0, 82.0), (0, 135.0, 112.0), (2, 250.0, 60.0)] {
       let top: Double = 396 - height
       glass(x, top, 110, height, 8, place == 0 ? 0.14 : 0.07)
-      label("\(place + 1)", x + 55, top + 8, 24, place == 0 ? gold : paper, false, true)
+      label("\(place + 1)", x + 30, top + 8, 24, place == 0 ? gold : paper, false, true)
       guard place < all.count else { continue }
       let rank = all[place]
       // While a newcomer is on his way, the old holder still stands here.
       let u: Double = usurper.map { now - $0.start } ?? 9
       let replaced: Bool = usurper?.place == place && u < 0.8
       let holder: Rank? = replaced ? ranks.first { $0.pseudo == usurper?.fallen } : rank
-      if !replaced { label(exact(rank[keyPath: score]), x + 55, top + 40, 12, paper, true, true) }
+      if !replaced { label(exact(rank[keyPath: score]), x + 78, top + 15, 14, paper, true, true) }
       // Short Fortnite-style dances when the tab opens: Floss (swaying), Electro shuffle (side steps), Take the L (hops).
       let a: Double = now - emoteStart - Double(place) * 0.25
       var lift = 0.0, tilt = 0.0, squash = 1.0, slide = 0.0
@@ -357,14 +357,24 @@ final class ScorePage: NSView {
       g.translateBy(x: x + 55 + slide, y: top + 18 + lift)
       g.rotate(by: tilt)
       g.scaleBy(x: 1, y: squash)
-      holder?.face?.draw(in: NSRect(x: -73, y: -160, width: 146, height: 160), from: .zero,
-        operation: .sourceOver, fraction: 1, respectFlipped: true,
-        hints: [.interpolation: NSImageInterpolation.none.rawValue])
+      if a >= 0 && a < danceLength, let avatar = holder?.avatar {
+        // Dancing: the real character is drawn live, arms included, in its own colours.
+        g.translateBy(x: 0, y: -77.7)
+        g.scaleBy(x: 1.327, y: 1.327)
+        withAvatar(avatar) {
+          sprite(1, 0, .zero, true, .ground, a, 10, 0, false, false, muted: false,
+            dance: place, danceT: a, amp: min(1, (danceLength - a) / 0.4))
+        }
+      } else {
+        holder?.face?.draw(in: NSRect(x: -73, y: -160, width: 146, height: 160), from: .zero,
+          operation: .sourceOver, fraction: 1, respectFlipped: true,
+          hints: [.interpolation: NSImageInterpolation.none.rawValue])
+      }
       g.restoreGState()
       // Long names would run into the neighbour.
       let shown: String = holder?.pseudo ?? rank.pseudo
-      let name = shown.count > 12 ? shown.prefix(11) + "…" : shown[...]
-      label(String(name), x + 55, top - 144, 14, shown == pseudo ? lime : paper, false, true)
+      let name = shown.count > 11 ? shown.prefix(10) + "…" : shown[...]
+      label(String(name), x + 55, top + height - 22, 13, shown == pseudo ? lime : paper, false, true)
     }
     if let up = usurper {
       let u: Double = now - up.start
