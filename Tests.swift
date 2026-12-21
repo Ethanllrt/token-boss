@@ -378,7 +378,7 @@ func test() {
   // Christmas from 1 Dec to 6 Jan, by this Mac's calendar.
   func day(_ m: Int, _ d: Int) -> Date { Calendar.current.date(from: DateComponents(year: 2026, month: m, day: d))! }
   assert(season(day(12, 24)) == "noel" && season(day(1, 6)) == "noel" && season(day(1, 7)) == nil && season(day(7, 14)) == nil)
-  save("Reglages", 380, 606) {
+  save("Reglages", 380, 646) {
     b.settings.draw(b.settings.bounds)
     let g = NSGraphicsContext.current!.cgContext
     for v in b.settings.subviews {

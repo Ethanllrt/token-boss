@@ -214,7 +214,7 @@ extension Boss {
   }
   // Lowest center for a character: on top of the shortcut bar when it is over it.
   func lowest(_ x: Double, _ i: Int) -> Double {
-    let overBar = shortcutsOn && !hint.dismissed && x + 42 * zoom > area.width - 272
+    let overBar = showHints && !hint.dismissed && x + 42 * zoom > area.width - 272
     return overBar
       ? min(area.height - foot(i), floorY - 20 - (i == 0 ? 47 : 53) * zoom) : area.height - foot(i)
   }

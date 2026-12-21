@@ -14,7 +14,7 @@ var showHints: Bool { shortcutsOn && !prefs.bool(forKey: "hintHidden") }
 final class SettingsPage: NSView {
   override var isFlipped: Bool { true }
   let ideaField = NSTextField()
-  var shortcutKey: Key!, hintKey: Key!
+  var shortcutKey: Key!, hintKey: Key!, throwKey: Key!
   var note = ""
   func say(_ text: String) {
     note = text
@@ -28,23 +28,23 @@ final class SettingsPage: NSView {
     label(
       shortcutsOn ? "⌃⌥B ON/OFF · X Clap · M Micro · S Son · T Menu" : "Désactivés : ⌃⌥ + B, X, M, S, T ne font rien.",
       190, 284, 10, 0xbab6ce, false, true)
-    label("Une idée pour Token Boss ?", 190, 330, 13, lime, false, true)
-    label("Elle m’arrive directement, avec ton pseudo. Rien d’autre ne part.", 190, 502, 10, 0xbab6ce, false, true)
-    label(note, 190, 520, 11, gold, false, true)
-    if !installedVersion.isEmpty { label("Token Boss · " + installedVersion.prefix(7), 190, 542, 10, 0x8a86a0, false, true) }
+    label("Une idée pour Token Boss ?", 190, 370, 13, lime, false, true)
+    label("Elle m’arrive directement, avec ton pseudo. Rien d’autre ne part.", 190, 542, 10, 0xbab6ce, false, true)
+    label(note, 190, 560, 11, gold, false, true)
+    if !installedVersion.isEmpty { label("Token Boss · " + installedVersion.prefix(7), 190, 582, 10, 0x8a86a0, false, true) }
   }
 }
 
 extension Boss {
   func makeSettings() -> SettingsPage {
-    let page = SettingsPage(frame: NSRect(x: 0, y: 46, width: 380, height: 606))
+    let page = SettingsPage(frame: NSRect(x: 0, y: 46, width: 380, height: 646))
     page.isHidden = true
     updateKey.frame = NSRect(x: 16, y: 64, width: 348, height: 40)
     page.addSubview(updateKey)
     let redo = Key("Refaire mon perso et mes répliques", 16, 150, 348, 40) { [weak self] in self?.redoPerso() }
     page.addSubview(redo)
     let idea = page.ideaField
-    idea.frame = NSRect(x: 16, y: 358, width: 348, height: 86)
+    idea.frame = NSRect(x: 16, y: 398, width: 348, height: 86)
     idea.placeholderString = "Une idée, une envie, un bug…"
     idea.font = .systemFont(ofSize: 13)
     idea.isBezeled = true
@@ -54,7 +54,12 @@ extension Boss {
     idea.cell?.wraps = true
     idea.cell?.isScrollable = false
     page.addSubview(idea)
-    page.addSubview(Key("Envoyer mon idée", 16, 454, 348, 40) { [weak self] in self?.sendIdea() })
+    page.addSubview(Key("Envoyer mon idée", 16, 494, 348, 40) { [weak self] in self?.sendIdea() })
+    let throwing = Key("", 16, 304, 348, 40) { [weak self] in self?.toggleThrow() }
+    page.throwKey = throwing
+    page.addSubview(throwing)
+    throwing.title = throwTitle
+    throwing.active = prefs.integer(forKey: "throw") == 1
     let shortcuts = Key("", 16, 236, 170, 40) { [weak self] in self?.toggleShortcuts() }
     page.shortcutKey = shortcuts
     page.addSubview(shortcuts)
@@ -82,26 +87,35 @@ extension Boss {
     settings.hintKey.needsDisplay = true
   }
   func toggleShortcuts() {
-    prefs.set(!shortcutsOn, forKey: "shortcuts")
+    settle { prefs.set(!shortcutsOn, forKey: "shortcuts") }
     bindKeys()
     layoutLower()
     refreshShortcutKey()
     update()
   }
-  // Hides the legend only: the keys keep working.
+  // Hides the legend only: the keys keep working. Characters step down when the bar leaves, up when it returns.
   func toggleHint() {
-    prefs.set(!prefs.bool(forKey: "hintHidden"), forKey: "hintHidden")
+    settle { prefs.set(!prefs.bool(forKey: "hintHidden"), forKey: "hintHidden") }
     layoutLower()
     refreshHintKey()
     update()
   }
+  func toggleThrow() {
+    prefs.set(1 - prefs.integer(forKey: "throw"), forKey: "throw")
+    refreshThrowKey()
+  }
+  func refreshThrowKey() {
+    settings.throwKey.title = throwTitle
+    settings.throwKey.needsDisplay = true
+  }
+  var throwTitle: String { prefs.integer(forKey: "throw") == 1 ? "Coup · Boule de neige" : "Coup · Fouet" }
 
   // Each page gets the height of its content: no empty band under it.
   func fitPopover() {
     guard !testing else { return }
     let height: Double
     if !settings.isHidden {
-      height = 616
+      height = 656
     } else {
       switch prefs.integer(forKey: "tab") {
       case 0: height = 620 - shift

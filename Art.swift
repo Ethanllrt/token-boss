@@ -130,7 +130,7 @@ func sprite(
   let tired = b.teams[id].energy[index] <= 2
   if now - b.lastCare < 1.6 {
     pixel(
-      [" hh hh ", "hhhhhhh", "hhhhhhh", " hhhhh ", "  hhh  ", "   h   "], -9, -45, 2,
+      [" hh hh ", "hhhhhhh", "hhhhhhh", " hhhhh ", "  hhh  ", "   h   "], -9, christmas ? -67 : -45, 2,
       ["h": 0xff6699])
   }
   let curled = human && tired && !attacking && (stance == .ground || seat)
@@ -299,11 +299,23 @@ func lash(_ from: NSPoint, _ to: NSPoint, _ age: Double, _ count: Int) -> [NSPoi
       y: from.y + (to.y - from.y) * reach * p - sin(p * .pi) * arc + wave)
   }
 }
+// A round pixel snowball with a blue shadow side.
+func snowball(_ c: NSPoint) {
+  let u: Double = 4
+  for dy in -2...2 {
+    for dx in -2...2 where abs(dx) + abs(dy) <= 3 {
+      let shade = dx + dy > 0 ? 0xbcd9ff : paper
+      box(c.x + Double(dx) * u - u / 2, c.y + Double(dy) * u - u / 2, u, u, shade)
+    }
+  }
+}
 func whip(
   _ from: NSPoint, _ to: NSPoint, _ age: Double, _ dir: Double, _ accent: Int
 ) {
+  // The setting "throw": 1 = a snowball thrown in an arc instead of the lash.
+  let snow = prefs.integer(forKey: "throw") == 1
   let count = max(36, Int(hypot(to.x - from.x, to.y - from.y) / 2.5))
-  let points = lash(from, to, age, count)
+  let points = snow ? [] : lash(from, to, age, count)
   func block(_ p: NSPoint, _ size: Double, _ color: Int) {
     let s = (size / 2).rounded() * 2
     box((p.x - s / 2).rounded(), (p.y - s / 2).rounded(), s, s, color)
@@ -313,6 +325,13 @@ func whip(
   for (i, p) in points.enumerated() { block(p, width(i) + 4, ink) }
   for (i, p) in points.enumerated() {
     block(p, width(i), i > count * 4 / 5 ? accent : (i / 4) % 2 == 0 ? 0x9a5433 : 0xc47a48)
+  }
+  if snow {
+    let p = clamp(age / 0.4, 0, 1)
+    if p < 1 {
+      let arc = sin(p * .pi) * 46
+      snowball(NSPoint(x: from.x + (to.x - from.x) * p, y: from.y + (to.y - from.y) * p - arc))
+    }
   }
   box(from.x - 9 * dir - 5, from.y - 4, 14, 10, ink, 3)
   box(from.x - 9 * dir - 3, from.y - 2, 10, 6, 0x6b3525, 2)
@@ -357,7 +376,7 @@ func healthBars(_ points: [NSPoint], _ age: Double, _ combo: Int, _ rebel: Bool)
   let energy = b.teams[b.id].energy
   for i in 0...1 where energy[i] < 6 {
     let x = points[i].x - 24
-    let y = points[i].y - (i == 0 ? 36 : 58)
+    let y = points[i].y - (i == 0 ? 36 : 58) - (christmas ? 22 : 0)  // above the bonnet
     let color = energy[i] > 3 ? 0x53ebc1 : energy[i] > 2 ? gold : 0xff679d
     box(x - 2, y - 2, 50, 9, ink, 2)
     for k in 0..<6 { box(x + Double(k) * 8, y, 6, 5, k < energy[i] ? color : 0x4a3556) }
