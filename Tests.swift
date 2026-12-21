@@ -316,7 +316,7 @@ func test() {
     for _ in 0..<40 { team.strike(0) }
     assert(team.energy[0] == 0 && team.snow[0] == Team.snowMax)
     team.cooperate()
-    assert(team.snow[0] == Team.snowMax - 4)
+    assert(team.snow[0] == Team.snowMax - 8)
     var e = Team()
     e.strike(1)
     e.strike(1)

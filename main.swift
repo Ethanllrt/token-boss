@@ -153,6 +153,7 @@ class Boss: NSObject, NSApplicationDelegate {
   lazy var snowFX = try? AVAudioPlayer(data: effectData(false, snow: true))
   lazy var snowReverseFX = try? AVAudioPlayer(data: effectData(true, snow: true))
   var fx: AVAudioPlayer?
+  var meltTimer: Timer?, melted = 0.0
   var mic: AVAudioEngine?, level = prefs.integer(forKey: "level"), requesting = false
   var keys = [Key](), refs = [EventHotKeyRef](), timer: Timer?, effectsVisible = false
   lazy var hint = Hint()
@@ -492,6 +493,7 @@ class Boss: NSObject, NSApplicationDelegate {
     when = now
     scene.needsDisplay = true
     teams[id].strike(reverse ? 1 : 0)
+    startMelt()
     countWhip(reverse ? 1 : 0)
     if fair { tally(reverse ? "scoreWhipped" : "scoreWhips") }
     let lines = perso.shouts

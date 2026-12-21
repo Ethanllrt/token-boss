@@ -19,7 +19,7 @@ struct Team {
   }
   mutating func cooperate() {
     energy = energy.map { min(6, $0 + 2) }
-    snow = snow.map { max(0, $0 - 4) }
+    snow = snow.map { max(0, $0 - 8) }
     trust = min(6, trust + 2)
   }
   var hurt: Bool { energy.contains { $0 < 6 } || trust < 6 }
@@ -27,6 +27,23 @@ struct Team {
 }
 
 extension Boss {
+  // Snow melts by itself once the hits stop: a short timer that only runs while there is snow to melt (battery).
+  func startMelt() {
+    guard meltTimer == nil, !testing else { return }
+    meltTimer = Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { [weak self] timer in
+      guard let self else { return timer.invalidate() }
+      let covered = self.teams.contains { $0.snow.contains { $0 > 0 } }
+      if !covered || !self.visible {
+        timer.invalidate()
+        self.meltTimer = nil
+        return
+      }
+      guard now - self.when > 1.0 else { return }
+      for i in self.teams.indices { self.teams[i].snow = self.teams[i].snow.map { max(0, $0 - 1) } }
+      self.players.forEach { $0.contentView?.needsDisplay = true }
+      self.scene.needsDisplay = true
+    }
+  }
   func cooperate(_ ai: Int) {
     guard visible else { return }
     teams[ai].cooperate()

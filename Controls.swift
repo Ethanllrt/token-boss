@@ -105,9 +105,9 @@ func effectData(_ reverse: Bool, snow: Bool = false) -> Data {
   var seed: UInt32 = 77
   var phase = 0.0
   if snow {
-    // A snowball: a soft whoosh while it flies (0.4 s), then a dull thump and a crunch of packed snow where it lands.
-    var low = 0.0, grain = 0.0, soft = 0.0
-    let pitch = reverse ? 1.35 : 1.0, hit = 0.4
+    // A snowball: a soft whoosh while it flies (0.4 s), then a muffled "fwump" and a crunch of many tiny grains where it lands.
+    var low = 0.0, soft = 0.0, grainAmp = 0.0, grainTone = 0.0, grainPhase = 0.0
+    let pitch = reverse ? 1.3 : 1.0, hit = 0.4
     for i in 0..<n {
       let t = Double(i) / Double(rate)
       seed = 1_664_525 &* seed &+ 1_013_904_223
@@ -115,15 +115,23 @@ func effectData(_ reverse: Bool, snow: Bool = false) -> Data {
       var sample = 0.0
       if t < hit {
         let p = t / hit
-        low += (0.04 + 0.22 * sin(p * .pi) * pitch) * (noise - low)  // the filter opens and closes: fwoosh
-        sample += 1.5 * low * pow(sin(p * .pi), 2) * 0.5
+        let swell = pow(sin(p * .pi), 2)
+        low += (0.03 + 0.2 * swell * pitch) * (noise - low)  // the filter opens as it passes: fwoo
+        sample += 0.9 * low * swell + 0.12 * sin(2 * .pi * (180 + 160 * p) * pitch * t) * swell
       } else {
         let d = t - hit
-        if i % 30 == 0 { grain = Double((seed >> 8) % 100) > 62 ? 1 : 0 }  // random gate: crunchy grains
-        soft += 0.18 * (noise - soft)
-        sample += 0.55 * sin(2 * .pi * 95 * pitch * d) * exp(-26 * d)  // thump
-        sample += 0.32 * grain * noise * exp(-16 * d)  // crunch
-        sample += 0.7 * soft * exp(-30 * d)  // puff
+        seed = 1_664_525 &* seed &+ 1_013_904_223
+        // Each grain is a tiny ringing click; they thin out as the snow settles.
+        if Double(seed >> 8 & 0xffff) / 65536 < 0.035 * exp(-9 * d) {
+          grainAmp = 0.35 + 0.4 * Double((seed >> 4) & 0xff) / 255
+          grainTone = 1400 + 3200 * Double((seed >> 12) & 0xff) / 255
+        }
+        grainAmp *= 0.9
+        grainPhase += 2 * .pi * grainTone / Double(rate)
+        soft += 0.1 * (noise - soft)
+        sample += 0.6 * sin(2 * .pi * (85 - 30 * min(1, d * 8)) * pitch * d) * exp(-22 * d)  // fwump
+        sample += 0.9 * soft * exp(-28 * d)  // muffled body
+        sample += 0.4 * grainAmp * sin(grainPhase) * (0.5 + 0.5 * noise)  // crunch
       }
       number(Int16(clamping: Int(32767 * max(-0.95, min(0.95, sample)))))
     }
