@@ -8,11 +8,13 @@ let cogTab = [
 
 // The global shortcuts (⌃⌥ + B X M S T) are off until someone asks for them.
 var shortcutsOn: Bool { prefs.bool(forKey: "shortcuts") }
+// Shortcuts can keep working while their on-screen legend is hidden.
+var showHints: Bool { shortcutsOn && !prefs.bool(forKey: "hintHidden") }
 
 final class SettingsPage: NSView {
   override var isFlipped: Bool { true }
   let ideaField = NSTextField()
-  var shortcutKey: Key!
+  var shortcutKey: Key!, hintKey: Key!
   var note = ""
   func say(_ text: String) {
     note = text
@@ -53,25 +55,44 @@ extension Boss {
     idea.cell?.isScrollable = false
     page.addSubview(idea)
     page.addSubview(Key("Envoyer mon idée", 16, 454, 348, 40) { [weak self] in self?.sendIdea() })
-    let shortcuts = Key("", 16, 236, 348, 40) { [weak self] in self?.toggleShortcuts() }
+    let shortcuts = Key("", 16, 236, 170, 40) { [weak self] in self?.toggleShortcuts() }
     page.shortcutKey = shortcuts
     page.addSubview(shortcuts)
-    shortcuts.title = shortcutsOn ? "Raccourcis clavier · ON" : "Raccourcis clavier · OFF"
+    let hint = Key("", 194, 236, 170, 40) { [weak self] in self?.toggleHint() }
+    page.hintKey = hint
+    page.addSubview(hint)
+    shortcuts.title = shortcutTitle
     shortcuts.active = shortcutsOn
+    hint.title = hintTitle
+    hint.active = !prefs.bool(forKey: "hintHidden")
     return page
   }
 
+  var shortcutTitle: String { shortcutsOn ? "Raccourcis · ON" : "Raccourcis · OFF" }
+  var hintTitle: String { prefs.bool(forKey: "hintHidden") ? "Barre · masquée" : "Barre · visible" }
   func refreshShortcutKey() {
-    settings.shortcutKey.title = shortcutsOn ? "Raccourcis clavier · ON" : "Raccourcis clavier · OFF"
+    settings.shortcutKey.title = shortcutTitle
     settings.shortcutKey.active = shortcutsOn
     settings.shortcutKey.needsDisplay = true
     settings.needsDisplay = true
+  }
+  func refreshHintKey() {
+    settings.hintKey.title = hintTitle
+    settings.hintKey.active = !prefs.bool(forKey: "hintHidden")
+    settings.hintKey.needsDisplay = true
   }
   func toggleShortcuts() {
     prefs.set(!shortcutsOn, forKey: "shortcuts")
     bindKeys()
     layoutLower()
     refreshShortcutKey()
+    update()
+  }
+  // Hides the legend only: the keys keep working.
+  func toggleHint() {
+    prefs.set(!prefs.bool(forKey: "hintHidden"), forKey: "hintHidden")
+    layoutLower()
+    refreshHintKey()
     update()
   }
 
@@ -91,7 +112,7 @@ extension Boss {
     pop.contentSize = NSSize(width: 380, height: height)
   }
   // Without the shortcut legend, the rows below move up.
-  var shift: Double { shortcutsOn ? 0 : 28 }
+  var shift: Double { showHints ? 0 : 28 }
   func layoutLower() {
     for (view, y) in lower { view.setFrameOrigin(NSPoint(x: view.frame.minX, y: y - shift)) }
     ui.needsDisplay = true
@@ -103,6 +124,11 @@ extension Boss {
     fitPopover()
     gearKey.active = on
     gearKey.needsDisplay = true
+    // One page at a time: while the cog is open, the current tab does not look selected too.
+    for (n, tab) in tabs.enumerated() {
+      tab.active = !on && n == prefs.integer(forKey: "tab")
+      tab.needsDisplay = true
+    }
     if on {
       if NSApp.mainMenu == nil { installEditMenu() }  // without an Edit menu, ⌘V does nothing here
       checkUpdate(asked: false)

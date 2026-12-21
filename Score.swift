@@ -106,6 +106,8 @@ struct Usurp {
   var start: Double
 }
 
+// How long the podium dances once the tab opens. The timer stops after it: no endless redraw (battery).
+let danceLength = 2.6
 final class ScorePage: NSView {
   override var isFlipped: Bool { true }
   var emoteStart = -100.0, usurp: Usurp?, danceTimer: Timer?
@@ -118,7 +120,7 @@ final class ScorePage: NSView {
     guard !testing, danceTimer == nil else { return }
     danceTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 30, repeats: true) { [weak self] timer in
       guard let self else { return timer.invalidate() }
-      let end: Double = max(self.emoteStart + 1.9, (self.usurp?.start ?? -100) + 2.8)
+      let end: Double = max(self.emoteStart + danceLength, (self.usurp?.start ?? -100) + 2.8)
       let over: Bool = now > end
       if over || self.isHidden || self.window?.isVisible != true {
         timer.invalidate()
@@ -331,21 +333,28 @@ final class ScorePage: NSView {
       let replaced: Bool = usurper?.place == place && u < 0.8
       let holder: Rank? = replaced ? ranks.first { $0.pseudo == usurper?.fallen } : rank
       if !replaced { label(exact(rank[keyPath: score]), x + 55, top + 40, 12, paper, true, true) }
-      // Little shows: the first hops, the second waves, the third bounces shyly.
+      // Short Fortnite-style dances when the tab opens: Floss (swaying), Electro shuffle (side steps), Take the L (hops).
       let a: Double = now - emoteStart - Double(place) * 0.25
-      var lift = 0.0, tilt = 0.0, squash = 1.0
-      if a >= 0 && a < 1.3 {
+      var lift = 0.0, tilt = 0.0, squash = 1.0, slide = 0.0
+      if a >= 0 && a < danceLength {
+        let fade = min(1, (danceLength - a) / 0.4)  // settles at the end instead of cutting
         switch place {
-        case 0: lift = -20 * abs(sin(Double.pi * a / 0.65))
-        case 1: tilt = sin(a * 14) * 0.09 * (1 - a / 1.3)
+        case 0:
+          tilt = sin(a * 12) * 0.2 * fade
+          slide = sin(a * 12) * 5 * fade
+          lift = -3 * abs(sin(a * 12)) * fade
+        case 1:
+          slide = sin(a * 9) * 8 * fade
+          lift = -6 * abs(sin(a * 9)) * fade
+          squash = 1 - 0.04 * abs(sin(a * 9)) * fade
         default:
-          squash = 1 - 0.09 * abs(sin(Double.pi * a / 0.4))
-          lift = -5 * abs(sin(Double.pi * a / 0.4))
+          lift = -16 * abs(sin(Double.pi * a / 0.5)) * fade
+          tilt = -0.12 * abs(sin(Double.pi * a / 0.5)) * fade
         }
       }
       if usurper?.place == place && u >= 0.8 && u < 1.6 { lift = -26 * abs(sin(Double.pi * (u - 0.8) / 0.4)) }  // the winner's own hop
       g.saveGState()
-      g.translateBy(x: x + 55, y: top + 18 + lift)
+      g.translateBy(x: x + 55 + slide, y: top + 18 + lift)
       g.rotate(by: tilt)
       g.scaleBy(x: 1, y: squash)
       holder?.face?.draw(in: NSRect(x: -73, y: -160, width: 146, height: 160), from: .zero,

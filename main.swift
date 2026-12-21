@@ -84,7 +84,7 @@ class Console: NSView {
           ? (b.mode == 0 && !b.detected
             ? "En attente de Claude, ChatGPT ou Codex" : "Écran actif  ·  \(names[b.id])")
           : "Masqué  ·  Micro coupé") : b.notice, 20, 279, 12, paper, false)
-    if shortcutsOn { label("⌃⌥B ON/OFF   ⌃⌥X Clap   ⌃⌥M Micro   ⌃⌥S Son   ⌃⌥T Menu", 20, 421, 10, 0xbab6ce) }
+    if showHints { label("⌃⌥B ON/OFF   ⌃⌥X Clap   ⌃⌥M Micro   ⌃⌥S Son   ⌃⌥T Menu", 20, 421, 10, 0xbab6ce) }
     box(20, 444 - b.shift, 340, 1, 0x593060)
     label("TAILLE", 20, 533 - b.shift, 11, lime)
     label("\(Int((zoom * 100).rounded())) %", 336, 533 - b.shift, 11, paper, false, true)

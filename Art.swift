@@ -162,6 +162,7 @@ func sprite(
       }
     }
     pixel(hair, -29, -42, u, palette)
+    if christmas { pixel(santaHat, -4.5 * u, -40 - 6 * u, u, santaColors) }
     if hurt {
       box(-7, 0, 10, 5, ink)
       box(-4, 3, 6, 3, 0xf8619c)
@@ -222,6 +223,7 @@ func sprite(
       box(-18, -24, 12, 8, color)
       box(6, -24, 12, 8, color)
     }
+    if christmas { pixel(santaHat, -4.5 * u, body + 3 - 6 * u, u, santaColors) }
     for x in [-13.0, 13.0] {
       let eye = id == 0 ? ink : paper
       if hurt {

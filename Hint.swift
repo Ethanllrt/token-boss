@@ -56,7 +56,7 @@ final class Hint {
     close.setFrameOrigin(.init(x: area.maxX - 22, y: y))
   }
   func display(_ show: Bool) {
-    if show && !dismissed && shortcutsOn {
+    if show && !dismissed && showHints {
       text.orderFrontRegardless()
       close.orderFrontRegardless()
       text.contentView?.needsDisplay = true

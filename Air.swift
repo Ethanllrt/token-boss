@@ -97,8 +97,9 @@ extension Boss {
     layoutPlayers()  // starts from where it flies from, not from where it ends
   }
   // Back after alt-tab (or at launch): they drop in from the top left and settle in their spots.
+  // Before the screen is known (area zero) the points are not placed yet: the flight would start from nowhere.
   func arrive() {
-    guard !testing, now - lastHidden > 1.5, !following || area != .zero else { return }
+    guard !testing, now - lastHidden > 1.5, area != .zero else { return }
     for i in 0...1 {
       let corner = NSPoint(x: (50 + Double(i) * 70) * zoom, y: topInset + 40 * zoom)
       fly(i, from: corner, delay: Double(i) * 0.15)

@@ -369,6 +369,15 @@ func test() {
   b.showSettings(true)
   b.showUpdate("Nouvelle version : installer", ready: true)
   assert(!b.settings.isHidden && b.gearKey.active && b.gearKey.badge)
+  assert(b.tabs.allSatisfy { !$0.active })  // no tab looks selected while the cog is open
+  // The legend can be hidden while the shortcuts keep their state.
+  prefs.set(true, forKey: "hintHidden")
+  assert(!showHints && b.shift == 28)
+  b.toggleHint()
+  assert(!prefs.bool(forKey: "hintHidden") && b.settings.hintKey.title == "Barre · visible")
+  // Christmas from 1 Dec to 6 Jan, by this Mac's calendar.
+  func day(_ m: Int, _ d: Int) -> Date { Calendar.current.date(from: DateComponents(year: 2026, month: m, day: d))! }
+  assert(season(day(12, 24)) == "noel" && season(day(1, 6)) == "noel" && season(day(1, 7)) == nil && season(day(7, 14)) == nil)
   save("Reglages", 380, 606) {
     b.settings.draw(b.settings.bounds)
     let g = NSGraphicsContext.current!.cgContext
