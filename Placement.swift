@@ -241,7 +241,8 @@ extension Boss {
     }
   }
   func bounded(_ p: NSPoint, _ i: Int) -> NSPoint {
-    let top = max(52 * zoom, topInset + 44 * zoom)
+    let hat: Double = christmas ? 26 : 0  // the bonnet needs room above the head
+    let top = max((52 + hat) * zoom, topInset + (44 + hat) * zoom)
     return NSPoint(
       x: round(clamp(p.x, 38 * zoom, area.width - 38 * zoom)), y: round(clamp(p.y, top, lowest(p.x, i))))
   }

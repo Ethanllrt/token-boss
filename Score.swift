@@ -107,13 +107,14 @@ struct Usurp {
 }
 
 // How long the podium dances once the tab opens. The timer stops after it: no endless redraw (battery).
-let danceLength = 2.6
+let danceLength = 2.8
 final class ScorePage: NSView {
   override var isFlipped: Bool { true }
-  var emoteStart = -100.0, usurp: Usurp?, danceTimer: Timer?
+  var emoteStart = -100.0, danceVariant = 0, usurp: Usurp?, danceTimer: Timer?
   // The podium shows off when the tab opens, and a newcomer knocks the one he replaces off the stand.
   func opened() {
     emoteStart = now
+    danceVariant = Int.random(in: 0..<danceNames.count)
     dance()
   }
   func dance() {
@@ -322,34 +323,30 @@ final class ScorePage: NSView {
     // Second on the left, first in the middle, third on the right.
     let usurper: Usurp? = (usurp.map { now - $0.start < 2.8 } ?? false) ? usurp : nil
     let g = NSGraphicsContext.current!.cgContext
-    for (place, x, height) in [(1, 20.0, 82.0), (0, 135.0, 112.0), (2, 250.0, 60.0)] {
+    for (place, x, height) in [(1, 20.0, 84.0), (0, 135.0, 112.0), (2, 250.0, 68.0)] {
       let top: Double = 396 - height
       glass(x, top, 110, height, 8, place == 0 ? 0.14 : 0.07)
-      label("\(place + 1)", x + 30, top + 8, 24, place == 0 ? gold : paper, false, true)
+      label("\(place + 1)", x + 55, top + 3, 24, place == 0 ? gold : paper, false, true)
       guard place < all.count else { continue }
       let rank = all[place]
       // While a newcomer is on his way, the old holder still stands here.
       let u: Double = usurper.map { now - $0.start } ?? 9
       let replaced: Bool = usurper?.place == place && u < 0.8
       let holder: Rank? = replaced ? ranks.first { $0.pseudo == usurper?.fallen } : rank
-      if !replaced { label(exact(rank[keyPath: score]), x + 78, top + 15, 14, paper, true, true) }
+      if !replaced { label(exact(rank[keyPath: score]), x + 55, top + 29, 13, paper, true, true) }
       // Short Fortnite-style dances when the tab opens: Floss (swaying), Electro shuffle (side steps), Take the L (hops).
       let a: Double = now - emoteStart - Double(place) * 0.25
+      let kind = (place * 2 + danceVariant) % danceNames.count  // a different mix each time the tab opens
       var lift = 0.0, tilt = 0.0, squash = 1.0, slide = 0.0
       if a >= 0 && a < danceLength {
         let fade = min(1, (danceLength - a) / 0.4)  // settles at the end instead of cutting
-        switch place {
-        case 0:
-          tilt = sin(a * 12) * 0.2 * fade
-          slide = sin(a * 12) * 5 * fade
-          lift = -3 * abs(sin(a * 12)) * fade
-        case 1:
-          slide = sin(a * 9) * 8 * fade
-          lift = -6 * abs(sin(a * 9)) * fade
-          squash = 1 - 0.04 * abs(sin(a * 9)) * fade
-        default:
-          lift = -16 * abs(sin(Double.pi * a / 0.5)) * fade
-          tilt = -0.12 * abs(sin(Double.pi * a / 0.5)) * fade
+        switch kind {
+        case 0: tilt = sin(a * 12) * 0.14 * fade; slide = -sin(a * 12) * 7 * fade  // Floss: hips go against the arms
+        case 1: lift = -5 * max(0, sin(a * 2.4 * .pi)) * fade; tilt = -0.1 * max(0, sin(a * 2.4 * .pi) * 2.5) * fade
+        case 2: slide = sin(a * 5) * 5 * fade; lift = -4 * abs(sin(a * 5)) * fade
+        case 3: lift = -9 * abs(sin(a * 5.5)) * fade
+        case 4: slide = 0; lift = 0
+        default: lift = -20 * abs(sin(Double.pi * a / 0.55)) * fade
         }
       }
       if usurper?.place == place && u >= 0.8 && u < 1.6 { lift = -26 * abs(sin(Double.pi * (u - 0.8) / 0.4)) }  // the winner's own hop
@@ -363,7 +360,7 @@ final class ScorePage: NSView {
         g.scaleBy(x: 1.327, y: 1.327)
         withAvatar(avatar) {
           sprite(1, 0, .zero, true, .ground, a, 10, 0, false, false, muted: false,
-            dance: place, danceT: a, amp: min(1, (danceLength - a) / 0.4))
+            dance: kind, danceT: a, amp: min(1, (danceLength - a) / 0.4))
         }
       } else {
         holder?.face?.draw(in: NSRect(x: -73, y: -160, width: 146, height: 160), from: .zero,
@@ -374,12 +371,12 @@ final class ScorePage: NSView {
       // Long names would run into the neighbour.
       let shown: String = holder?.pseudo ?? rank.pseudo
       let name = shown.count > 11 ? shown.prefix(10) + "…" : shown[...]
-      label(String(name), x + 55, top + height - 22, 13, shown == pseudo ? lime : paper, false, true)
+      label(String(name), x + 55, top + 46, 12, shown == pseudo ? lime : paper, false, true)
     }
     if let up = usurper {
       let u: Double = now - up.start
       let spot: Double = [20.0, 135.0, 250.0][min(2, max(0, up.place == 0 ? 1 : up.place == 1 ? 0 : 2))] + 55
-      let topY: Double = [396.0 - 112, 396.0 - 82, 396.0 - 60][min(2, up.place)]
+      let topY: Double = [396.0 - 112, 396.0 - 84, 396.0 - 68][min(2, up.place)]
       let winner: Rank? = ranks.first { $0.pseudo == up.newcomer }
       let faceRect = NSRect(x: -73, y: -160, width: 146, height: 160)
       if u < 0.8 {

@@ -302,46 +302,87 @@ func lash(_ from: NSPoint, _ to: NSPoint, _ age: Double, _ count: Int) -> [NSPoi
       y: from.y + (to.y - from.y) * reach * p - sin(p * .pi) * arc + wave)
   }
 }
-// The more snowballs a character took, the more snow sits on it; healing melts it away.
-let humanSnow: [(Double, Double)] = [
-  (-14, -44), (10, -45), (0, -47), (-22, -30), (22, -30), (-24, 5), (24, 5), (-8, -38), (14, -36),
-  (-20, 12), (20, 12), (0, 8), (-12, 20), (12, 20),
-]
-let machineSnow: [(Double, Double)] = [
-  (-22, -17), (0, -18), (22, -17), (-26, -4), (26, -4), (-14, 8), (14, 8), (-24, 18), (24, 18),
-  (0, -6), (-8, 16), (8, 18), (-18, -8), (18, -8),
-]
+// Snow that stays on whoever was hit: small random clumps on the head, shoulders and body, more at the top, never outside.
+// The spread is fixed (seeded), so it does not flicker between frames; each hit adds more and healing melts it.
 func snowCover(_ human: Bool, _ energy: Int) {
-  let spots = human ? humanSnow : machineSnow
-  let count = Int((Double(max(0, 6 - energy)) * Double(spots.count) / 6).rounded(.up))
-  for (x, y) in spots.prefix(count) {
-    box(x - 4, y, 8, 5, paper)
-    box(x - 4, y + 3, 8, 2, 0xbcd9ff)
+  let n = max(0, 6 - energy) * 6
+  var seed: UInt64 = human ? 11 : 29
+  func rnd() -> Double {
+    seed = seed &* 6364136223846793005 &+ 1442695040888963407
+    return Double(seed >> 33) / Double(1 << 31)
+  }
+  for _ in 0..<n {
+    let r = rnd(), q = rnd(), size = 3 + (rnd() * 3).rounded(.down)
+    let x: Double, y: Double
+    if human {
+      if rnd() < 0.55 {  // hair and shoulders
+        x = -24 + q * 48
+        y = -43 + r * r * 30
+      } else {  // jacket
+        x = -20 + q * 40
+        y = 4 + r * 20
+      }
+    } else {
+      x = -23 + q * 44
+      y = -16 + r * r * 32
+    }
+    box(x, y, size + 1, size - 1, paper)
+    box(x + 1, y + size - 2, size - 1, 1, 0xbcd9ff)
+    if rnd() < 0.4 { box(x + size - 1, y + 1, 2, 2, paper) }
   }
 }
-// Arms for the podium dances, as pixel blocks from the shoulder: 0 floss, 1 criss-cross, 2 pump.
-// `amp` settles them back to rest at the end of the dance.
+// Six short dances. Arms are two segments (upper arm, forearm) from the shoulder; `u` and `f` are their angles seen from the
+// character: 0 down, π/2 out to the side, π straight up. `amp` brings them back to rest at the end of the dance.
+let danceNames = ["Floss", "Dab", "Disco", "Raise the roof", "Robot", "Victoire"]
+func danceArm(_ dir: Double, _ u: Double, _ f: Double) {
+  let l = 19.0
+  let s = NSPoint(x: dir * 21, y: 10)
+  let e = NSPoint(x: s.x + dir * sin(u) * l, y: s.y + cos(u) * l)
+  let h = NSPoint(x: e.x + dir * sin(f) * l, y: e.y + cos(f) * l)
+  // Outline first, then the sleeve on top, so the stamps do not cut each other into stripes.
+  var stamps = [NSPoint]()
+  for (a, b) in [(s, e), (e, h)] {
+    for k in 0...10 {
+      let p = Double(k) / 10
+      stamps.append(NSPoint(x: a.x + (b.x - a.x) * p, y: a.y + (b.y - a.y) * p))
+    }
+  }
+  for p in stamps { box(p.x - 6, p.y - 6, 12, 12, ink) }
+  for p in stamps { box(p.x - 4, p.y - 4, 8, 8, violet) }
+  box(h.x - 6, h.y - 6, 12, 12, ink)
+  box(h.x - 4.5, h.y - 4.5, 9, 9, 0xffbc92)
+}
 func danceArms(_ kind: Int, _ t: Double, _ amp: Double) {
   for dir in [-1.0, 1.0] {
-    let s = sin(t * (kind == 0 ? 12 : 9))
-    let wanted: Double
+    let rest = 0.12
+    var u = rest, f = rest
+    let s = sin(t * 12), beat = t * 2.4
     switch kind {
-    case 0: wanted = s * 1.15 + dir * 0.15
-    case 1: wanted = -dir * (0.7 + 0.8 * s)
-    default: wanted = dir * (Double.pi - 0.5 - 0.7 * max(0, sin(t * 8 + (dir > 0 ? 0 : Double.pi))))
+    case 0:  // Floss: both arms swing across the body, straight
+      u = 0.95 * sin(t * 12) * dir
+      f = u
+    case 1:  // Dab: one arm folded over the face, the other shot out on the same side, snapped on every beat
+      let p = min(1, max(0, sin(beat * .pi) * 2.5))
+      let (pu, pf) = dir > 0 ? (-2.0, -3.0) : (2.3, 2.3)
+      u = rest + (pu - rest) * p
+      f = rest + (pf - rest) * p
+    case 2:  // Disco: one arm points to the sky, the other on the hip, then they swap
+      let up = Int(floor(t * 2.6)) % 2 == 0
+      let pointing = (dir > 0) == up
+      if pointing { u = 2.55; f = 2.55 } else { u = 0.95; f = -0.5 }
+    case 3:  // Raise the roof: elbows out, hands pumping to the ceiling
+      u = 1.35; f = 2.6 + 0.5 * sin(t * 11 + (dir > 0 ? 0 : .pi))
+    case 4:  // Robot: stiff right angles, one jerk every beat
+      switch Int(floor(t * 3.4)) % 4 {
+      case 0: u = 1.57; f = 1.57
+      case 1: u = 1.57; f = 3.14
+      case 2: u = 0.3; f = 1.57
+      default: u = 1.57; f = 0
+      }
+    default:  // Victory: arms in a V, pumped
+      u = 2.45 + 0.2 * sin(t * 9); f = u
     }
-    let angle = wanted * amp + dir * 0.12 * (1 - amp)
-    let steps = 7
-    let arm = (0...steps).map { k -> NSPoint in
-      let f = Double(k) / Double(steps) * 34
-      return NSPoint(x: dir * 24 + sin(angle) * f, y: 10 + cos(angle) * f)
-    }
-    for p in arm { box(p.x - 6, p.y - 6, 12, 12, ink) }
-    for p in arm.dropLast() { box(p.x - 4, p.y - 4, 8, 8, violet) }
-    if let hand = arm.last {
-      box(hand.x - 5, hand.y - 5, 10, 10, ink)
-      box(hand.x - 4, hand.y - 4, 8, 8, 0xffbc92)
-    }
+    danceArm(dir, rest + (u - rest) * amp, rest + (f - rest) * amp)
   }
 }
 // A round pixel snowball with a blue shadow side.
