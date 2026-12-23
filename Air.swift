@@ -56,22 +56,17 @@ func dust(_ x: Double, _ y: Double, _ age: Double) {
   }
 }
 
-// Sparks and shock rings where a lash lands.
-func burst(_ at: NSPoint, _ age: Double, _ accent: Int, _ combo: Int) {
-  guard age > 0.14 && age < 0.7 else { return }
-  let k: Double = (age - 0.14) / 0.56
-  for i in 0..<12 {
-    let a: Double = Double(i) * .pi / 6 + 0.3
-    let r: Double = 10 + k * (34 + Double(i % 3) * 10)
-    let s: Double = 6 - 4 * k
-    box(at.x + cos(a) * r - s / 2, at.y + sin(a) * r * 0.8 - s / 2 + 14 * k * k, s, s, i % 2 == 0 ? accent : paper, 0, 1 - k)
-  }
-  for ring in 0..<min(3, 1 + combo / 4) {
-    let rr: Double = k * 40 + Double(ring) * 14
-    c(accent, (1 - k) * 0.8).setStroke()
-    let path = NSBezierPath(ovalIn: NSRect(x: at.x - rr, y: at.y - rr * 0.8, width: rr * 2, height: rr * 1.6))
-    path.lineWidth = 3
-    path.stroke()
+// Sparks where a lash lands: thrown at random (`graine`: the hit), they fall and go out one by one.
+func burst(_ at: NSPoint, _ age: Double, _ accent: Int, _ graine: Int) {
+  guard age > 0.14 && age < 0.94 else { return }
+  let t: Double = age - 0.14
+  for n in 0..<18 {
+    var r = Hasard(graine, 200 + n)
+    let life: Double = r.entre(0.35, 0.8)
+    guard t < life else { continue }
+    let a: Double = r.entre(0, 2 * .pi), speed: Double = r.entre(40, 230), size: Double = r.next() < 0.35 ? 6 : 3
+    let x: Double = at.x + cos(a) * speed * t, y: Double = at.y + (sin(a) * speed * 0.8 - 50) * t + 260 * t * t
+    box((x / 3).rounded() * 3, (y / 3).rounded() * 3, size, size, r.parmi([accent, paper, accent, 0xffe39a]), 0, min(1, (life - t) / 0.15))
   }
 }
 

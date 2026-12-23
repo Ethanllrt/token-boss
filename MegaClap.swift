@@ -43,14 +43,23 @@ func megaClap(_ page: ScorePage) {
 final class MegaView: NSView {
   override var isFlipped: Bool { true }
   var age = 0.0, length = 4.5
-  let names: [String], faces: [NSImage]
+  let names: [String], faces: [NSImage], objets: [Lancer]
   let calm = effetsReduits
   init(_ frame: NSRect, _ allies: [Ally]) {
     names = allies.map { cleanPseudo($0.pseudo) }
     faces = allies.prefix(8).map { avatarImage($0.avatar ?? Perso(), backdrop: false) }
+    objets = allies.prefix(8).map { lancer($0.avatar?.lancer) }
     super.init(frame: frame)
   }
   required init?(coder: NSCoder) { fatalError() }
+
+  // Again and again, one after the other: the first ones land together, 0.55 s after the start.
+  lazy var envois: [(i: Int, graine: Int, depart: Double, touche: Double)] = objets.enumerated().flatMap { i, objet in
+    (0..<5).map { k in
+      let touche = 0.55 + Double(i) * 0.04 + Double(k) * 0.75
+      return (i, i * 100 + k + 1, touche - objet.impact, touche)
+    }.filter { $0.1 % 100 == 1 || $0.2 < 3.6 }
+  }
 
   override func draw(_ dirty: NSRect) {
     let g = NSGraphicsContext.current!.cgContext
@@ -86,25 +95,25 @@ final class MegaView: NSView {
         path.lineWidth = 14
         path.stroke()
       }
-      // Pixel sparks thrown out of the impact.
-      for i in 0..<90 {
-        let a: Double = Double(i) * 2.39996
-        let speed = Double(220 + (i * 137) % 520)
-        let r: Double = speed * min(hit, 2.2)
-        let size = Double(6 + (i % 3) * 4)
-        let px: Double = cos(a) * r
-        let fall: Double = 160 * hit * hit
-        let py: Double = sin(a) * r * 0.65 + fall
-        let spark: [Int] = [lime, gold, 0x53ebc1, paper]
-        box(px, py, size, size, spark[i % 4], 0, max(0, 1 - hit / 2.2))
+      // Bits of everything that has just landed, thrown out of the impact.
+      enGrand(2) { _ in
+        for i in 0..<70 {
+          var r = Hasard(i, 40)
+          let d = dessinDe(objets.isEmpty ? lancer("fouet") : objets[i % objets.count])
+          let a: Double = r.entre(0, 2 * .pi), far: Double = r.entre(90, 390) * min(hit, 2.2)
+          let at = NSPoint(x: cos(a) * far, y: sin(a) * far * 0.65 + 80 * hit * hit)
+          poser(r.parmi(d.morceaux), at, angle: Double(Int(hit * r.entre(3, 9)) % 4) * .pi / 2, bord: d.bord, alpha: max(0, 1 - hit / 2.2))
+        }
       }
     }
     g.saveGState()
     g.scaleBy(x: 4, y: 4)
-    let flinch: Double = hit < 0 ? 0 : 0.15 + hit.truncatingRemainder(dividingBy: 0.29)
-    sprite(0, 0, .zero, true, .ground, age, flinch, 1, false, false, muted: false, reverse: false)
+    let landed = envois.filter { $0.touche <= age }.sorted { $0.touche < $1.touche }
+    let felt = landed.last.map { objets[$0.i] } ?? lancer("fouet"), since: Double = age - (landed.last?.touche ?? age)
+    let pile = landed.map { Tache(objet: objets[$0.i].id, graine: $0.graine) }.prefix(24)
+    sprite(0, 0, .zero, true, .ground, age, landed.isEmpty ? 0 : felt.impact + since, 1, false, false, muted: false, reverse: false, objet: felt, tas: Array(pile))
     g.restoreGState()
-    // The coalition: their own characters around the target, each with a lash.
+    // The coalition: their own characters around the target, each with their own object.
     let slide: Double = 1 - pow(1 - min(1, age / 0.45), 3)
     let accents: [Int] = [lime, gold, 0x53ebc1, 0xff679d]
     for (i, face) in faces.enumerated() {
@@ -116,13 +125,19 @@ final class MegaView: NSView {
       let x: Double = side * (470 - bend + (1 - slide) * 500)
       face.draw(in: NSRect(x: x - 77, y: y - 84, width: 154, height: 168), from: .zero, operation: .sourceOver, fraction: fade, respectFlipped: true, hints: [.interpolation: NSImageInterpolation.none.rawValue])
       label(names[i], x, y + 76, 18, paper, false, true)
-      // Lashes crack again and again, one after the other.
-      let since: Double = age - 0.4 - Double(i) * 0.04
-      let lashAge: Double = since.truncatingRemainder(dividingBy: 0.75)
-      if lashAge >= 0 && age < 3.6 {
-        let from = NSPoint(x: x - side * 60, y: y)
-        let to = NSPoint(x: side * 30, y: Double(i % 3 - 1) * 45)
-        whip(monLancer, from, to, lashAge, -side, accents[i % 4])
+    }
+    for e in envois where age >= e.depart && age - e.touche < 1.6 {
+      let objet = objets[e.i], side: Double = e.i % 2 == 0 ? -1 : 1, row = e.i / 2, rows = (faces.count + 1) / 2
+      let y: Double = (Double(row) - Double(rows - 1) / 2) * 190, bend = Double(abs(row * 2 - rows + 1)) * 25
+      let from = NSPoint(x: side * (470 - bend) - side * 60, y: y), to = NSPoint(x: side * 30, y: Double(e.i % 3 - 1) * 45)
+      if objet.id == "fouet" {
+        if age - e.depart < 0.53 { whip(objet, from, to, age - e.depart, -side, accents[e.i % 4], graine: e.graine) }
+        burst(to, age - e.touche + 0.14, accents[e.i % 4], e.graine)
+      } else {
+        enGrand(2) { p in
+          voler(objet, p(from), p(to), (age - e.depart) / objet.impact, -side)
+          debris(objet, p(to), age - e.touche, -side, e.graine, sol: 62, combien: max(6, 30 / objets.count))
+        }
       }
     }
     if hit > 0 {
@@ -167,12 +182,16 @@ func showMega(_ allies: [Ally]) {
   megaWindow = window
   window.orderFrontRegardless()
   let start = now
-  // Three cracks as the lashes land; the mic ignores them.
+  // Up to three different objects, heard as they land; the mic ignores them.
   if b.sound {
     b.muteUntil = now + 1.3
-    for i in 0..<3 {
-      DispatchQueue.main.asyncAfter(deadline: .now() + 0.55 + Double(i) * 0.13) {
-        let fx = b.son(lancer("fouet"), true)
+    var heard = [Lancer]()
+    for objet in view.objets where !heard.contains(where: { $0.id == objet.id }) { heard.append(objet) }
+    if heard.allSatisfy({ $0.id == "fouet" }) { heard = Array(repeating: lancer("fouet"), count: 3) }
+    for (i, objet) in heard.prefix(3).enumerated() {
+      let whoosh = objet.id == "fouet" ? 0 : objet.impact
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.55 + Double(i) * 0.13 - whoosh) {
+        let fx = b.son(objet, true)
         fx?.currentTime = 0
         fx?.volume = testing ? 0 : 1
         fx?.play()

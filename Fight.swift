@@ -106,6 +106,7 @@ var activeFight: Fight?
 
 final class Fight {
   struct Row: Decodable { var n: Int, t: Double, mine: Bool?, pseudo: String? }
+  static let vol = 0.2  // throws are short here, so that everyone's claps follow each other as fast as lashes
   let t0: String, allies: [Ally], owner: String
   var start: Double  // in `now` time
   var rows = [Clap](), mine = [Double](), horizon = -100.0, players: Int
@@ -211,6 +212,30 @@ func lastMove(_ n: Int, _ t: Double, _ claps: [Clap], _ me: Int) -> (kind: Int, 
   return (last % 5, t - times[last])
 }
 
+// A throw seen by everyone: whose, which one, when it left. The others' claps come through the server.
+struct Envoi { let n: Int, objet: Lancer, graine: Int, rang: Int, depart: Double, touche: Double }
+func envois(_ claps: [Clap], _ me: Int, _ objets: [Int: Lancer]) -> [Envoi] {
+  var count = [Int: Int]()
+  let whip = lancer("fouet")
+  return claps.sorted { $0.t < $1.t }.filter { $0.t >= 0 }.map { clap in
+    let rang = count[clap.n, default: 0], objet = objets[clap.n] ?? whip, start = clap.t + (clap.n == me ? 0 : 0.8)
+    count[clap.n] = rang + 1
+    return Envoi(n: clap.n, objet: objet, graine: abs(clap.n) * 997 + rang, rang: rang, depart: start, touche: start + (objet.id == whip.id ? whip.impact : Fight.vol))
+  }
+}
+// What the boss carries: a bit of everyone. The more players, the fewer hits count, so that he is still seen at eight.
+func amas(_ envois: [Envoi], _ t: Double, _ players: Int) -> [Tache] {
+  envois.filter { $0.touche <= t && $0.rang % max(1, players) == 0 }.prefix(24).map { Tache(objet: $0.objet.id, graine: $0.graine) }
+}
+// Bigger than on the desktop: the show is seen from afar.
+func enGrand(_ k: Double, _ body: ((NSPoint) -> NSPoint) -> Void) {
+  let g = NSGraphicsContext.current!.cgContext
+  g.saveGState()
+  g.scaleBy(x: k, y: k)
+  body { NSPoint(x: $0.x / k, y: $0.y / k) }
+  g.restoreGState()
+}
+
 final class FightView: NSView {
   override var isFlipped: Bool { true }
   let fight: Fight, faces: [NSImage], names: [String]
@@ -258,16 +283,29 @@ final class FightView: NSView {
     box(-454, -410, 908, 46, paper, 8, 0.25)
     let fraction: Double = Double(life.hp) / Double(max(1, life.full))
     box(-450, -406, 900 * fraction, 38, tint[phase], 6)
-    label(L("{0} / {1} PV", life.hp, life.full), 0, -400, 20, ink, true, true)
+    // Light on dark: readable on the full bar and on the empty one.
+    for (x, dy) in [(-2.0, 0.0), (2, 0), (0, -2), (0, 2)] { label(L("{0} / {1} PV", life.hp, life.full), x, -400 + dy, 20, ink, true, true) }
+    label(L("{0} / {1} PV", life.hp, life.full), 0, -400, 20, paper, true, true)
     label(Rules.phaseName(phase), 0, -356, 22, tint[phase], false, true)
     let left = max(0, Int((Rules.length - max(t, 0)).rounded(.up)))
     label("0:\(String(format: "%02d", left))", 590, -400, 30, paper, true, true)
+    // Who is standing: each face is matched to its life in the replay.
+    let mineName: String = b.scorePage.pseudo ?? ""
+    var spare: [Int] = life.lives.keys.filter { $0 >= 1000 }.sorted()
+    let slots: [Int?] = fight.allies.prefix(8).map { ally in
+      if let n = fight.nOf[ally.pseudo] { return n }
+      if ally.pseudo == mineName { return fight.me }
+      return spare.isEmpty ? nil : spare.removeFirst()
+    }
+    // Everyone throws their own object: mine is the current choice, the others' came with their character.
+    var objets = [Int: Lancer]()
+    for (ally, slot) in zip(fight.allies, slots) { if let slot { objets[slot] = slot == fight.me ? monLancer : lancer(ally.avatar?.lancer) } }
+    let throwing = envois(claps, fight.me, objets), landed = throwing.filter { $0.touche <= t }.max { $0.touche < $1.touche }
     // Claude, hurt by each clap, squashed flat when the team wins.
-    let seen: [Double] = claps.map { $0.t + ($0.n == fight.me ? 0 : 0.8) }
-    let flinch: Double = t - (seen.filter { $0 <= t }.max() ?? -9)
+    let flinch: Double = t - (landed?.touche ?? -9), felt = landed?.objet ?? lancer("fouet")
     let attackStart: Double = Rules.start(strike ?? warn ?? 0)
     let attacking: Bool = strike != nil || warn != nil
-    let age: Double = attacking ? max(0, t - attackStart) : 0.15 + min(0.28, max(0, flinch))
+    let age: Double = attacking ? max(0, t - attackStart) : felt.impact + min(0.6, max(0, flinch))
     let wobble: Double = (flinch < 0.3 && !calm) ? sin(t * 90) * 5 : 0
     let victory: Bool = fight.outcome == true
     let since: Double = victory ? now - fight.ended : 0
@@ -277,17 +315,9 @@ final class FightView: NSView {
     g.scaleBy(x: 1 + 0.3 * squash, y: 1 - 0.7 * squash)
     g.translateBy(x: 0, y: -150)
     g.scaleBy(x: 5, y: 5)
-    let fresh: Bool = flinch < 0.29 && !attacking
-    sprite(0, 0, .zero, true, .ground, t, age, (attacking || fresh) ? (attacking ? 8 : 1) : 0, false, false, muted: false, reverse: attacking)
+    let fresh: Bool = flinch < 0.6 && !attacking
+    sprite(0, 0, .zero, true, .ground, t, age, (attacking || fresh) ? (attacking ? 8 : 1) : 0, false, false, muted: false, reverse: attacking, objet: felt, tas: amas(throwing, t, fight.players))
     g.restoreGState()
-    // Who is standing: each face is matched to its life in the replay.
-    let mineName: String = b.scorePage.pseudo ?? ""
-    var spare: [Int] = life.lives.keys.filter { $0 >= 1000 }.sorted()
-    let slots: [Int?] = fight.allies.prefix(8).map { ally in
-      if let n = fight.nOf[ally.pseudo] { return n }
-      if ally.pseudo == mineName { return fight.me }
-      return spare.isEmpty ? nil : spare.removeFirst()
-    }
     let myLife: Double = life.lives[fight.me] ?? 100
     let imIdle: Bool = life.idle.contains(fight.me)
     // What to do right now.
@@ -321,7 +351,7 @@ final class FightView: NSView {
     let spread: Double = 150
     let accents: [Int] = [gold, 0xff679d, 0x53ebc1, lime, 0xffffff]
     let hitPoint = NSPoint(x: 0, y: -45)
-    var strikes = [(Int, Double, Double, Double)]()
+    var strikes = [(Int, Double, Double, Double)]()  // lashes only: the rest flies on its own below
     for (i, face) in faces.enumerated() {
       let x: Double = (Double(i) - Double(faces.count - 1) / 2) * spread
       let n: Int? = slots[i]
@@ -354,10 +384,13 @@ final class FightView: NSView {
         spot = NSPoint(x: base.x + (target.x - base.x) * u, y: base.y + (target.y - base.y) * u)
         if mv.kind == 2 { turn = side * 2 * Double.pi * p }
         if mv.kind == 3 { grow = 1 + 0.25 * sin(2 * Double.pi * p) }
-        strikes.append((mv.kind, mv.age, spot.x, spot.y))
+        if objets[n]?.id == "fouet" { strikes.append((mv.kind, mv.age, spot.x, spot.y)) }
       }
       if silent && !dead && !calm && t.truncatingRemainder(dividingBy: 0.6) < 0.53 {
-        whip(monLancer, NSPoint(x: 0, y: 30), base, t.truncatingRemainder(dividingBy: 0.6), side, 0xff3355)
+        let objet = n.flatMap { objets[$0] } ?? lancer("fouet"), beat = t.truncatingRemainder(dividingBy: 0.6)
+        if objet.id == "fouet" { whip(objet, NSPoint(x: 0, y: 30), base, beat, side, 0xff3355) } else {
+          enGrand(2) { p in voler(objet, p(NSPoint(x: 0, y: 30)), p(base), beat / 0.5, side) }
+        }
       }
       if spot != base { box(x - 30, 388, 60, 5, ink, 2, 0.4) }  // its shadow stays behind
       g.saveGState()
@@ -375,16 +408,30 @@ final class FightView: NSView {
       let fill: Double = max(0, min(1, value / 100))
       box(x - 41, 426, 82 * fill, 8, fill > 0.5 ? 0x53ebc1 : fill > 0.25 ? gold : 0xff679d, 3)
     }
+    if !calm {
+      for e in throwing where t >= e.depart && t - e.touche < 1.6 {
+        guard let i = slots.firstIndex(of: e.n) else { continue }
+        let x: Double = (Double(i) - Double(faces.count - 1) / 2) * spread, dir: Double = x >= 0 ? -1 : 1
+        let to = NSPoint(x: hitPoint.x - dir * 50, y: hitPoint.y)
+        if e.objet.id == "fouet" {
+          burst(to, t - e.touche + 0.14, accents[e.rang % accents.count], e.graine)
+        } else {
+          enGrand(2) { p in
+            voler(e.objet, p(NSPoint(x: x, y: 330)), p(to), (t - e.depart) / Fight.vol, dir)
+            debris(e.objet, p(to), t - e.touche, dir, e.graine, sol: 40, combien: max(4, 20 / fight.players))
+          }
+        }
+      }
+    }
     // The lashes themselves, over everything: a different one for each kind of move.
     for (kind, lashAge, sx, sy) in strikes {
       let accent: Int = accents[kind % accents.count]
       let dir: Double = sx >= 0 ? 1 : -1
       let from = NSPoint(x: sx + dir * 30, y: sy + 20)
       let to = NSPoint(x: hitPoint.x + dir * 50, y: hitPoint.y)
-      if lashAge < 0.53 { whip(monLancer, from, to, lashAge, -dir, accent) }
-      if kind == 4 && lashAge > 0.25 && lashAge < 0.7 { whip(monLancer, from, NSPoint(x: hitPoint.x - dir * 50, y: hitPoint.y + 30), lashAge - 0.25, -dir, accents[0]) }
-      if kind == 3 && lashAge > 0.1 && lashAge < 0.63 { whip(monLancer, NSPoint(x: -dir * 200, y: 80), to, lashAge - 0.1, dir, accents[3]) }
-      burst(to, lashAge, accent, kind == 2 ? 8 : 4)
+      if lashAge < 0.53 { whip(lancer("fouet"), from, to, lashAge, -dir, accent) }
+      if kind == 4 && lashAge > 0.25 && lashAge < 0.7 { whip(lancer("fouet"), from, NSPoint(x: hitPoint.x - dir * 50, y: hitPoint.y + 30), lashAge - 0.25, -dir, accents[0]) }
+      if kind == 3 && lashAge > 0.1 && lashAge < 0.63 { whip(lancer("fouet"), NSPoint(x: -dir * 200, y: 80), to, lashAge - 0.1, dir, accents[3]) }
     }
     if victory && squash > 0 {
       burst(NSPoint(x: 0, y: -20), since - 1.3, gold, 12)

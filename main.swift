@@ -415,7 +415,7 @@ class Boss: NSObject, NSApplicationDelegate {
       return
     }
     let age = now - when
-    let moving = combo > 0 && age < 0.58
+    let moving = combo > 0 && age < 2.0  // until the last crumb is gone
     let overlay = (combo > 0 && age < 2.55) || !activity.isEmpty || asleep
     if panel.isVisible {
       players.forEach { $0.contentView?.needsDisplay = true }

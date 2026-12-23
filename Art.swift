@@ -91,7 +91,7 @@ func sprite(
   _ index: Int, _ id: Int, _ pos: NSPoint, _ right: Bool, _ stance: Pose, _ t: Double,
   _ age: Double, _ combo: Int, _ sleepy: Bool, _ working: Bool, muted: Bool = !b.listening,
   reverse: Bool? = nil, dance: Int = -1, danceT: Double = 0, amp: Double = 1,
-  objet: Lancer = monLancer
+  objet: Lancer = monLancer, tas: [Tache]? = nil
 ) {
   let g = NSGraphicsContext.current!.cgContext
   g.saveGState()
@@ -102,8 +102,7 @@ func sprite(
   let hurt = combo > 0 && (human == rebel && age >= hs && age < hs + 0.29)
   let attacking = combo > 0 && human != rebel && age < 0.4
   let u = human ? 3.0 : 4.0
-  let bounce = hurt ? sin((age - hs) / 0.29 * .pi) : 0
-  let shownSnow = max(0, b.teams[id].snow[index] - (combo > 0 && human == rebel && age < hs ? 1 : 0))
+  let choc = reaction(objet, combo > 0 && human == rebel ? age - hs : -1)
   let wave = round(sin(t * 4 + Double(index)) * 1.4)
   let seat = stance == .seat
   let hang = stance == .hang
@@ -120,11 +119,17 @@ func sprite(
     for x in [-9.0, 9] { flames(x, feet - 2, 0.9, t) }
   }
   if !right { g.scaleBy(x: -1, y: 1) }
-  g.translateBy(x: -round(6 * bounce), y: wave - round(9 * bounce))
+  let sol = g.ctm
+  g.translateBy(x: round(choc.dx), y: wave + round(choc.dy))
+  if choc.sy != 1 {
+    g.translateBy(x: 0, y: feet)
+    g.scaleBy(x: choc.sx, y: choc.sy)
+    g.translateBy(x: 0, y: -feet)
+  }
   if stance == .held {
     g.rotate(by: sin(t * 12) * 0.14)
-  } else if hurt {
-    g.rotate(by: -0.15 * bounce)
+  } else if choc.tilt != 0 {
+    g.rotate(by: choc.tilt)
   } else if attacking {
     g.rotate(by: age < 0.13 ? -0.09 : 0.08)
   }
@@ -142,7 +147,7 @@ func sprite(
   }
   if curled {
     curledEthan(muted)
-    snowCover(objet, true, shownSnow, curled: true)
+    couvrir(1, id, tas, sol, bas: true, curled: true)
   } else if human {
     for i in [-1.0, 1.0] {
       let x = i * 9 + (seat ? 4 : 0)
@@ -207,7 +212,7 @@ func sprite(
       }
     }
     if dance >= 0 { danceArms(dance, danceT, amp) }
-    snowCover(objet, true, shownSnow)
+    couvrir(1, id, tas, sol, bas: tired)
   } else {
     let color = ias[id].couleur, shadow = ias[id].ombre
     let body = hang ? -19.0 : -17.0
@@ -257,7 +262,7 @@ func sprite(
     }
     if sleepy { box(-2, 6, 5, 4, ink) }
     if hurt { box(-6, 7, 12, 4, ink) }
-    snowCover(objet, false, shownSnow)
+    couvrir(0, id, tas, sol, bas: tired)
   }
 }
 // Knees up, arms around them, head down: your avatar after too many hits.
