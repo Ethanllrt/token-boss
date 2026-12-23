@@ -40,13 +40,13 @@ func testTas() {
     frozen = 1e7
     // Never a square in the empty space next to the character, and never the same splash twice.
     assert(dessinDe(objet).morceaux.count >= 4 && dessins[objet.id] != nil)
-    for index in 0...1 {
+    for (index, id) in ias.indices.map({ (0, $0) }) + [(1, 0)] {  // every mascot, then the human
       for curled in [false, index == 1] {
-        let s = silhouette(index, 0, curled: curled)
-        assert(s.ancres.count > 60, "\(index) \(s.ancres.count)")
+        let s = silhouette(index, id, curled: curled)
+        assert(s.ancres.count > 60, "\(index) \(id) \(s.ancres.count)")
         var seen = Set<String>()
         for n in 1...6 {
-          let cells = composer([Tache(objet: objet.id, graine: n)], s, "test \(objet.id) \(index) \(curled) \(n)")
+          let cells = composer([Tache(objet: objet.id, graine: n)], s, "test \(objet.id) \(index) \(id) \(curled) \(n)")
           for j in 0..<s.h { for i in 0..<s.w where cells[j][i] >= 0 { assert(s.tient(i, j), "\(objet.id) \(i) \(j)") } }
           assert(cells.joined().contains { $0 >= 0 }, "\(objet.id) \(n)")
           seen.insert("\(cells)")
