@@ -97,6 +97,8 @@ final class AwakePage: NSView {
   }
 
   override func draw(_ rect: NSRect) {
+    miroir = rtl ? 380 : nil
+    defer { miroir = nil }
     box(0, 0, 380, 530, 0x170e20, 0, 0.3)
     label(L("GARDER ÉVEILLÉ"), 20, 16, 13, lime, true)
     glass(16, 40, 348, 212)
@@ -182,6 +184,7 @@ extension Boss {
     root.addSubview(gearKey)
     settings = makeSettings()
     root.addSubview(settings)
+    [root, awakePage].forEach { $0.retourner() }
     showTab(prefs.integer(forKey: "tab"))
     return root
   }

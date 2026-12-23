@@ -227,7 +227,7 @@ final class ScorePage: NSView {
   // Sends my scores and drawing if I took part, then reads everyone's: the ranking is the same
   // for all, members or not. While this tab is on screen it renews itself every 30 s.
   func refresh() {
-    if key.superview == nil { ([key] + bar + spans).forEach(addSubview) }
+    if key.superview == nil { ([key] + bar + spans).forEach(addSubview); retourner() }
     if ticker == nil && !testing {
       ticker = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
         guard let self, !self.isHidden, self.window?.isVisible == true else { return }

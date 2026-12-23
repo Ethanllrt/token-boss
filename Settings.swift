@@ -111,6 +111,7 @@ final class SettingsPage: NSView {
       field.font = .systemFont(ofSize: size, weight: weight)
       field.textColor = c(color)
       field.isSelectable = false
+      if rtl { field.alignment = .right }
       field.frame = NSRect(x: x, y: top, width: width, height: field.sizeThatFits(NSSize(width: width, height: 200)).height)
       view.addSubview(field)
       return field
@@ -151,6 +152,7 @@ final class SettingsPage: NSView {
         line += 10
       }
       card.setFrameSize(NSSize(width: 348, height: line + 2))
+      card.retourner()
       page.addSubview(card)
       y += line + 14
     }
@@ -166,7 +168,7 @@ final class SettingsPage: NSView {
         let several = r.choix().count > 1
         key.title = value + (several ? "  ▾" : "")
         let width = max(64, min(180, ceil((key.title as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 12, weight: .heavy)]).width) + 24))
-        key.frame = NSRect(x: 336 - width, y: key.frame.minY, width: width, height: 28)
+        key.frame = NSRect(x: rtl ? 12 : 336 - width, y: key.frame.minY, width: width, height: 28)
         key.setAccessibilityLabel(r.titre + ", " + value)
         key.active = value == L("ON")
         key.dim = r.choix().isEmpty

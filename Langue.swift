@@ -4,9 +4,13 @@ import Cocoa
 // file, Textes-xx.swift, with [French: translation]. A missing text falls back to English, then to French.
 let textes: [String: [String: String]] = [
   "en": textesEn, "es": textesEs, "pt": textesPt, "de": textesDe, "ja": textesJa,
+  "it": textesIt, "ru": textesRu, "zh": textesZh, "ko": textesKo, "hi": textesHi, "ar": textesAr,
 ]
 // Each language by its own name, in the order they are offered.
-let langues = [("en", "English"), ("fr", "Français"), ("es", "Español"), ("pt", "Português (BR)"), ("de", "Deutsch"), ("ja", "日本語")]
+let langues = [
+  ("en", "English"), ("fr", "Français"), ("es", "Español"), ("pt", "Português (BR)"), ("de", "Deutsch"), ("it", "Italiano"),
+  ("ru", "Русский"), ("ja", "日本語"), ("zh", "简体中文"), ("ko", "한국어"), ("hi", "हिन्दी"), ("ar", "العربية"),
+]
 
 // "fr", "en"… The setting wins; whoever already used the app stays in French; else the Mac's language, or English.
 var langue: String = {
@@ -23,6 +27,12 @@ var parler: String {
   monPays ?? Locale.preferredLanguages.first { $0.hasPrefix(langue + "-") }.map { String($0.suffix(2)) } ?? ""
 }
 var rtl: Bool { NSLocale.characterDirection(forLanguage: langue) == .rightToLeft }
+extension NSView {
+  // In Arabic, what was on the left goes to the right. Called once, when everything is in place.
+  func retourner() {
+    if rtl { for v in subviews { v.setFrameOrigin(NSPoint(x: bounds.width - v.frame.maxX, y: v.frame.minY)) } }
+  }
+}
 
 // {0}, {1}… are replaced by the values, wherever each language puts them.
 func L(_ fr: String, _ v: CustomStringConvertible...) -> String {
@@ -33,6 +43,7 @@ func L(_ fr: String, _ v: CustomStringConvertible...) -> String {
 
 // How wide label() draws a text: Japanese letters are twice as wide as ours, so counting them is not enough.
 func largeur(_ text: String, _ size: Double, mono: Bool = false) -> Double {
+  let mono = mono && !(rtl && text.contains { "\u{600}"..."\u{6ff}" ~= $0 })
   let font = mono ? NSFont.monospacedSystemFont(ofSize: size, weight: .bold) : NSFont.systemFont(ofSize: size, weight: .heavy)
   return ceil((text as NSString).size(withAttributes: [.font: font]).width)
 }

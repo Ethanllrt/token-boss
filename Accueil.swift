@@ -236,7 +236,8 @@ final class Accueil: NSObject {
   // Everything is placed from the left; Arabic mirrors the whole page, the characters stay as they are.
   private func put(_ view: NSView, _ x: Double, _ y: Double, _ w: Double, _ h: Double) {
     view.frame = NSRect(x: rtl ? page.bounds.width - x - w : x, y: y, width: w, height: h)
-    if let field = view as? NSTextField { field.alignment = .natural; field.baseWritingDirection = rtl ? .rightToLeft : .leftToRight }
+    if let field = view as? NSTextField { field.alignment = rtl ? .right : .left; field.baseWritingDirection = rtl ? .rightToLeft : .leftToRight }
+    view.userInterfaceLayoutDirection = rtl ? .rightToLeft : .leftToRight
     page.addSubview(view)
   }
   // Returns the height used.
@@ -358,7 +359,7 @@ final class Accueil: NSObject {
   // MARK: 2. Their AIs
 
   private func pageIAs() {
-    let all = ias.indices.map { (ias[$0].id, ias[$0].nom, $0) } + [("autre", L("Autre"), -1)]
+    let all = ias.indices.filter { ias[$0].id != "autre" }.map { (ias[$0].id, ias[$0].nom, $0) } + [("autre", L("Autre"), -1)]
     let columns = 4, w = 144.0, rows = (all.count + columns - 1) / columns, h = min(100, 288 / Double(rows) - 8)
     for (n, (id, nom, i)) in all.enumerated() {
       let tile = Tuile(nom, 0, 0, 0, 0) { [weak self] in self?.toggle(id) }
@@ -651,7 +652,7 @@ final class Accueil: NSObject {
     p.surnom = typed(callsMe)
     p.surnomIA = typed(iCall)
     // Japanese and Arabic have commas of their own.
-    let two = words.stringValue.split { ",、،".contains($0) }.map { $0.trimmingCharacters(in: .whitespaces) }
+    let two = words.stringValue.split { ",、،，".contains($0) }.map { $0.trimmingCharacters(in: .whitespaces) }
     p.tics = two.isEmpty ? nil : two
     let lines = { (t: NSTextView) -> [String]? in
       let l = t.string.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
