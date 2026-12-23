@@ -179,7 +179,7 @@ func testBase() {
     b.move(i, NSPoint(x: 240 + 350 * i, y: Int(b.area.height) + 250), true)
     assert(abs(b.points[i].y - b.lowest(b.points[i].x, i)) <= 1)
   }
-  b.keys[9].performClick(nil)
+  b.bottomKey.performClick(nil)
   for i in 0...1 {
     assert(abs(b.points[i].y - min(b.lowest(b.points[i].x, i), b.floorY - b.foot(i))) <= 1)
   }

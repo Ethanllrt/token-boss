@@ -11,6 +11,7 @@ struct Perso: Codable {
   var bosse, fini, attend: String?
   var couleurs: [String: String]?
   var tete, haut: [String]?
+  var ias: [String]?  // ids of the AIs they use (IAs.swift)
   var apps: [String]?  // other AI apps the characters may appear over, as their Claude mascot
 
   func fill(_ text: String) -> String {

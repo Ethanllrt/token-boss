@@ -117,6 +117,26 @@ class Key: NSButton {
     label(title, bounds.midX, bounds.midY - 8, 12, dim ? 0x8a86a0 : on ? ink : paper, false, true)
   }
 }
+// A native menu under a button: the keyboard, VoiceOver and long lists work by themselves.
+final class MenuAction: NSObject {
+  let run: () -> Void
+  init(_ run: @escaping () -> Void) { self.run = run }
+  @objc func go() { run() }
+}
+func choiceMenu(_ choices: [(String, () -> Void)], current: String) -> NSMenu {
+  let menu = NSMenu()
+  for (title, run) in choices {
+    let item = NSMenuItem(title: title, action: #selector(MenuAction.go), keyEquivalent: ""), action = MenuAction(run)
+    item.target = action
+    item.representedObject = action  // the target alone would not keep it alive
+    item.state = title == current ? .on : .off
+    menu.addItem(item)
+  }
+  return menu
+}
+func popMenu(_ choices: [(String, () -> Void)], current: String, under view: NSView) {
+  choiceMenu(choices, current: current).popUp(positioning: nil, at: NSPoint(x: 0, y: view.bounds.height + 4), in: view)
+}
 class Boss: NSObject, NSApplicationDelegate {
   var panel: NSPanel!, status: NSStatusItem!, pop = NSPopover(),
     ui = Console(frame: NSRect(x: 0, y: 0, width: 380, height: 566))
@@ -156,7 +176,9 @@ class Boss: NSObject, NSApplicationDelegate {
   var fx: AVAudioPlayer?
   var meltTimer: Timer?, melted = 0.0
   var mic: AVAudioEngine?, level = prefs.integer(forKey: "level"), requesting = false
-  var keys = [Key](), refs = [EventHotKeyRef](), timer: Timer?, effectsVisible = false
+  var keys = [Key]()  // all of the menu's, to redraw them
+  var autoKey, iaKey, clapKey, hideKey, micKey, levelKey, soundKey, bottomKey, returnKey: Key!
+  var refs = [EventHotKeyRef](), timer: Timer?, effectsVisible = false
   lazy var hint = Hint()
   var accueil: Accueil?
   let monitor = ClaudeMonitor(), counter = TokenCounter()
@@ -207,19 +229,15 @@ class Boss: NSObject, NSApplicationDelegate {
     countKey.target = self
     countKey.action = #selector(openDetails)
     ui.addSubview(countKey)
-    for (i, s) in ([L("Auto")] + ias.map(\.nom)).enumerated() {
-      add(s, 20 + i * 86, 242, 81, 30) {
-        self.mode = i
-        prefs.set(i, forKey: "mode")
-        self.visible = true
-        self.notice = ""
-        self.detect()
-      }
+    autoKey = add(L("Auto"), 20, 242, 81, 30) { self.pick(0) }
+    iaKey = add("", 106, 242, 254, 30) {
+      popMenu(self.modeChoices, current: self.mode > 0 ? ias[self.mode - 1].nom : "", under: self.iaKey)
     }
-    add(L("CLAP !"), 20, 307, 164, 37) { self.hit() }
-    add("", 192, 307, 168, 37) { self.hideShow() }
-    add("", 20, 353, 112, 29) { self.micro() }
-    add("", 138, 353, 116, 29) {
+    clapKey = add(L("CLAP !"), 20, 307, 164, 37) { self.hit() }
+    clapKey.active = true
+    hideKey = add("", 192, 307, 168, 37) { self.hideShow() }
+    micKey = add("", 20, 353, 112, 29) { self.micro() }
+    levelKey = add("", 138, 353, 116, 29) {
       self.level = (self.level + 1) % 3
       prefs.set(self.level, forKey: "level")
       if self.mic != nil {
@@ -228,10 +246,10 @@ class Boss: NSObject, NSApplicationDelegate {
       }
       self.update()
     }
-    add("", 260, 353, 100, 29) {
+    soundKey = add("", 260, 353, 100, 29) {
       self.toggleSound()
     }
-    add(L("Tout en bas"), 20, 452, 132, 28) { self.dockAtBottom() }
+    bottomKey = add(L("Tout en bas"), 20, 452, 132, 28) { self.dockAtBottom() }
     add(L("Recentrer"), 157, 452, 96, 28) {
       if !self.following { self.area = self.selectedScreen.frame }
       let x = self.area.width / 2
@@ -245,7 +263,7 @@ class Boss: NSObject, NSApplicationDelegate {
       tallyCare(self.teams[self.id], visible: self.visible)
       self.cooperate(self.id)
     }
-    add(L("Soin par Entrée"), 182, 491, 178, 27) {
+    returnKey = add(L("Soin par Entrée"), 182, 491, 178, 27) {
       if prefs.bool(forKey: "returnHealing") && self.returnMonitor != nil {
         prefs.set(false, forKey: "returnHealing")
         self.stopReturn()
@@ -361,10 +379,23 @@ class Boss: NSObject, NSApplicationDelegate {
     setSize((sizer.doubleValue * 10).rounded() / 10)
     ui.needsDisplay = true
   }
-  func add(_ s: String, _ x: Int, _ y: Int, _ w: Int, _ h: Int, _ action: @escaping () -> Void) {
+  @discardableResult
+  func add(_ s: String, _ x: Int, _ y: Int, _ w: Int, _ h: Int, _ action: @escaping () -> Void) -> Key {
     let k = Key(s, x, y, w, h, action)
     keys.append(k)
     ui.addSubview(k)
+    return k
+  }
+  // 0 follows whichever AI is in front; n shows the n-th one.
+  func pick(_ choice: Int) {
+    mode = choice
+    prefs.set(choice, forKey: "mode")
+    visible = true
+    notice = ""
+    detect()
+  }
+  var modeChoices: [(String, () -> Void)] {
+    ias.indices.filter { mesIAs.contains($0) || mode == $0 + 1 }.map { i in (ias[i].nom, { self.pick(i + 1) }) }
   }
   @objc func popClosed() { animate() }
   // After the short animation, wake only at a visible state change.
@@ -460,25 +491,24 @@ class Boss: NSObject, NSApplicationDelegate {
       stopWatch()
     }
     if show && detected { startReturn() } else { stopReturn() }
-    keys[13].active = returnMonitor != nil
+    returnKey.active = returnMonitor != nil
     sizer.doubleValue = zoom
     hint.display(show)
-    for i in 0...3 {
-      keys[i].active = mode == i
-      keys[i].accent = i == 0 ? lime : ias[i - 1].couleur
-    }
-    keys[4].active = true
-    keys[5].title = visible ? L("Masquer  ·  OFF") : L("Afficher  ·  ON")
-    keys[6].title =
+    autoKey.active = mode == 0
+    iaKey.active = mode > 0
+    iaKey.title = (mode > 0 ? ias[mode - 1].nom : L("Choisir une IA")) + "  ▾"
+    if mode > 0 { iaKey.accent = ias[mode - 1].couleur }
+    hideKey.title = visible ? L("Masquer  ·  OFF") : L("Afficher  ·  ON")
+    micKey.title =
       requesting
       ? L("Autorisation…")
       : mic == nil
         ? (AVCaptureDevice.authorizationStatus(for: .audio) == .denied
           ? L("Accès micro ↗") : L("Activer micro")) : L("Couper micro")
-    keys[6].active = mic != nil
-    keys[7].title = [L("Seuil normal"), L("Seuil haut"), L("Seuil bas")][level]
-    keys[8].title = sound ? L("Son ON") : L("Son OFF")
-    keys[8].active = sound
+    micKey.active = mic != nil
+    levelKey.title = [L("Seuil normal"), L("Seuil haut"), L("Seuil bas")][level]
+    soundKey.title = sound ? L("Son ON") : L("Son OFF")
+    soundKey.active = sound
     refreshAwake()
     keys.forEach { $0.needsDisplay = true }
     ui.needsDisplay = true
