@@ -240,7 +240,6 @@ begin
 end;
 $$;
 
--- NOT ON THE SERVER YET: everything below waits for Ethan to say yes.
 -- 2026-12-23: a fight ends 35 s after the first clap, but claps were erased after 30 s: the crew
 -- vanished and long fights were lost. Back to 90 s, as fight_claps() expects.
 create or replace function public.clap(p_owner uuid)
@@ -256,6 +255,7 @@ begin
 end;
 $$;
 
+-- NOT ON THE SERVER YET: everything below waits for Ethan to say yes.
 -- 2026-12-23, V7: world and country rankings, crews for the mega clap, moderation.
 -- Every function the installed versions call keeps its name, arguments and columns. What only the server
 -- needs lives in the schema "tb", which the public key cannot reach.
