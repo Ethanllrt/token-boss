@@ -2,7 +2,10 @@ import Foundation
 
 // The player's country, "FR" style (ISO), nil until they choose one.
 var monPays: String? {
-  get { (prefs.string(forKey: "pays") ?? perso.pays).flatMap { $0.isEmpty ? nil : $0 } }
+  get {
+    let code = prefs.string(forKey: "pays") ?? perso.pays
+    return code?.isEmpty == true ? nil : code
+  }
   set { prefs.set(newValue ?? "", forKey: "pays") }  // "" = none, even if perso.json names one
 }
 func drapeau(_ code: String?) -> String {
