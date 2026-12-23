@@ -243,7 +243,6 @@ let textesDe: [String: String] = [
   "CRACK !": "ZACK!",
   "Langue et pays": "Sprache und Land",
   "L’app redémarre pour changer de langue.": "Für eine neue Sprache startet die App neu.",
-  "Pays": "Land",
   "MÉGA CLAP !": "MEGA-CLAP!",
   "COALITION ×{0} MAC": "KOALITION ×{0} MACS",
   "+ {0} autres": "+ {0} weitere",

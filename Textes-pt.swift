@@ -240,7 +240,6 @@ let textesPt: [String: String] = [
   "CRACK !": "PÁ!",
   "Langue et pays": "Idioma e país",
   "L’app redémarre pour changer de langue.": "O app reinicia pra trocar de idioma.",
-  "Pays": "País",
   "MÉGA CLAP !": "MEGA CLAP!",
   "COALITION ×{0} MAC": "COALIZÃO ×{0} MACS",
   "+ {0} autres": "+ {0}",

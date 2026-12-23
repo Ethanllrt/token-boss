@@ -222,7 +222,6 @@ let textesZh: [String: String] = [
   "CRACK !": "啪！",
   "Langue et pays": "语言和国家/地区",
   "L’app redémarre pour changer de langue.": "切换语言时应用会重启。",
-  "Pays": "国家/地区",
   "MÉGA CLAP !": "超级拍手！",
   "COALITION ×{0} MAC": "{0} 台 MAC 联手",
   "+ {0} autres": "+ 另外 {0} 人",

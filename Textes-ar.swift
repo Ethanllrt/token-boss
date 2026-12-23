@@ -236,7 +236,6 @@ let textesAr: [String: String] = [
   "CRACK !": "طراخ!",
   "Langue et pays": "اللغة والبلد",
   "L’app redémarre pour changer de langue.": "يُعاد تشغيل التطبيق لتغيير اللغة.",
-  "Pays": "البلد",
   "MÉGA CLAP !": "ميغا تصفيق!",
   "COALITION ×{0} MAC": "تحالف ‎×{0}‎ MAC",
   "+ {0} autres": "‎+ {0}‎ آخرون",

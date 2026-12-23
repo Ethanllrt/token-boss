@@ -88,8 +88,5 @@ var reglagesLangue: [Reglage] {
     Reglage(section: section, titre: L("Langue"), valeur: { langues.first { $0.0 == langue }?.1 ?? langue },
       choix: { langues.map { code, nom in (nom, { if code != langue { langue = code; if !testing { restartApp() } } }) } },
       aide: { L("L’app redémarre pour changer de langue.") }),
-    Reglage(section: section, titre: L("Pays"), valeur: { monPays.map(paysEcrit) ?? L("Aucun") },
-      choix: { [(L("Aucun"), { monPays = nil })] + tousPays.map { code in (paysEcrit(code), { monPays = code }) } },
-      aide: { L("Ton drapeau au classement. Jamais deviné : c’est toi qui choisis.") }),
   ]
 }

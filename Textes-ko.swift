@@ -226,7 +226,6 @@ let textesKo: [String: String] = [
   "CRACK !": "찰싹!",
   "Langue et pays": "언어와 나라",
   "L’app redémarre pour changer de langue.": "언어를 바꾸면 앱이 다시 시작돼요.",
-  "Pays": "나라",
   "MÉGA CLAP !": "메가 박수!",
   "COALITION ×{0} MAC": "MAC {0}대 연합",
   "+ {0} autres": "+ {0}명 더",

@@ -224,7 +224,6 @@ let textesJa: [String: String] = [
   "CRACK !": "パシッ！",
   "Langue et pays": "言語と国",
   "L’app redémarre pour changer de langue.": "言語を変えるとアプリが再起動します。",
-  "Pays": "国",
   "MÉGA CLAP !": "メガクラップ！",
   "COALITION ×{0} MAC": "Mac {0}台の連合軍",
   "+ {0} autres": "ほか{0}人",

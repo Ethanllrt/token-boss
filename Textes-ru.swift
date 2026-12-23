@@ -238,7 +238,6 @@ let textesRu: [String: String] = [
   "CRACK !": "ЩЁЛК!",
   "Langue et pays": "Язык и страна",
   "L’app redémarre pour changer de langue.": "Чтобы сменить язык, приложение перезапустится.",
-  "Pays": "Страна",
   "MÉGA CLAP !": "МЕГАХЛОПОК!",
   "COALITION ×{0} MAC": "КОАЛИЦИЯ ×{0} MAC",
   "+ {0} autres": "+ ещё {0}",

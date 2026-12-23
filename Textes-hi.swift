@@ -236,7 +236,6 @@ let textesHi: [String: String] = [
   "CRACK !": "सटाक!",
   "Langue et pays": "भाषा और देश",
   "L’app redémarre pour changer de langue.": "भाषा बदलने पर ऐप दोबारा खुलेगा।",
-  "Pays": "देश",
   "MÉGA CLAP !": "मेगा ताली!",
   "COALITION ×{0} MAC": "{0} MAC की टोली",
   "+ {0} autres": "+ {0} और",
