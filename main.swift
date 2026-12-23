@@ -495,6 +495,7 @@ class Boss: NSObject, NSApplicationDelegate {
     returnKey.active = returnMonitor != nil
     sizer.doubleValue = zoom
     hint.display(show)
+    facteur.passe(show)  // the weekly letter
     autoKey.active = mode == 0
     iaKey.active = mode > 0
     iaKey.title = (mode > 0 ? ias[mode - 1].nom : L("Choisir une IA")) + "  ▾"

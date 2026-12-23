@@ -150,14 +150,14 @@ struct Usurp {
 }
 
 // How long the podium dances once the tab opens. The timer stops after it: no endless redraw (battery).
-let danceLength = 2.8
+let danceLength = 4.4
 final class ScorePage: NSView {
   override var isFlipped: Bool { true }
   var emoteStart = -100.0, danceVariant = 0, usurp: Usurp?, danceTimer: Timer?
   // The podium shows off when the tab opens, and a newcomer knocks the one he replaces off the stand.
   func opened() {
     emoteStart = now
-    danceVariant = Int.random(in: 0..<danses.count)
+    danceVariant = Int.random(in: 0..<6)
     dance()
   }
   func dance() {
@@ -429,14 +429,13 @@ final class ScorePage: NSView {
       let replaced: Bool = usurper?.place == place && u < 0.8
       let holder: Rank? = replaced ? ranks.first { $0.id == usurper?.fallen } : rank
       if !replaced { label(exact(rank.score), x + 55, top + 29, 13, paper, true, true) }
-      // Short Fortnite-style dances when the tab opens: Floss (swaying), Electro shuffle (side steps), Take the L (hops).
       let a: Double = now - emoteStart - Double(place) * 0.25
-      let kind = (place * 2 + danceVariant) % danses.count  // a different mix each time the tab opens
+      let kind = dansePodium(place, danceVariant)  // a different mix each time the tab opens
       let dancer = a >= 0 && a < danceLength ? holder?.avatar : nil
       let amp = min(1, (danceLength - a) / 0.4)  // settles at the end instead of cutting
-      var hop = 0.0  // the winner's own, in place of the dance's
+      var hop = 0.0
       if usurper?.place == place && u >= 0.8 && u < 1.6 {
-        hop = -26 * abs(sin(Double.pi * (u - 0.8) / 0.4)) - (dancer == nil ? 0 : dancePas(kind, a, amp).lift)
+        hop = -26 * abs(sin(Double.pi * (u - 0.8) / 0.4))
       }
       g.saveGState()
       g.translateBy(x: x + 55, y: top + 18 + hop)
