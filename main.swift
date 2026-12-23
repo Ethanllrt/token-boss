@@ -2,8 +2,10 @@ import AVFoundation
 import Carbon
 import Cocoa
 
-let prefs = CommandLine.arguments.contains("--test") ? UserDefaults(suiteName:"local.tokenboss.tests")! : UserDefaults.standard
 let testing = CommandLine.arguments.contains("--test")
+// Every test process has its own settings, so several sessions can test at the same time.
+func testSuite(_ pid: Int32) -> String { "local.tokenboss.tests.\(pid)" }
+let prefs = testing ? UserDefaults(suiteName: testSuite(ProcessInfo.processInfo.processIdentifier))! : UserDefaults.standard
 var testFront = "claude"
 // The only apps the characters may appear over.
 func frontApp() -> String {
@@ -17,7 +19,8 @@ func aiIndex(_ app: String, extra: [String] = perso.apps ?? []) -> Int? {
 }
 let ownerName =
   (perso.nom ?? NSFullUserName().split(separator: " ").first.map(String.init) ?? "toi").uppercased()
-var now: Double { ProcessInfo.processInfo.systemUptime }
+var frozen: Double?  // tests stop the clock here to draw one exact instant
+var now: Double { frozen ?? ProcessInfo.processInfo.systemUptime }
 final class Scene: NSView {
   override var isFlipped: Bool { true }
   override func mouseUp(with event: NSEvent) {

@@ -18,13 +18,82 @@ func save(_ name: String, _ w: Int, _ h: Int, _ draw: () -> Void) {
     to: URL(fileURLWithPath: name + ".png"))
 }
 // The app is built with -O, which silently drops Swift's own assert: the tests need one that runs.
-private func assert(_ ok: @autoclosure () -> Bool, _ message: @autoclosure () -> String = "", file: StaticString = #file, line: UInt = #line) {
+func assert(_ ok: @autoclosure () -> Bool, _ message: @autoclosure () -> String = "", file: StaticString = #file, line: UInt = #line) {
   guard !ok() else { return }
   print("Assert KO \(("\(file)" as NSString).lastPathComponent):\(line) \(message())")
   exit(1)
 }
 
+// Each part is a process of its own, all started together by `--test`; `--test objets` runs just one.
+let testParts: [(name: String, run: () -> Void)] = [
+  ("base", testBase), ("veille", { testClaudeFinished(); testSleepEndToEnd() }), ("suivi", testMonitor),
+  ("maj", testUpdate), ("accueil", testAccueil), ("langues", testLangues), ("objets", testObjets),
+  ("persos", testPersos), ("classement", testClassement), ("danses", testDanses),
+]
 func test() {
+  if let part = testParts.first(where: { CommandLine.arguments.contains($0.name) }) { return part.run() }
+  var ok = true
+  let runs = testParts.map { part -> (String, Process, FileHandle) in
+    let p = Process(), log = FileManager.default.temporaryDirectory.appendingPathComponent("tb-test-\(UUID().uuidString)")
+    FileManager.default.createFile(atPath: log.path, contents: nil)
+    let file = try! FileHandle(forUpdating: log)
+    try? FileManager.default.removeItem(at: log)  // stays readable through the open file
+    p.executableURL = Bundle.main.executableURL
+    p.arguments = ["--test", part.name]
+    (p.standardOutput, p.standardError) = (file, file)
+    try! p.run()
+    return (part.name, p, file)
+  }
+  for (name, p, file) in runs {
+    p.waitUntilExit()
+    try? file.seek(toOffset: 0)
+    print("—", name, p.terminationStatus == 0 ? "OK" : "KO")
+    print(String(decoding: file.readDataToEndOfFile(), as: UTF8.self), terminator: "")
+    if p.terminationStatus != 0 { ok = false }
+    forgetTestSettings(p.processIdentifier)
+  }
+  if ok { measureIdle() }  // alone, once the others are done
+  forgetTestSettings(ProcessInfo.processInfo.processIdentifier)
+  sweepTestSettings()
+  print(ok ? "OK" : "KO")
+  if !ok { exit(1) }
+}
+func forgetTestSettings(_ pid: Int32) {
+  UserDefaults.standard.removePersistentDomain(forName: testSuite(pid))
+}
+// macOS writes an empty file back a few seconds after a removal: those of finished tests go here.
+func sweepTestSettings() {
+  let folder = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Preferences")
+  let start = "local.tokenboss.tests."
+  for name in (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [] where name.hasPrefix(start) {
+    guard let pid = Int32(name.dropFirst(start.count).dropLast(".plist".count)), kill(pid, 0) != 0 else { continue }
+    try? FileManager.default.removeItem(at: folder.appendingPathComponent(name))
+  }
+}
+// What the app costs when nothing happens: the battery comes first.
+func measureIdle() {
+  func measure(_ label: String) {
+    RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.4))
+    let start = clock()
+    let t = now
+    RunLoop.current.run(until: Date(timeIntervalSinceNow: 8))
+    print(
+      label,
+      String(
+        format: "%.3f %% CPU", 100 * Double(clock() - start) / Double(CLOCKS_PER_SEC) / (now - t)),
+      "animationTimer", b.timer != nil)
+  }
+  b.mode = 1
+  b.detect()
+  assert(b.panel.isVisible)
+  b.when = now - 60
+  b.animate()
+  measure("visible idle / mic off")
+  b.hideShow()
+  measure("hidden")
+}
+
+func testBase() {
   let d = Detector()
   assert(!d.check(0.03, 0.01, 0, 0.14))
   assert(d.check(0.65, 0.15, 1, 0.14))
@@ -438,13 +507,8 @@ func test() {
   b.awakePage.finish.performClick(nil)
   assert(b.sleepWhenDone != was && b.awakePage.finish.active == b.sleepWhenDone)
   b.awakePage.finish.performClick(nil)
-  testClaudeFinished()
-  testSleepEndToEnd()
-  testMonitor()
   testPerso()
   testBattery()
-  testAccueil()
-  testUpdate()
   // Each kind of score counts once, and the third tab shows them.
   let keys = ["scoreWhips", "scoreWhipped", "scoreKind"], kept = keys.map { prefs.integer(forKey: $0) }
   tallyAllowed = true
@@ -572,6 +636,7 @@ func test() {
   let dropped = Fight(t0: "2026-12-17T21:49:37+00:00", start: now - 40, allies: pair, owner: "x")
   dropped.tick()
   assert(dropped.cancelled && dropped.outcome == nil)
+  frozen = 1e7
   let live = Fight(t0: "2026-12-17T21:49:37+00:00", start: now - 8.1, allies: crew, owner: "x")
   live.rows = smart.filter { $0.t < 5 }.map { Clap(n: $0.n, t: $0.t) }  // only the first two are clapping: the others get hit
   live.nOf = ["Ethan": 1, "Léa": 2]
@@ -590,6 +655,7 @@ func test() {
   save("Fight4", 1440, 900) { live.ended = now - 1.6; arena.draw(arena.bounds) }  // the final leap and the flattened Claude
   live.ended = now - 3.8
   save("Fight2", 1440, 900) { arena.draw(arena.bounds) }
+  frozen = nil
   for (key, value) in zip(["bond", "bossWins", "bossFights"], keptFight) { prefs.set(value, forKey: key) }
   b.teams[0] = keptTeam
   // Flights: a long fall goes by parachute, a climb by rockets, a tiny move not at all.
@@ -662,6 +728,9 @@ func test() {
   tallyAllowed = false
   prefs.set(cares, forKey: "scoreKind")
   assert(!b.scorePage.isHidden && b.ui.isHidden && b.awakePage.isHidden && b.tabs.count == 3)
+  frozen = 1e7
+  b.scorePage.emoteStart = now - 0.9
+  b.scorePage.danceVariant = 0
   let board = b.scorePage.bitmapImageRepForCachingDisplay(in: b.scorePage.bounds)!
   b.scorePage.cacheDisplay(in: b.scorePage.bounds, to: board)
   try! board.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: "Score.png"))
@@ -688,6 +757,7 @@ func test() {
     try! frame.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: n + ".png"))
   }
   b.scorePage.emoteStart = -100
+  frozen = nil
   print("Scores OK")
   b.showTab(1)
   b.toggle()
@@ -711,6 +781,8 @@ func test() {
       assert(abs(w.contentView!.bounds.width - 84) < 1.5)
       assert(abs(w.frame.midX - b.area.minX - b.points[n].x) < 1.5)
     }
+    frozen = 1e7
+    defer { frozen = nil }
     save("Taille-" + size.0, 420, 240) {
       box(0, 0, 420, 240, 0x23152f)
       let g = NSGraphicsContext.current!.cgContext
@@ -766,9 +838,9 @@ func test() {
   assert(b.panel.isVisible && b.panel.alphaValue == 0)
   print("Hidden outside AI apps OK")
   // Run the root script unprivileged with a fake pmset: sleep must be restored in every exit case.
-  let log = NSTemporaryDirectory() + "tokenboss.pmset.log"
-  let flag = NSTemporaryDirectory() + "tokenboss.lid.test"
   let me = ProcessInfo.processInfo.processIdentifier
+  let log = NSTemporaryDirectory() + "tokenboss.pmset.\(me).log"
+  let flag = NSTemporaryDirectory() + "tokenboss.lid.test.\(me)"
   func runWatch(_ pid: Int32, _ seconds: Int, _ battery: String, flagPresent: Bool) -> [String] {
     try? FileManager.default.removeItem(atPath: log)
     if flagPresent {
@@ -804,25 +876,6 @@ func test() {
   assert(sudoersRule("a b") == nil && sudoersRule("x\nALL") == nil && sudoersRule("") == nil)
   assert(sudoersRule("alice")!.hasPrefix("alice ALL=(root) NOPASSWD: /usr/bin/pmset -a disablesleep 0,"))
   print("Lid mode restores sleep OK")
-  func measure(_ label: String) {
-    RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.4))
-    let start = clock()
-    let t = now
-    RunLoop.current.run(until: Date(timeIntervalSinceNow: 8))
-    print(
-      label,
-      String(
-        format: "%.3f %% CPU", 100 * Double(clock() - start) / Double(CLOCKS_PER_SEC) / (now - t)),
-      "animationTimer", b.timer != nil)
-  }
-  b.activity = ""
-  b.when = now - 60
-  b.lastCare = -100
-  b.animate()
-  measure("visible idle / mic off")
-  b.hideShow()
-  measure("hidden")
-  print("OK")
 }
 
 // Launch through Launch Services to inspect authorization under the actual bundle identity.
