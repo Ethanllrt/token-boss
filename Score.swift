@@ -162,7 +162,8 @@ final class ScorePage: NSView {
   // Only people with a character of their own take part.
   var drawing: Perso? {
     guard card.tete != nil || card.haut != nil || card.couleurs != nil else { return nil }
-    return Perso(couleurs: card.couleurs, tete: card.tete, haut: card.haut)
+    // Friends' Macs also learn where I play, what I throw and which AI I use; older versions ignore it.
+    return Perso(ia: card.iaID, couleurs: card.couleurs, tete: card.tete, haut: card.haut, pays: monPays, lancer: monLancer.id)
   }
   // Set only once someone has agreed to appear in the ranking.
   var pseudo: String? { prefs.string(forKey: "boardName") }

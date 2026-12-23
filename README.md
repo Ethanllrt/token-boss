@@ -11,7 +11,7 @@ Ouvre Claude Code (ou Codex) et colle :
 
 Il compile l'app. Au premier lancement, un accueil obligatoire demande prénom, IA, abonnement, surnoms, avatar et répliques. Glisse ta photo dans le cadre : « Dessiner via <ton IA> » la transforme en perso et « Répliques écrites par <ton IA> » les adapte à vos surnoms. Claude Code (et Codex pour ChatGPT) répondent directement ; pour les autres, l’app copie la demande et ouvre ton IA.
 
-Pour changer à la main : `~/Library/Application Support/Token Boss/perso.json` (modèle : `perso.exemple.json`). Supprime le fichier pour revenir aux valeurs par défaut. Pour un lancement au démarrage : Réglages Système > Général > Ouverture.
+Pour changer à la main : `~/Library/Application Support/Token Boss/perso.json` (modèle : `perso.exemple.json`). Supprime le fichier pour revenir aux valeurs par défaut. Pour l’ouvrir au démarrage du Mac : menu, écrou, « Ouvrir au démarrage du Mac ».
 
 ## Installer sans IA
 Ton IA ne peut pas lancer de commandes (ChatGPT ou Gemini dans le navigateur) ? Colle ceci dans l’app Terminal :
@@ -83,7 +83,7 @@ Au repos, l’app ne fait presque rien. Le micro des claps se coupe après 2 min
 ```bash
 "Token Boss.app/Contents/MacOS/TokenBoss" --test
 ```
-La mise en veille est remplacée pendant les tests.
+La mise en veille est remplacée pendant les tests. Une seule partie : `--test objets` (ou `langues`, `persos`, `classement`, `danses`, `base`, `veille`, `suivi`, `maj`, `accueil`, `repos`).
 
 ## Lanceur facultatif
 `claude-boss` démarre Claude Code avec des hooks (`hooks.json`) qui animent la mascotte pour cette session.
@@ -104,6 +104,6 @@ Un perso que l’app déplace (fenêtre redimensionnée, retour à l’écran) d
 ## Combo, écrou et boîte à idées
 
 - **Combat :** c'est ton rythme qui décide. Des coups rapprochés (moins de 0,45 s) construisent un combo, chaque série de 3 ajoute des dégâts (jusqu'à ×5). À 3 clics par seconde ou plus tu gagnes ; à 1 ou 2, Claude te met KO.
-- **Écrou (réglages) :** « Mettre à jour », « Refaire mon perso et mes répliques » (anciennes réponses gardées) et la boîte à idées. Un point doré sur l'écrou signale une nouvelle version.
+- **Écrou (réglages) :** l’objet lancé, le son, l’ouverture au démarrage du Mac, les effets réduits, le décor de saison, les raccourcis et leur barre, « Mettre à jour », « Refaire mon perso et mes répliques » (anciennes réponses gardées) et la boîte à idées. Un point doré sur l’écrou signale une nouvelle version.
 - **Boîte à idées :** envoyée avec ton pseudo, 5 par jour au maximum, lisible seulement par le propriétaire du projet (table `ideas`, `supabase.sql`).
 - **Gentils :** chaque prompt envoyé à Claude compte, en plus des soins.

@@ -365,6 +365,8 @@ final class Accueil: NSObject {
       return nil
     }
     var p = drawn.map { Perso(couleurs: $0.couleurs, tete: $0.tete, haut: $0.haut) } ?? Perso()
+    // Not asked here yet: redoing the character keeps them.
+    (p.pays, p.lancer, p.ias) = (monPays, prefs.string(forKey: "lancer") ?? perso.lancer, perso.ias)
     p.nom = text(name)
     p.ia = aiChoices[chosen] == "Autre" ? text(other) : aiChoices[chosen]
     if chosen > 2 { p.apps = [p.ia!.lowercased()] }
@@ -394,6 +396,9 @@ final class Accueil: NSObject {
       message.stringValue = L("Enregistrement impossible : {0}", error.localizedDescription)
       return
     }
+    // These two are also settings: the newest answer wins.
+    if let pays = p.pays { monPays = pays }
+    if let id = p.lancer { monLancer = lancer(id) }
     // Show their mascot, then restart so everything reads the new answers.
     prefs.set(max(0, aiChoices.prefix(3).firstIndex(of: p.ia ?? "") ?? 0) + 1, forKey: "mode")
     done()

@@ -13,6 +13,7 @@ func lancer(_ id: String?) -> Lancer { lancers.first { $0.id == id } ?? lancers[
 var monLancer: Lancer {
   get {
     if let id = prefs.string(forKey: "lancer") { return lancer(id) }
+    if let id = perso.lancer { return lancer(id) }
     if prefs.object(forKey: "throw") != nil { return lancer(prefs.integer(forKey: "throw") == 1 ? "neige" : "fouet") }
     return lancer(season() == "noel" ? "neige" : "fouet")
   }

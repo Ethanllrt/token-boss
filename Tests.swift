@@ -862,6 +862,7 @@ func testBase() {
   // Run the root script unprivileged with a fake pmset: sleep must be restored in every exit case.
   let me = ProcessInfo.processInfo.processIdentifier
   let log = NSTemporaryDirectory() + "tokenboss.pmset.\(me).log"
+  defer { try? FileManager.default.removeItem(atPath: log) }
   let flag = NSTemporaryDirectory() + "tokenboss.lid.test.\(me)"
   func runWatch(_ pid: Int32, _ seconds: Int, _ battery: String, flagPresent: Bool) -> [String] {
     try? FileManager.default.removeItem(atPath: log)

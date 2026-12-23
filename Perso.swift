@@ -11,8 +11,12 @@ struct Perso: Codable {
   var bosse, fini, attend: String?
   var couleurs: [String: String]?
   var tete, haut: [String]?
+  var pays, lancer: String?  // country ("FR") and object thrown (Lancers.swift): the choice made in the settings wins
   var ias: [String]?  // ids of the AIs they use (IAs.swift)
   var apps: [String]?  // other AI apps the characters may appear over, as their Claude mascot
+
+  // The main AI's id: `ia` holds the name they typed.
+  var iaID: String? { TokenBoss.ias.first { [$0.id, $0.nom.lowercased()].contains(ia?.lowercased()) }?.id }
 
   func fill(_ text: String) -> String {
     let words = tics ?? []

@@ -5,6 +5,11 @@ func testPersos() {
   assert(ias.prefix(3).map(\.id) == ["claude", "chatgpt", "codex"] && Set(ias.map(\.id)).count == ias.count)
   assert(b.teams.count == ias.count)
   assert(knownAI("claude com.anthropic.claudefordesktop") == 0 && knownAI("chatgpt com.openai.chat") == 1 && knownAI("finder") == nil)
+  // A perso.json from before V7 opens as it was; the new fields are read when they are there.
+  let old = try! JSONDecoder().decode(Perso.self, from: Data(#"{"nom":"Camille","ia":"Claude","tics":["a","b"],"apps":["Zed"]}"#.utf8))
+  assert(old.nom == "Camille" && old.ia == "Claude" && old.apps == ["Zed"] && old.pays == nil && old.lancer == nil && old.ias == nil)
+  let new = try! JSONDecoder().decode(Perso.self, from: Data(#"{"pays":"FR","lancer":"neige","ias":["claude","codex"]}"#.utf8))
+  assert(new.pays == "FR" && new.lancer == "neige" && new.ias == ["claude", "codex"])
   // The menu: Auto, or one AI from the list.
   assert(b.modeChoices.map(\.0) == ias.map(\.nom))
   b.modeChoices[1].1()
