@@ -91,7 +91,7 @@ La mise en veille est remplacée pendant les tests. Une seule partie : `--test o
 ## Désinstaller
 Clique « Retirer » si tu as activé l'écran rabattu, quitte l'app, puis supprime-la de `/Applications`.
 
-Copie personnelle : adapte-la pour toi, ne la redistribue pas. Projet personnel, sans affiliation avec Anthropic ni OpenAI.
+Copie personnelle : adapte-la pour toi, ne la redistribue pas. Projet personnel, sans affiliation avec Anthropic, OpenAI ni aucune autre marque citée.
 
 ### Combat de boss
 
