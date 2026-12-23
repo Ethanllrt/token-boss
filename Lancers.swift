@@ -202,7 +202,7 @@ func effects(
     active
     ? phrase
     : perso.status(activity)
-  let w = Double(line.count) * 8.15 + 24
+  let w = largeur(line, 13, mono: true) + 24
   let x = clamp(from.x - w / 2, 8, size.width - w - 8)
   var y = from.y >= 101 ? from.y - 96 : from.y + 53
   if abs(to.x - from.x) < w / 2 + 45 && abs(to.y - y - 16) < 61 {

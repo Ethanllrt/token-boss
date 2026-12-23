@@ -282,12 +282,12 @@ extension Boss {
     pop.performClose(nil)
     let welcome = Accueil()
     welcome.done = restartApp
-    welcome.window.contentView?.subviews.compactMap { $0 as? NSButton }.first { $0.title == L("Quitter") }?.title = L("Annuler")
-    welcome.message.stringValue = L("Tes anciennes réponses sont gardées au cas où.")
     welcome.cancel = { [weak self] in
       self?.accueil = nil
       self?.update()
     }
+    welcome.build()  // its first button now says "Annuler"
+    welcome.message.stringValue = L("Tes anciennes réponses sont gardées au cas où.")
     accueil = welcome
     update()
     welcome.show()

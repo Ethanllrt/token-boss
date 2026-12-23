@@ -102,9 +102,7 @@ final class AwakePage: NSView {
     glass(16, 40, 348, 212)
     var status = L("Le Mac suit ses règles normales")
     if let end = b.awakeEnd {
-      let f = DateFormatter()
-      f.dateFormat = "HH:mm"
-      status = end == .distantFuture ? (b.sleepWhenDone ? L("Éveillé jusqu’à la fin de Claude") : L("Éveillé sans limite")) : L("Éveillé jusqu’à {0}", f.string(from: end))
+      status = end == .distantFuture ? (b.sleepWhenDone ? L("Éveillé jusqu’à la fin de Claude") : L("Éveillé sans limite")) : L("Éveillé jusqu’à {0}", heure(end))
     }
     label(status, 28, 59, 12, paper, false)
     if picker.isHidden {

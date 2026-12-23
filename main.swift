@@ -204,7 +204,7 @@ class Boss: NSObject, NSApplicationDelegate {
     panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
     panel.contentView = scene
     makePlayers()
-    if prefs.object(forKey: "duo") == nil && mode == 0 {
+    if prefs.object(forKey: "duo") == nil && prefs.object(forKey: "mode") == nil {  // 0 is a choice too: Auto
       mode = 1
       prefs.set(mode, forKey: "mode")
     }
@@ -322,6 +322,7 @@ class Boss: NSObject, NSApplicationDelegate {
       startWelcome()
       return
     }
+    if !testing && proposeNews() { return }
     // The menu opens by itself only the very first time.
     if !prefs.bool(forKey: "welcomed") {
       prefs.set(true, forKey: "welcomed")
