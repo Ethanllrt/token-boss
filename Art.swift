@@ -90,7 +90,7 @@ func spritePose(_ center: NSPoint, _ height: Double, _ held: Bool) -> Pose {
 func sprite(
   _ index: Int, _ id: Int, _ pos: NSPoint, _ right: Bool, _ stance: Pose, _ t: Double,
   _ age: Double, _ combo: Int, _ sleepy: Bool, _ working: Bool, muted: Bool = !b.listening,
-  reverse: Bool? = nil, dance: Int = -1, danceT: Double = 0, amp: Double = 1,
+  reverse: Bool? = nil,
   objet: Lancer = monLancer
 ) {
   let g = NSGraphicsContext.current!.cgContext
@@ -146,25 +146,13 @@ func sprite(
   } else if human {
     for i in [-1.0, 1.0] {
       let x = i * 9 + (seat ? 4 : 0)
-      let y = round((seat || hang || stance == .held || dance >= 0 ? sin(t * (dance >= 0 ? 9 : 6)) * i * 3 * (dance >= 0 ? amp : 1) : 0))
+      let y = round((seat || hang || stance == .held ? sin(t * 6) * i * 3 : 0))
       box(x - 6, 23, 12, 17 + y, ink)
       box(x - 3, 26, 6, 9 + y, 0x3f3157)
       box(x - 6, 36 + y, 15, 7, ink)
       box(x - 5, 38 + y, 13, 3, paper)
     }
-    // While dancing, the jacket's own painted sleeves and hands go away: the dance arms are the only ones.
-    let armless = dance >= 0 && min(amp, danceT / 0.25) > 0.06
-    if armless {
-      let body = jacket.enumerated().map { (i, row) -> String in
-        guard (2...6).contains(i) else { return row.replacingOccurrences(of: "s", with: "v") }
-        return String(row.enumerated().map { ($0.offset <= 2 || $0.offset >= 14) ? " " : $0.element == "s" ? "v" : $0.element })
-      }
-      pixel(body, -25, 3, u, palette)
-      box(-19, 9, 3, 15, ink)
-      box(17, 9, 3, 15, ink)
-    } else {
-      pixel(jacket, -25, 3, u, palette)
-    }
+    pixel(jacket, -25, 3, u, palette)
     for (i, row) in hair.prefix(9).enumerated() {
       if let start = row.firstIndex(where: { $0 != " " }),
         let end = row.lastIndex(where: { $0 != " " })
@@ -206,7 +194,6 @@ func sprite(
         box(dir * 27 - 4, y - 2, 9, 7, 0xffbc92)
       }
     }
-    if dance >= 0 { danceArms(dance, danceT, amp) }
     snowCover(objet, true, shownSnow)
   } else {
     let color = ias[id].couleur, shadow = ias[id].ombre
