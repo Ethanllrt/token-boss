@@ -92,7 +92,7 @@ let dab: Danse = {
   let pose = figure(campe) {
     ($0.hanche, $0.buste, $0.tete, $0.penche) = (Case(1, 1), 1, Case(1, 3), 4)
     ($0.coudeD, $0.mainD) = (Case(11, -13), Case(-3, -20))
-    ($0.coudeG, $0.mainG) = (Case(-10, -15), Case(-16, -20))
+    ($0.coudeG, $0.mainG) = (Case(-10, -15), Case(-14, -20))
     ($0.genouD, $0.piedD) = (Case(8, -5), Case(7, -3))
   }
   return Danse(nom: "Dab", passage: 0.08, pas: [(elan, 0.22), (pose, 0.62), (elan, 0.22), (pose.miroir, 0.62)])
@@ -101,7 +101,7 @@ let dab: Danse = {
 let disco: Danse = {
   let ciel = figure(campe) {
     ($0.hanche, $0.buste, $0.tete, $0.penche) = (Case(3, 0), -1, Case(-2, 0), -3)
-    ($0.coudeD, $0.mainD, $0.doigtD) = (Case(9, -15), Case(14, -21), true)
+    ($0.coudeD, $0.mainD, $0.doigtD) = (Case(8, -15), Case(12, -22), true)
     ($0.coudeG, $0.mainG) = (Case(-12, -9), Case(-7, -6))
     ($0.genouG, $0.pointeG) = (Case(-4, -5), .orteils)
   }
@@ -156,7 +156,7 @@ let cosaque: Danse = {
     ($0.hanche, $0.coudeD, $0.mainD, $0.coudeG, $0.mainG) = (Case(0, 3), Case(9, -10), Case(-4, -10), Case(-10, -10), Case(3, -9))
   }
   let coup = figure(bras) {
-    ($0.genouD, $0.piedD, $0.pointeD) = (Case(8, -4), Case(13, -4), .talon)
+    ($0.genouD, $0.piedD, $0.pointeD) = (Case(7, -4), Case(12, -4), .talon)
     ($0.genouG, $0.piedG, $0.pointeG) = (Case(-7, -4), Case(-3, -3), .gauche)
     ($0.tete, $0.penche) = (Case(-1, 0), -2)
   }
