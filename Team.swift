@@ -71,7 +71,7 @@ extension Boss {
       guard let self, [36, 76].contains(event.keyCode), !event.isARepeat,
         event.modifierFlags.intersection([.shift, .option, .control]).isEmpty,
         let name = NSWorkspace.shared.frontmostApplication?.localizedName?.lowercased(),
-        let ai = names.firstIndex(where: { name.contains($0.lowercased()) })
+        let ai = knownAI(name)
       else { return }
       tallyCare(self.teams[ai], visible: self.visible)
       self.cooperate(ai)

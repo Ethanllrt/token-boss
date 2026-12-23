@@ -67,11 +67,17 @@ extension Boss {
   }
   func playEffect() {
     guard sound else { return }
-    let snow = throwMode == 1
-    fx = snow ? (reverse ? snowReverseFX : snowFX) : (reverse ? reverseFX : normalFX)
+    let objet = monLancer
+    fx = son(objet, reverse)
     fx?.currentTime = 0
     fx?.volume = testing ? 0 : 1
-    if fx?.play() == true { muteUntil = now + (snow ? 0.7 : 0.29) }
+    if fx?.play() == true { muteUntil = now + (objet.id == "neige" ? 0.7 : 0.29) }
+  }
+  // Made the first time it is heard, then kept.
+  func son(_ objet: Lancer, _ reverse: Bool) -> AVAudioPlayer? {
+    let key = objet.id + (reverse ? " riposte" : "")
+    if sons[key] == nil { sons[key] = try? AVAudioPlayer(data: effectData(reverse, objet)) }
+    return sons[key]
   }
   func micIssue(_ message: String) {
     stop()
@@ -81,7 +87,8 @@ extension Boss {
   }
 }
 // Two short, synthesized arcade sounds. No files or speaker volume changes.
-func effectData(_ reverse: Bool, snow: Bool = false) -> Data {
+func effectData(_ reverse: Bool, _ objet: Lancer) -> Data {
+  let snow = objet.id == "neige"
   var data = Data()
   func tag(_ s: String) { data.append(contentsOf: s.utf8) }
   func number<T: FixedWidthInteger>(_ x: T) {

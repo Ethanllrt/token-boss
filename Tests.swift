@@ -402,7 +402,7 @@ func testBase() {
     }
   }
   for (reverse, snow) in [(false, false), (true, false), (false, true), (true, true)] {  // every sound has a body and never clips
-    let d = effectData(reverse, snow: snow)
+    let d = effectData(reverse, lancer(snow ? "neige" : "fouet"))
     let peak = d.dropFirst(44).withUnsafeBytes { Array($0.bindMemory(to: Int16.self)) }.map { abs(Int($0)) }.max() ?? 0
     assert(peak > 6000 && peak < 32000)
     assert(snow ? d.count > 30000 : d.count < 10000)

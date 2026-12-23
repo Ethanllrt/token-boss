@@ -8,8 +8,6 @@ func season(_ date: Date = Date()) -> String? {
   if (month == 12 && day >= 1) || (month == 1 && day <= 6) { return "noel" }
   return nil
 }
-// The blow the player chooses: 0 lash, 1 snowball. Until they choose, winter means snowballs.
-var throwMode: Int { prefs.object(forKey: "throw") != nil ? prefs.integer(forKey: "throw") : (christmas ? 1 : 0) }
 var christmas: Bool { season() == "noel" }
 
 let santaHat = [

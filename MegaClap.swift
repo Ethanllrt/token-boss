@@ -122,7 +122,7 @@ final class MegaView: NSView {
       if lashAge >= 0 && age < 3.6 {
         let from = NSPoint(x: x - side * 60, y: y)
         let to = NSPoint(x: side * 30, y: Double(i % 3 - 1) * 45)
-        whip(from, to, lashAge, -side, accents[i % 4])
+        whip(monLancer, from, to, lashAge, -side, accents[i % 4])
       }
     }
     if hit > 0 {
@@ -172,9 +172,10 @@ func showMega(_ allies: [Ally]) {
     b.muteUntil = now + 1.3
     for i in 0..<3 {
       DispatchQueue.main.asyncAfter(deadline: .now() + 0.55 + Double(i) * 0.13) {
-        b.reverseFX?.currentTime = 0
-        b.reverseFX?.volume = testing ? 0 : 1
-        b.reverseFX?.play()
+        let fx = b.son(lancer("fouet"), true)
+        fx?.currentTime = 0
+        fx?.volume = testing ? 0 : 1
+        fx?.play()
       }
     }
   }

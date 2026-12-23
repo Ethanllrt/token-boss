@@ -357,7 +357,7 @@ final class FightView: NSView {
         strikes.append((mv.kind, mv.age, spot.x, spot.y))
       }
       if silent && !dead && !calm && t.truncatingRemainder(dividingBy: 0.6) < 0.53 {
-        whip(NSPoint(x: 0, y: 30), base, t.truncatingRemainder(dividingBy: 0.6), side, 0xff3355)
+        whip(monLancer, NSPoint(x: 0, y: 30), base, t.truncatingRemainder(dividingBy: 0.6), side, 0xff3355)
       }
       if spot != base { box(x - 30, 388, 60, 5, ink, 2, 0.4) }  // its shadow stays behind
       g.saveGState()
@@ -381,9 +381,9 @@ final class FightView: NSView {
       let dir: Double = sx >= 0 ? 1 : -1
       let from = NSPoint(x: sx + dir * 30, y: sy + 20)
       let to = NSPoint(x: hitPoint.x + dir * 50, y: hitPoint.y)
-      if lashAge < 0.53 { whip(from, to, lashAge, -dir, accent) }
-      if kind == 4 && lashAge > 0.25 && lashAge < 0.7 { whip(from, NSPoint(x: hitPoint.x - dir * 50, y: hitPoint.y + 30), lashAge - 0.25, -dir, accents[0]) }
-      if kind == 3 && lashAge > 0.1 && lashAge < 0.63 { whip(NSPoint(x: -dir * 200, y: 80), to, lashAge - 0.1, dir, accents[3]) }
+      if lashAge < 0.53 { whip(monLancer, from, to, lashAge, -dir, accent) }
+      if kind == 4 && lashAge > 0.25 && lashAge < 0.7 { whip(monLancer, from, NSPoint(x: hitPoint.x - dir * 50, y: hitPoint.y + 30), lashAge - 0.25, -dir, accents[0]) }
+      if kind == 3 && lashAge > 0.1 && lashAge < 0.63 { whip(monLancer, NSPoint(x: -dir * 200, y: 80), to, lashAge - 0.1, dir, accents[3]) }
       burst(to, lashAge, accent, kind == 2 ? 8 : 4)
     }
     if victory && squash > 0 {

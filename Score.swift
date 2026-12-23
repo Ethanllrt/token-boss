@@ -114,7 +114,7 @@ final class ScorePage: NSView {
   // The podium shows off when the tab opens, and a newcomer knocks the one he replaces off the stand.
   func opened() {
     emoteStart = now
-    danceVariant = Int.random(in: 0..<danceNames.count)
+    danceVariant = Int.random(in: 0..<danses.count)
     dance()
   }
   func dance() {
@@ -336,32 +336,19 @@ final class ScorePage: NSView {
       if !replaced { label(exact(rank[keyPath: score]), x + 55, top + 29, 13, paper, true, true) }
       // Short Fortnite-style dances when the tab opens: Floss (swaying), Electro shuffle (side steps), Take the L (hops).
       let a: Double = now - emoteStart - Double(place) * 0.25
-      let kind = (place * 2 + danceVariant) % danceNames.count  // a different mix each time the tab opens
-      var lift = 0.0, tilt = 0.0, squash = 1.0, slide = 0.0
-      if a >= 0 && a < danceLength {
-        let fade = min(1, (danceLength - a) / 0.4)  // settles at the end instead of cutting
-        switch kind {
-        case 0: tilt = sin(a * 12) * 0.14 * fade; slide = -sin(a * 12) * 7 * fade  // Floss: hips go against the arms
-        case 1: lift = -5 * max(0, sin(a * 2.4 * .pi)) * fade; tilt = -0.1 * max(0, sin(a * 2.4 * .pi) * 2.5) * fade
-        case 2: slide = sin(a * 5) * 5 * fade; lift = -4 * abs(sin(a * 5)) * fade
-        case 3: lift = -9 * abs(sin(a * 5.5)) * fade
-        case 4: slide = 0; lift = 0
-        default: lift = -20 * abs(sin(Double.pi * a / 0.55)) * fade
-        }
+      let kind = (place * 2 + danceVariant) % danses.count  // a different mix each time the tab opens
+      let dancer = a >= 0 && a < danceLength ? holder?.avatar : nil
+      let amp = min(1, (danceLength - a) / 0.4)  // settles at the end instead of cutting
+      var hop = 0.0  // the winner's own, in place of the dance's
+      if usurper?.place == place && u >= 0.8 && u < 1.6 {
+        hop = -26 * abs(sin(Double.pi * (u - 0.8) / 0.4)) - (dancer == nil ? 0 : dancePas(kind, a, amp).lift)
       }
-      if usurper?.place == place && u >= 0.8 && u < 1.6 { lift = -26 * abs(sin(Double.pi * (u - 0.8) / 0.4)) }  // the winner's own hop
       g.saveGState()
-      g.translateBy(x: x + 55 + slide, y: top + 18 + lift)
-      g.rotate(by: tilt)
-      g.scaleBy(x: 1, y: squash)
-      if a >= 0 && a < danceLength, let avatar = holder?.avatar {
-        // Dancing: the real character is drawn live, arms included, in its own colours.
-        g.translateBy(x: 0, y: -77.7)
-        g.scaleBy(x: 1.327, y: 1.327)
-        withAvatar(avatar) {
-          sprite(1, 0, .zero, true, .ground, a, 10, 0, false, false, muted: false,
-            dance: kind, danceT: a, amp: min(1, (danceLength - a) / 0.4))
-        }
+      g.translateBy(x: x + 55, y: top + 18 + hop)
+      if let dancer {
+        g.translateBy(x: 0, y: 43 * danceScale - 77.7)
+        g.scaleBy(x: danceScale, y: danceScale)
+        danser(kind, a, amp, dancer)
       } else {
         holder?.face?.draw(in: NSRect(x: -73, y: -160, width: 146, height: 160), from: .zero,
           operation: .sourceOver, fraction: 1, respectFlipped: true,
@@ -423,3 +410,6 @@ final class ScorePage: NSView {
     label(weekly && !ranks.isEmpty ? L("{0} · remis à zéro lundi", status) : status, 190, 504, 11, 0xbab6ce, false, true)
   }
 }
+
+// Last week, for the letter; nil while there is nothing to tell.
+func derniereLettre(_ done: @escaping (Lettre?) -> Void) { done(nil) }

@@ -44,8 +44,6 @@ func pixel(_ rows: [String], _ x: Double, _ y: Double, _ u: Double, _ palette: [
     }
   }
 }
-let names = ["Claude", "ChatGPT", "Codex"]
-let colors = [0xff895d, 0x53ebc1, 0x7dbaff]
 let defaultHead = [
   "       ##  ###     ",
   "    ###bh##bhh##   ",
@@ -92,15 +90,15 @@ func spritePose(_ center: NSPoint, _ height: Double, _ held: Bool) -> Pose {
 func sprite(
   _ index: Int, _ id: Int, _ pos: NSPoint, _ right: Bool, _ stance: Pose, _ t: Double,
   _ age: Double, _ combo: Int, _ sleepy: Bool, _ working: Bool, muted: Bool = !b.listening,
-  reverse: Bool? = nil, dance: Int = -1, danceT: Double = 0, amp: Double = 1
+  reverse: Bool? = nil, dance: Int = -1, danceT: Double = 0, amp: Double = 1,
+  objet: Lancer = monLancer
 ) {
   let g = NSGraphicsContext.current!.cgContext
   g.saveGState()
   defer { g.restoreGState() }
   let human = index == 1
   let rebel = reverse ?? (combo >= 8)
-  // A snowball takes 0.4 s to land: the target only flinches (and gets its snow) when it arrives.
-  let hs = throwMode == 1 ? 0.4 : 0.15
+  let hs = objet.impact  // the target only flinches (and gets its snow) when it lands
   let hurt = combo > 0 && (human == rebel && age >= hs && age < hs + 0.29)
   let attacking = combo > 0 && human != rebel && age < 0.4
   let u = human ? 3.0 : 4.0
@@ -116,7 +114,7 @@ func sprite(
     // Sitting means a little hovering seat: flames underneath.
     if seat { for x in [-20.0, 20] { flames(x, y + 6, 0.7, t) } }
     box(-34, y, 68, 5, ink, 2, 0.65)
-    box(-29, y, 58, 2, human ? lime : colors[id])
+    box(-29, y, 58, 2, human ? lime : ias[id].couleur)
   }
   if stance == .held && now < b.liftUntil[index] {
     for x in [-9.0, 9] { flames(x, feet - 2, 0.9, t) }
@@ -144,7 +142,7 @@ func sprite(
   }
   if curled {
     curledEthan(muted)
-    if throwMode == 1 { snowCover(true, shownSnow, curled: true) }
+    snowCover(objet, true, shownSnow, curled: true)
   } else if human {
     for i in [-1.0, 1.0] {
       let x = i * 9 + (seat ? 4 : 0)
@@ -209,10 +207,9 @@ func sprite(
       }
     }
     if dance >= 0 { danceArms(dance, danceT, amp) }
-    if throwMode == 1 { snowCover(true, shownSnow) }
+    snowCover(objet, true, shownSnow)
   } else {
-    let color = colors[id]
-    let shadow = [0xcb5039, 0x108e80, 0x3558d8][id]
+    let color = ias[id].couleur, shadow = ias[id].ombre
     let body = hang ? -19.0 : -17.0
     for (i, x) in [-20.0, -12, 8, 16].enumerated() {
       let swing = seat || hang || working || stance == .held || age < 0.7
@@ -260,7 +257,7 @@ func sprite(
     }
     if sleepy { box(-2, 6, 5, 4, ink) }
     if hurt { box(-6, 7, 12, 4, ink) }
-    if throwMode == 1 { snowCover(false, shownSnow) }
+    snowCover(objet, false, shownSnow)
   }
 }
 // Knees up, arms around them, head down: your avatar after too many hits.
@@ -304,211 +301,6 @@ func snore(_ x: Double, _ y: Double) {
   label("z", x + 7, y, 7, lime)
 }
 func clamp(_ x: Double, _ lo: Double, _ hi: Double) -> Double { max(lo, min(hi, x)) }
-// A leather lash, thick at the hand and thin at the tip, with a wave running out to the crack.
-func lash(_ from: NSPoint, _ to: NSPoint, _ age: Double, _ count: Int) -> [NSPoint] {
-  let out = min(1, max(0, age / 0.17))
-  let reach = (1 - pow(1 - out, 3)) * (1 - min(1, max(0, (age - 0.3) / 0.23)))
-  let span = hypot(to.x - from.x, to.y - from.y)
-  let arc = min(90, span * 0.25 + 24) * (1 - out * 0.7) * (from.y < 140 ? -1 : 1)
-  return (0...count).map { i in
-    let p = Double(i) / Double(count)
-    let wave = sin(p * .pi * 3 - age * 38) * 14 * (1 - out * 0.85) * p
-    return NSPoint(
-      x: from.x + (to.x - from.x) * reach * p,
-      y: from.y + (to.y - from.y) * reach * p - sin(p * .pi) * arc + wave)
-  }
-}
-// Snow that stays on whoever was hit: small random clumps on the head, shoulders and body, more at the top, never outside.
-// The spread is fixed (seeded), so it does not flicker between frames; each hit adds more and healing melts it.
-func snowCover(_ human: Bool, _ snow: Int, curled: Bool = false) {
-  let n = min(snow, Team.snowMax) * 2
-  var seed: UInt64 = human ? 11 : 29
-  func rnd() -> Double {
-    seed = seed &* 6364136223846793005 &+ 1442695040888963407
-    return Double(seed >> 33) / Double(1 << 31)
-  }
-  for _ in 0..<n {
-    let r = rnd(), q = rnd(), size = 3 + (rnd() * 3).rounded(.down)
-    let x: Double, y: Double
-    if curled {  // knees up, head down: the whole lump is lower
-      x = -24 + q * 48
-      y = -12 + r * r * 50
-    } else if human {
-      if rnd() < 0.55 {  // hair and shoulders
-        x = -24 + q * 48
-        y = -43 + r * r * 30
-      } else {  // jacket
-        x = -20 + q * 40
-        y = 4 + r * 20
-      }
-    } else {
-      x = -23 + q * 44
-      y = -16 + r * r * 32
-    }
-    box(x, y, size + 1, size - 1, paper)
-    box(x + 1, y + size - 2, size - 1, 1, 0xbcd9ff)
-    if rnd() < 0.4 { box(x + size - 1, y + 1, 2, 2, paper) }
-  }
-  snowMound(human, snow, curled)
-}
-// Past about ten snowballs the clumps merge into a heap that grows until the character is nearly buried.
-func snowMound(_ human: Bool, _ snow: Int, _ curled: Bool = false) {
-  let level = clamp(Double(snow - 8) / 20, 0, 1)
-  guard level > 0 else { return }
-  let bottom = human ? 42.0 : 28.0, top = curled ? -12.0 : human ? -42.0 : -20.0
-  let h = (bottom - top) * level, w = (human ? 33.0 : 31.0) * (0.55 + 0.45 * level)
-  var seed: UInt64 = human ? 5 : 17
-  var y = bottom
-  while y > bottom - h {
-    seed = seed &* 6364136223846793005 &+ 1442695040888963407
-    let bump = Double(seed >> 60) / 15 * 3 - 1.5
-    let up = (bottom - y) / h
-    let half = (w * (1 - up * up).squareRoot() + bump).rounded()
-    box(-half, y - 3, half * 2, 3.5, paper)
-    box(half - 5, y - 3, 5, 3.5, 0xbcd9ff)
-    y -= 3
-  }
-}
-// Six short dances. Arms are two segments (upper arm, forearm) from the shoulder; `u` and `f` are their angles seen from the
-// character: 0 down, π/2 out to the side, π straight up. `amp` brings them back to rest at the end of the dance.
-let danceNames = ["Floss", "Dab", "Disco", "Raise the roof", "Robot", "Victoire"]
-func danceArm(_ dir: Double, _ u: Double, _ f: Double, _ pres: Double) {
-  // Small, snapped to the 3 px grid of the sprite, like the other arms. `pres` grows them out of the shoulder.
-  let l1 = 13.0 * pres, l2 = 12.0 * pres
-  func snap(_ p: NSPoint) -> NSPoint { NSPoint(x: (p.x / 3).rounded() * 3, y: (p.y / 3).rounded() * 3) }
-  let s = NSPoint(x: dir * 23, y: 9)
-  let e = NSPoint(x: s.x + dir * sin(u) * l1, y: s.y + cos(u) * l1)
-  let h = NSPoint(x: e.x + dir * sin(f) * l2, y: e.y + cos(f) * l2)
-  var stamps = [NSPoint]()
-  for (a, b) in [(s, e), (e, h)] {
-    for k in 0...6 {
-      let p = Double(k) / 6
-      stamps.append(snap(NSPoint(x: a.x + (b.x - a.x) * p, y: a.y + (b.y - a.y) * p)))
-    }
-  }
-  // Outline first, then the sleeve on top, so the stamps do not cut each other into stripes.
-  for p in stamps { box(p.x - 5, p.y - 5, 10, 10, ink) }
-  for p in stamps { box(p.x - 3, p.y - 3, 6, 6, violet) }
-  let hand = snap(h)
-  box(hand.x - 5, hand.y - 5, 10, 10, ink)
-  box(hand.x - 3, hand.y - 3, 6, 6, 0xffbc92)
-}
-func danceArms(_ kind: Int, _ t: Double, _ amp: Double) {
-  // The arms come out at the start and go back in at the end: nothing pops in or stays after the dance.
-  let pres = min(amp, clamp(t / 0.25, 0, 1))
-  guard pres > 0.06 else { return }
-  for dir in [-1.0, 1.0] {
-    let rest = 0.12
-    var u = rest, f = rest
-    let beat = t * 2.4
-    switch kind {
-    case 0:  // Floss: both arms swing across the body, straight
-      u = 0.95 * sin(t * 12) * dir
-      f = u
-    case 1:  // Dab: one arm folded over the face, the other shot out on the same side, snapped on every beat
-      let p = min(1, max(0, sin(beat * .pi) * 2.5))
-      let (pu, pf) = dir > 0 ? (-2.0, -3.0) : (2.3, 2.3)
-      u = rest + (pu - rest) * p
-      f = rest + (pf - rest) * p
-    case 2:  // Disco: one arm points to the sky, the other on the hip, then they swap
-      let up = Int(floor(t * 2.6)) % 2 == 0
-      let pointing = (dir > 0) == up
-      if pointing { u = 2.55; f = 2.55 } else { u = 0.95; f = -0.5 }
-    case 3:  // Raise the roof: elbows out, hands pumping to the ceiling
-      u = 1.35; f = 2.6 + 0.5 * sin(t * 11 + (dir > 0 ? 0 : .pi))
-    case 4:  // Robot: stiff right angles, one jerk every beat
-      switch Int(floor(t * 3.4)) % 4 {
-      case 0: u = 1.57; f = 1.57
-      case 1: u = 1.57; f = 3.14
-      case 2: u = 0.3; f = 1.57
-      default: u = 1.57; f = 0
-      }
-    default:  // Victory: arms in a V, pumped
-      u = 2.45 + 0.2 * sin(t * 9); f = u
-    }
-    danceArm(dir, rest + (u - rest) * pres, rest + (f - rest) * pres, pres)
-  }
-}
-// A round pixel snowball with a blue shadow side.
-func snowball(_ c: NSPoint) {
-  let u: Double = 4
-  for dy in -2...2 {
-    for dx in -2...2 where abs(dx) + abs(dy) <= 3 {
-      let shade = dx + dy > 0 ? 0xbcd9ff : paper
-      box(c.x + Double(dx) * u - u / 2, c.y + Double(dy) * u - u / 2, u, u, shade)
-    }
-  }
-}
-func whip(
-  _ from: NSPoint, _ to: NSPoint, _ age: Double, _ dir: Double, _ accent: Int
-) {
-  // The setting "throw": 1 = a snowball thrown in an arc instead of the lash.
-  let snow = throwMode == 1
-  let count = max(36, Int(hypot(to.x - from.x, to.y - from.y) / 2.5))
-  let points = snow ? [] : lash(from, to, age, count)
-  func block(_ p: NSPoint, _ size: Double, _ color: Int) {
-    let s = (size / 2).rounded() * 2
-    box((p.x - s / 2).rounded(), (p.y - s / 2).rounded(), s, s, color)
-  }
-  let width = { (i: Int) in 8 - 5.5 * Double(i) / Double(count) }
-  // Outline first, then leather: overlapping blocks never draw lines across the lash.
-  for (i, p) in points.enumerated() { block(p, width(i) + 4, ink) }
-  for (i, p) in points.enumerated() {
-    block(p, width(i), i > count * 4 / 5 ? accent : (i / 4) % 2 == 0 ? 0x9a5433 : 0xc47a48)
-  }
-  if snow {
-    let p = clamp(age / 0.4, 0, 1)
-    if p < 1 {
-      let arc = sin(p * .pi) * 46
-      snowball(NSPoint(x: from.x + (to.x - from.x) * p, y: from.y + (to.y - from.y) * p - arc))
-    } else {
-      // Splat: flakes fly out of the spot where it landed.
-      let s = clamp((age - 0.4) / 0.13, 0, 1)
-      for k in 0..<10 {
-        let a = Double(k) / 10 * 2 * .pi
-        let r = 8 + 26 * s * (k % 2 == 0 ? 1 : 0.6)
-        box(to.x + cos(a) * r - 3, to.y + sin(a) * r - 3, 6, 6, k % 3 == 0 ? 0xbcd9ff : paper)
-      }
-    }
-  }
-  box(from.x - 9 * dir - 5, from.y - 4, 14, 10, ink, 3)
-  box(from.x - 9 * dir - 3, from.y - 2, 10, 6, 0x6b3525, 2)
-  box(from.x - 2, from.y - 5, 4, 12, gold)
-  // The crack: a star that opens where the tip lands.
-  if age >= 0.15 && age < 0.42 {
-    let grow = (age - 0.15) / 0.27
-    for k in 0..<8 {
-      let a = Double(k) * .pi / 4
-      let near = 8 + grow * 22
-      for step in 0..<3 {
-        let r = near + Double(step) * 5
-        block(
-          NSPoint(x: to.x + cos(a) * r, y: to.y + sin(a) * r),
-          (k % 2 == 0 ? 7 : 5) - Double(step) - grow * 2, step == 2 ? accent : paper)
-      }
-    }
-  }
-}
-// The shout lands near whoever was hit, never twice at the same spot, and pops.
-func impact(
-  _ text: String, _ at: NSPoint, _ dir: Double, _ age: Double, _ combo: Int, _ size: NSSize
-) {
-  let side = Double((combo * 7) % 9) - 4
-  let high = Double((combo * 5) % 4)
-  let pop = 1 + max(0, 0.28 - age) * 4
-  let color = [lime, gold, 0x53ebc1, 0xff679d][combo % 4]
-  let g = NSGraphicsContext.current!.cgContext
-  g.saveGState()
-  g.translateBy(
-    x: clamp(at.x - dir * 34 + side * 16, 80, size.width - 80),
-    // Above the one hit, or under their feet when the bubble already owns the top.
-    y: clamp(at.y < 170 ? at.y + 34 + high * 4 : at.y - 92 - high * 14 - age * 22, 20, size.height - 30))
-  g.rotate(by: side * 0.05)
-  g.scaleBy(x: pop, y: pop)
-  for x in [-2.0, 0, 2] { for y in [-2.0, 0, 3] { label(text, x, y, 22, ink, false, true) } }
-  label(text, 0, 0, 22, color, false, true)
-  g.restoreGState()
-}
 // Six life blocks over whoever is not at full health, with what was just taken and given.
 func healthBars(_ points: [NSPoint], _ age: Double, _ combo: Int, _ rebel: Bool) {
   let energy = b.teams[b.id].energy
@@ -527,62 +319,16 @@ func healthBars(_ points: [NSPoint], _ age: Double, _ combo: Int, _ rebel: Bool)
     label("+1", points[1 - target].x + 34, points[1 - target].y - 40 - rise, 13, 0x53ebc1, true, true)
   }
 }
-func effects(
-  _ points: [NSPoint], _ size: NSSize, _ age: Double, _ combo: Int, _ phrase: String,
-  _ sleepy: Bool, _ activity: String, reverse: Bool? = nil, pace: Double = 1
-) {
-  let rebel = reverse ?? (combo >= 8)
-  let active = age < 2.55 && combo > 0
-  let from = points[active && !rebel ? 1 : 0]
-  let to = points[active && !rebel ? 0 : 1]
-  let dx = to.x - from.x
-  let dy = to.y - from.y
-  let dir = dx >= 0 ? 1.0 : -1.0
-  let accent = rebel ? 0xff679d : gold
-  let throwAge = age * pace
-  let snow = throwMode == 1
-  let lag = snow ? 0.25 : 0  // the snowball lands later than the lash cracks
-  if throwAge < 0.53 + lag && active {
-    let start = NSPoint(x: from.x + dir * 27, y: from.y + (rebel ? -3 : 6))
-    let end = NSPoint(x: to.x - dir * 19, y: to.y - 6)
-    if throwAge < 0.53 { whip(start, end, throwAge, dir, accent) }
-    burst(end, throwAge - lag, snow ? 0xbcd9ff : accent, combo)
-  }
-  let close = abs(dx) < 235
-  if age > 0.14 + lag / pace && age < 1.2 && active && (!close || abs(dy) > 150) {
-    let msg = rebel ? L("GRÈVE !") : (combo >= 3 ? L("TURBO ×{0}", combo) : snow ? L("PAF !") : L("CRACK !"))
-    impact(msg, to, dir, age - lag / pace, combo, size)
-  }
-  healthBars(points, age, combo, rebel)
-  guard active || !activity.isEmpty else { return }
-  let line =
-    active
-    ? phrase
-    : perso.status(activity)
-  let w = Double(line.count) * 8.15 + 24
-  let x = clamp(from.x - w / 2, 8, size.width - w - 8)
-  var y = from.y >= 101 ? from.y - 96 : from.y + 53
-  if abs(to.x - from.x) < w / 2 + 45 && abs(to.y - y - 16) < 61 {
-    let other = from.y >= 101 ? from.y + 53 : from.y - 96
-    if other > 6 && other < size.height - 40 { y = other }
-  }
-  y = clamp(y, 6, size.height - 40)
-  box(x - 3, y - 3, w + 6, 38, ink, 9)
-  box(x, y, w, 30, paper, 6)
-  let tail = clamp(from.x, x + 14, x + w - 14)
-  box(tail - 5, y < from.y ? y + 29 : y - 6, 10, 7, paper)
-  label(line, x + w / 2, y + 6, 13, ink, true, true)
-}
 func stage(
   _ id: Int, _ t: Double, _ age: Double, _ combo: Int, _ phrase: String, _ sleepy: Bool,
-  _ activity: String = "", reverse: Bool? = nil
+  _ activity: String = "", reverse: Bool? = nil, objet: Lancer = monLancer
 ) {
   let points = [NSPoint(x: 59, y: 130), NSPoint(x: 360, y: 118)]
   for i in 0...1 {
     sprite(
-      i, id, points[i], i == 0, .ground, t, age, combo, sleepy, activity == "work", reverse: reverse
-    )
+      i, id, points[i], i == 0, .ground, t, age, combo, sleepy, activity == "work", reverse: reverse,
+      objet: objet)
   }
   effects(
-    points, NSSize(width: 420, height: 180), age, combo, phrase, sleepy, activity, reverse: reverse)
+    points, NSSize(width: 420, height: 180), age, combo, phrase, sleepy, activity, reverse: reverse, objet: objet)
 }

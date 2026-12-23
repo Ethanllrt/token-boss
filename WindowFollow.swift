@@ -61,7 +61,7 @@ extension Boss {
   func applyWindow(_ frame: NSRect, _ ai: Int) {
     guard frame != area || !following || placementID != ai else { return }
     placementID = ai
-    let key = "anchors." + names[ai]
+    let key = "anchors." + ias[ai].nom
     let saved = (prefs.array(forKey: key) ?? prefs.array(forKey: "windowAnchors")) as? [Double]
     let anchors =
       saved?.count == 4
@@ -138,7 +138,7 @@ extension Boss {
     // Windows do not move while nobody touches the Mac.
     if idle < 30 { followWindow() }
     let app = NSWorkspace.shared.frontmostApplication?.localizedName?.lowercased() ?? ""
-    guard teams[id].hurt, names.contains(where: { app.contains($0.lowercased()) }) else {
+    guard teams[id].hurt, knownAI(app) != nil else {
       workSeconds = 0
       return
     }

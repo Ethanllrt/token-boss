@@ -174,7 +174,7 @@ extension Boss {
       let anchors: [Double] = points.enumerated().flatMap { i, p -> [Double] in
         [p.x / area.width, p.y / (area.height - foot(i))]
       }
-      prefs.set(anchors, forKey: "anchors." + names[placementID ?? id])
+      prefs.set(anchors, forKey: "anchors." + ias[placementID ?? id].nom)
       return
     }
     prefs.set(points.flatMap { [$0.x, $0.y] }, forKey: "duo")

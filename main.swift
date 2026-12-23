@@ -14,7 +14,7 @@ func frontApp() -> String {
   return ((app?.localizedName ?? "") + " " + (app?.bundleIdentifier ?? "")).lowercased()
 }
 func aiIndex(_ app: String, extra: [String] = perso.apps ?? []) -> Int? {
-  names.firstIndex { app.contains($0.lowercased()) }
+  knownAI(app)
     ?? (extra.contains { !$0.isEmpty && app.contains($0.lowercased()) } ? 0 : nil)
 }
 let ownerName =
@@ -40,14 +40,15 @@ final class Scene: NSView {
       effects(
         b.points.map { NSPoint(x: $0.x / s, y: $0.y / s) },
         NSSize(width: b.area.width / s, height: b.area.height / s), now - b.when, b.combo, b.line,
-        b.asleep, b.activity, reverse: b.reverse, pace: b.pace)
+        b.asleep, b.activity, reverse: b.reverse, pace: b.pace, objet: monLancer)
       b.flightFX(s)
       return
     }
     let g = NSGraphicsContext.current!.cgContext
     g.scaleBy(x: bounds.width / 420, y: bounds.height / 180)
     stage(
-      b.id, now, now - b.when, b.combo, b.line, b.asleep, b.activity, reverse: b.reverse)
+      b.id, now, now - b.when, b.combo, b.line, b.asleep, b.activity, reverse: b.reverse,
+      objet: monLancer)
   }
 }
 class Console: NSView {
@@ -85,7 +86,7 @@ class Console: NSView {
       b.notice.isEmpty
         ? (b.visible
           ? (b.mode == 0 && !b.detected
-            ? L("En attente de Claude, ChatGPT ou Codex") : L("Écran actif  ·  {0}", names[b.id]))
+            ? L("En attente de Claude, ChatGPT ou Codex") : L("Écran actif  ·  {0}", ias[b.id].nom))
           : L("Masqué  ·  Micro coupé")) : b.notice, 20, 279, 12, paper, false)
     if showHints { label(L("⌃⌥B ON/OFF   ⌃⌥X Clap   ⌃⌥M Micro   ⌃⌥S Son   ⌃⌥T Menu"), 20, 421, 10, 0xbab6ce) }
     box(20, 444 - b.shift, 340, 1, 0x593060)
@@ -125,7 +126,7 @@ class Boss: NSObject, NSApplicationDelegate {
   var sound = prefs.bool(forKey: "sound"), when = -100.0, line = "", notice = "", activity = "",
     until = 0.0
   var placementID: Int?
-  var teams = Array(repeating: Team(), count: 3)
+  var teams = Array(repeating: Team(), count: ias.count)
   var returnMonitor: Any?
   var lastCare = -100.0, voiced = 0.0, lastVoice = -100.0
   var following = false
@@ -151,10 +152,7 @@ class Boss: NSObject, NSApplicationDelegate {
   var reverse: Bool { clickTarget.map { $0 == 1 } ?? (combo >= 8) }
   var micGeneration = 0
   var muteUntil = 0.0
-  lazy var normalFX = try? AVAudioPlayer(data: effectData(false))
-  lazy var reverseFX = try? AVAudioPlayer(data: effectData(true))
-  lazy var snowFX = try? AVAudioPlayer(data: effectData(false, snow: true))
-  lazy var snowReverseFX = try? AVAudioPlayer(data: effectData(true, snow: true))
+  var sons = [String: AVAudioPlayer]()
   var fx: AVAudioPlayer?
   var meltTimer: Timer?, melted = 0.0
   var mic: AVAudioEngine?, level = prefs.integer(forKey: "level"), requesting = false
@@ -209,7 +207,7 @@ class Boss: NSObject, NSApplicationDelegate {
     countKey.target = self
     countKey.action = #selector(openDetails)
     ui.addSubview(countKey)
-    for (i, s) in ([L("Auto")] + names).enumerated() {
+    for (i, s) in ([L("Auto")] + ias.map(\.nom)).enumerated() {
       add(s, 20 + i * 86, 242, 81, 30) {
         self.mode = i
         prefs.set(i, forKey: "mode")
@@ -467,7 +465,7 @@ class Boss: NSObject, NSApplicationDelegate {
     hint.display(show)
     for i in 0...3 {
       keys[i].active = mode == i
-      keys[i].accent = i == 0 ? lime : colors[i - 1]
+      keys[i].accent = i == 0 ? lime : ias[i - 1].couleur
     }
     keys[4].active = true
     keys[5].title = visible ? L("Masquer  ·  OFF") : L("Afficher  ·  ON")

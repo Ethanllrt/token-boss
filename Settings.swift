@@ -59,7 +59,7 @@ extension Boss {
     page.throwKey = throwing
     page.addSubview(throwing)
     throwing.title = throwTitle
-    throwing.active = throwMode == 1
+    throwing.active = monLancer.id == "neige"
     let shortcuts = Key("", 16, 236, 170, 40) { [weak self] in self?.toggleShortcuts() }
     page.shortcutKey = shortcuts
     page.addSubview(shortcuts)
@@ -105,14 +105,14 @@ extension Boss {
     update()
   }
   func toggleThrow() {
-    prefs.set(1 - throwMode, forKey: "throw")
+    monLancer = lancer(monLancer.id == "neige" ? "fouet" : "neige")
     refreshThrowKey()
   }
   func refreshThrowKey() {
     settings.throwKey.title = throwTitle
     settings.throwKey.needsDisplay = true
   }
-  var throwTitle: String { throwMode == 1 ? L("Coup · Boule de neige") : L("Coup · Fouet") }
+  var throwTitle: String { monLancer.id == "neige" ? L("Coup · Boule de neige") : L("Coup · Fouet") }
 
   // Each page gets the height of its content: no empty band under it.
   func fitPopover() {

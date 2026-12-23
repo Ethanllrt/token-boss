@@ -10,7 +10,7 @@ let textes: [String: [String: String]] = [
 var langue: String = {
   if let chosen = prefs.string(forKey: "langue") { return chosen }
   if testing || FileManager.default.fileExists(atPath: persoFile.path) { return "fr" }
-  let mac = Locale(identifier: Locale.preferredLanguages.first ?? "en").language.languageCode?.identifier ?? "en"
+  let mac = Locale.preferredLanguages.first?.split(separator: "-").first.map(String.init) ?? "en"
   return mac == "fr" || textes[mac] != nil ? mac : "en"
 }() {
   didSet { prefs.set(langue, forKey: "langue") }
