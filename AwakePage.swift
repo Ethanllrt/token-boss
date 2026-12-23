@@ -97,14 +97,14 @@ final class AwakePage: NSView {
   }
 
   override func draw(_ rect: NSRect) {
+    miroir = rtl ? 380 : nil
+    defer { miroir = nil }
     box(0, 0, 380, 530, 0x170e20, 0, 0.3)
     label(L("GARDER ÉVEILLÉ"), 20, 16, 13, lime, true)
     glass(16, 40, 348, 212)
     var status = L("Le Mac suit ses règles normales")
     if let end = b.awakeEnd {
-      let f = DateFormatter()
-      f.dateFormat = "HH:mm"
-      status = end == .distantFuture ? (b.sleepWhenDone ? L("Éveillé jusqu’à la fin de Claude") : L("Éveillé sans limite")) : L("Éveillé jusqu’à {0}", f.string(from: end))
+      status = end == .distantFuture ? (b.sleepWhenDone ? L("Éveillé jusqu’à la fin de Claude") : L("Éveillé sans limite")) : L("Éveillé jusqu’à {0}", heure(end))
     }
     label(status, 28, 59, 12, paper, false)
     if picker.isHidden {
@@ -184,6 +184,7 @@ extension Boss {
     root.addSubview(gearKey)
     settings = makeSettings()
     root.addSubview(settings)
+    [root, awakePage].forEach { $0.retourner() }
     showTab(prefs.integer(forKey: "tab"))
     return root
   }

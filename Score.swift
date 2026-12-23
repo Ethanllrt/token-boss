@@ -138,7 +138,7 @@ func cleanPseudo(_ text: String) -> String {
 var categories: [(tab: String, title: String, rule: String)] { [
   (L("Lanceurs"), L("LE MEILLEUR LANCEUR"), L("Dès le 8e CLAP d’affilée, l’IA riposte : ça compte en Touchés.")),
   (L("Touchés"), L("LE PLUS TOUCHÉ"), L("Les ripostes de l’IA et les clics sur ton propre perso.")),
-  (L("Gentils"), L("LE PLUS GENTIL"), L("Chaque prompt envoyé à Claude compte, et chaque soin quand l’équipe est blessée.")),
+  (L("Gentils"), L("LE PLUS GENTIL"), L("Tes prompts à Claude, et tes soins quand l’équipe est blessée.")),
   (L("Séries"), L("LA PLUS LONGUE SÉRIE"), L("Coups enchaînés à moins de 1,6 s, ripostes comprises.")),
 ] }
 
@@ -307,7 +307,7 @@ final class ScorePage: NSView {
   // Sends my scores and drawing if I took part, then reads this page of the ranking if it is being looked at.
   // While this tab is on screen it renews itself every 30 s.
   func refresh(look: Bool = true) {
-    if key.superview == nil { ([key, landKey] + bar + spans).forEach(addSubview) }
+    if key.superview == nil { ([key, landKey] + bar + spans).forEach(addSubview); retourner() }
     if ticker == nil && !testing {
       ticker = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
         guard let self, self.onScreen else { return }

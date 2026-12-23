@@ -9,9 +9,13 @@ let ink = 0x141223
 let paper = 0xfff7ff
 let lime = 0xf6a9ff
 let gold = 0xffc343
+// Arabic reads from the right: while a page draws with this set to its width, what it draws changes sides.
+// The characters are drawn elsewhere and never turn around.
+var miroir: Double?
 func box(
   _ x: Double, _ y: Double, _ w: Double, _ h: Double, _ color: Int, _ r: Double = 0, _ a: Double = 1
 ) {
+  let x = miroir.map { $0 - x - w } ?? x
   c(color, a).setFill()
   // Thousands of square pixels per frame: a plain fill is far cheaper than a path.
   if r == 0 { return NSRect(x: x, y: y, width: w, height: h).fill(using: .sourceOver) }
@@ -20,20 +24,28 @@ func box(
 // A frosted card: a light veil and a bright edge over the blurred glass.
 func glass(_ x: Double, _ y: Double, _ w: Double, _ h: Double, _ r: Double = 12, _ veil: Double = 0.07) {
   box(x, y, w, h, 0xffffff, r, veil)
+  let x = miroir.map { $0 - x - w } ?? x
   c(0xffffff, 0.16).setStroke()
   NSBezierPath(roundedRect: NSRect(x: x + 0.5, y: y + 0.5, width: w - 1, height: h - 1), xRadius: r, yRadius: r).stroke()
 }
+var surTexte: ((String, NSRect) -> Void)?  // the tests listen here to find texts that are cut or overlap
 func label(
   _ str: String, _ x: Double, _ y: Double, _ size: Double, _ color: Int, _ mono: Bool = true,
   _ centered: Bool = false
 ) {
+  let sens = NSMutableParagraphStyle(), arabe = rtl && str.contains { "\u{600}"..."\u{6ff}" ~= $0 }
+  sens.baseWritingDirection = arabe ? .rightToLeft : .natural  // even when it starts with a Latin name
   let attrs: [NSAttributedString.Key: Any] = [
-    .font: mono
+    .paragraphStyle: sens,
+    .font: mono && !arabe  // there is no fixed-width Arabic: its letters come out stretched
       ? NSFont.monospacedSystemFont(ofSize: size, weight: .bold)
       : NSFont.systemFont(ofSize: size, weight: .heavy), .foregroundColor: c(color),
   ]
   let s = NSAttributedString(string: str, attributes: attrs)
-  s.draw(at: NSPoint(x: x - (centered ? s.size().width / 2 : 0), y: y))
+  let w = s.size().width, left = x - (centered ? w / 2 : 0)
+  let at = NSPoint(x: miroir.map { $0 - left - w } ?? left, y: y)
+  s.draw(at: at)
+  surTexte?(str, NSRect(origin: at, size: s.size()))
 }
 func pixel(_ rows: [String], _ x: Double, _ y: Double, _ u: Double, _ palette: [Character: Int]) {
   for (i, row) in rows.enumerated() {

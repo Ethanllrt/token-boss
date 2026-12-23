@@ -19,6 +19,8 @@ private final class Rows: NSView {
     }
   }
   override func draw(_ rect: NSRect) {
+    miroir = rtl ? bounds.width : nil
+    defer { miroir = nil }
     if rows.isEmpty { label(L("Rien pour l’instant aujourd’hui."), 174, 30, 12, paper, false, true) }
     let total = max(1, rows.reduce(0) { $0 + $1.sent + $1.written })
     for (i, row) in rows.enumerated() {
@@ -61,6 +63,8 @@ final class TokenDetails: NSView {
   required init?(coder: NSCoder) { fatalError() }
 
   override func draw(_ rect: NSRect) {
+    miroir = rtl ? bounds.width : nil
+    defer { miroir = nil }
     box(0, 0, bounds.width, bounds.height, 0x170e20)
     label(L("PAR PROJET"), 120, 20, 16, paper, false)
     let total = rows.reduce(0) { $0 + $1.sent + $1.written }

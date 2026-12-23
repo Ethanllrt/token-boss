@@ -54,6 +54,8 @@ final class Scene: NSView {
 class Console: NSView {
   override var isFlipped: Bool { true }
   override func draw(_ rect: NSRect) {
+    miroir = rtl ? 380 : nil
+    defer { miroir = nil }
     box(0, 0, 380, 566, 0x170e20, 0, 0.3)
     label("TOKEN BOSS", 20, 16, 24, paper, false)
     box(228, 20, 131, 22, lime, 6)
@@ -205,7 +207,7 @@ class Boss: NSObject, NSApplicationDelegate {
     panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
     panel.contentView = scene
     makePlayers()
-    if prefs.object(forKey: "duo") == nil && mode == 0 {
+    if prefs.object(forKey: "duo") == nil && prefs.object(forKey: "mode") == nil {  // 0 is a choice too: Auto
       mode = 1
       prefs.set(mode, forKey: "mode")
     }
@@ -309,6 +311,7 @@ class Boss: NSObject, NSApplicationDelegate {
     details.isHidden = true
     details.close = { [weak self] in self?.showDetails(false) }
     ui.addSubview(details)  // last: it covers the menu while open
+    [ui, details].forEach { $0.retourner() }
     if CommandLine.arguments.contains("--test") {
       test()
       exit(0)
@@ -323,6 +326,7 @@ class Boss: NSObject, NSApplicationDelegate {
       startWelcome()
       return
     }
+    if !testing && proposeNews() { return }
     // The menu opens by itself only the very first time.
     if !prefs.bool(forKey: "welcomed") {
       prefs.set(true, forKey: "welcomed")

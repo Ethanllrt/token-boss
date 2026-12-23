@@ -205,16 +205,12 @@ extension Boss {
 
   var claudeStatus: String {
     if let at = finishedAt, awakeEnd == nil {
-      let f = DateFormatter()
-      f.dateFormat = "HH:mm"
-      return L("Claude a fini à {0} : veille rétablie.", f.string(from: at))
+      return L("Claude a fini à {0} : veille rétablie.", heure(at))
     }
     if !sleepWhenDone { return L("Seule la durée choisie compte.") }
     if awakeEnd == nil { return L("S’arme avec une durée.") }
     guard let at = lastCheck else { return L("Vérifie chaque minute.") }
-    let f = DateFormatter()
-    f.dateFormat = "HH:mm"
-    let seen = f.string(from: at)
+    let seen = heure(at)
     return claudeBusy ? L("Claude travaille · vu à {0}, chaque minute", seen) : L("Claude au repos · vu à {0}, chaque minute", seen)
   }
 
