@@ -13,13 +13,13 @@ final class AwakePage: NSView {
       b.askNotifications()
       self?.refresh()
     }
-    master = key("OFF", 288, 52, 60, 30) {
+    master = key(L("OFF"), 288, 52, 60, 30) {
       if b.awakeEnd == nil { b.choose(6) } else { b.setAwake(nil) }
     }
     for (i, choice) in awakeChoices.enumerated() {
       chips.append(key(choice.0, 28 + i % 4 * 82, 96 + i / 4 * 38, 76, 30) { b.choose(i) })
     }
-    until = key("Jusqu’à…", 28 + 3 * 82, 134, 76, 30) { [weak self] in
+    until = key(L("Jusqu’à…"), 28 + 3 * 82, 134, 76, 30) { [weak self] in
       guard let self else { return }
       self.picker.isHidden.toggle()
       self.confirm.isHidden = self.picker.isHidden
@@ -30,7 +30,7 @@ final class AwakePage: NSView {
     picker.datePickerStyle = .textFieldAndStepper
     picker.isHidden = true
     addSubview(picker)
-    confirm = key("Valider", 212, 173, 76, 28) { [weak self] in
+    confirm = key(L("Valider"), 212, 173, 76, 28) { [weak self] in
       guard let self else { return }
       self.window?.makeFirstResponder(nil)
       b.stayUntil(self.picker.dateValue)
@@ -55,13 +55,13 @@ final class AwakePage: NSView {
       if b.lidOn { b.writeLidFlag() }
       b.refreshAwake()
     }
-    lid = key("OFF", 288, 372, 60, 30) { b.toggleLidPreference() }
-    forget = key("Retirer", 278, 406, 70, 22) { b.forgetLid() }
-    _ = key("Réglages Batterie", 20, 482, 164, 32) {
+    lid = key(L("OFF"), 288, 372, 60, 30) { b.toggleLidPreference() }
+    forget = key(L("Retirer"), 278, 406, 70, 22) { b.forgetLid() }
+    _ = key(L("Réglages Batterie"), 20, 482, 164, 32) {
       NSWorkspace.shared.open(
         URL(string: "x-apple.systempreferences:com.apple.Battery-Settings.extension")!)
     }
-    _ = key("Quitter", 192, 482, 168, 32) { NSApp.terminate(nil) }
+    _ = key(L("Quitter"), 192, 482, 168, 32) { NSApp.terminate(nil) }
   }
   required init?(coder: NSCoder) { fatalError() }
 
@@ -75,22 +75,22 @@ final class AwakePage: NSView {
 
   func refresh() {
     let on = b.awakeEnd != nil
-    master.title = on ? "ON" : "OFF"
+    master.title = on ? L("ON") : L("OFF")
     master.active = on
     for (i, chip) in chips.enumerated() { chip.active = b.awakeChoice == i }
     until.active = b.awakeChoice == awakeChoices.count
-    chips[6].title = b.sleepWhenDone ? "Auto" : "∞"  // no limit, but sleeps when Claude is done
+    chips[6].title = b.sleepWhenDone ? L("Auto") : "∞"  // no limit, but sleeps when Claude is done
     alert.active = b.notifyEnd
-    alert.title = b.notifyEnd ? "Alerte fin ON" : "Alerte fin OFF"
+    alert.title = b.notifyEnd ? L("Alerte fin ON") : L("Alerte fin OFF")
     alert.needsDisplay = true
     lid.active = b.lidOn
     finish.active = b.sleepWhenDone
-    finish.title = finish.active ? "ON" : "OFF"
+    finish.title = finish.active ? L("ON") : L("OFF")
     finish.needsDisplay = true
-    lid.title = !b.lidOn ? "OFF" : sleepDisabled() ? "ON" : "…"
+    lid.title = !b.lidOn ? L("OFF") : sleepDisabled() ? L("ON") : "…"
     forget.isHidden = !b.lidAuthorized
     display.active = prefs.bool(forKey: "keepDisplay")
-    display.title = display.active ? "Reste allumé" : "Peut s’éteindre"
+    display.title = display.active ? L("Reste allumé") : L("Peut s’éteindre")
     floor.title = "\(b.batteryFloor) %"
     ([master, lid, display, floor, until] + chips).forEach { $0.needsDisplay = true }
     needsDisplay = true
@@ -98,36 +98,36 @@ final class AwakePage: NSView {
 
   override func draw(_ rect: NSRect) {
     box(0, 0, 380, 530, 0x170e20, 0, 0.3)
-    label("GARDER ÉVEILLÉ", 20, 16, 13, lime, true)
+    label(L("GARDER ÉVEILLÉ"), 20, 16, 13, lime, true)
     glass(16, 40, 348, 212)
-    var status = "Le Mac suit ses règles normales"
+    var status = L("Le Mac suit ses règles normales")
     if let end = b.awakeEnd {
       let f = DateFormatter()
       f.dateFormat = "HH:mm"
-      status = end == .distantFuture ? (b.sleepWhenDone ? "Éveillé jusqu’à la fin de Claude" : "Éveillé sans limite") : "Éveillé jusqu’à \(f.string(from: end))"
+      status = end == .distantFuture ? (b.sleepWhenDone ? L("Éveillé jusqu’à la fin de Claude") : L("Éveillé sans limite")) : L("Éveillé jusqu’à {0}", f.string(from: end))
     }
     label(status, 28, 59, 12, paper, false)
     if picker.isHidden {
-      label("Clique une durée. Reclique pour arrêter.", 28, 176, 11, 0xbab6ce, false)
+      label(L("Clique une durée. Reclique pour arrêter."), 28, 176, 11, 0xbab6ce, false)
     }
-    label("Veille quand Claude a fini", 28, 209, 13, paper, false)
+    label(L("Veille quand Claude a fini"), 28, 209, 13, paper, false)
     label(b.claudeStatus, 28, 230, 11, b.claudeBusy ? gold : 0xbab6ce, false)
     glass(16, 266, 348, 90)
-    label("Écran (capot ouvert)", 28, 288, 12, paper, false)
-    label("Arrêt sur batterie à", 28, 324, 12, paper, false)
+    label(L("Écran (capot ouvert)"), 28, 288, 12, paper, false)
+    label(L("Arrêt sur batterie à"), 28, 324, 12, paper, false)
     glass(16, 364, 348, 70)
-    label("Continuer écran rabattu", 28, 374, 13, paper, false)
-    label("S’active tout de suite (4 h si rien).", 28, 396, 11, 0xbab6ce, false)
+    label(L("Continuer écran rabattu"), 28, 374, 13, paper, false)
+    label(L("S’active tout de suite (4 h si rien)."), 28, 396, 11, 0xbab6ce, false)
     label(
-      b.lidAuthorized ? "Sans mot de passe désormais." : "Mot de passe demandé une seule fois.", 28,
+      b.lidAuthorized ? L("Sans mot de passe désormais.") : L("Mot de passe demandé une seule fois."), 28,
       412, 11, 0xbab6ce, false)
     if let power = battery() {
       label(
-        "Batterie \(power.percent) %  ·  \(power.plugged ? "sur secteur" : "sur batterie")", 20,
+        power.plugged ? L("Batterie {0} %  ·  sur secteur", power.percent) : L("Batterie {0} %  ·  sur batterie", power.percent), 20,
         444, 11, lime)
     }
     label(
-      sleepDisabled() ? "Capot fermé : le Mac continue ✓" : "Capot fermé : le Mac se met en veille", 20,
+      sleepDisabled() ? L("Capot fermé : le Mac continue ✓") : L("Capot fermé : le Mac se met en veille"), 20,
       461, 11, sleepDisabled() ? gold : 0xbab6ce)
   }
 }
@@ -169,7 +169,7 @@ extension Boss {
     root.addSubview(awakePage)
     scorePage.setFrameOrigin(.init(x: 0, y: 46))
     root.addSubview(scorePage)
-    for (i, tab) in [("Token Boss", bossTab), ("Éveil", moonTab), ("", cupTab)].enumerated() {
+    for (i, tab) in [("Token Boss", bossTab), (L("Éveil"), moonTab), ("", cupTab)].enumerated() {
       let key = TabKey(tab.0, [16, 148, 284][i], 10, i == 2 ? 40 : 128, 32) { [weak self] in self?.showTab(i) }
       key.icon = tab.1
       tabs.append(key)

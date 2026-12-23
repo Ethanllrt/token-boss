@@ -1175,7 +1175,7 @@ func testUpdate() {
   defer { try? FileManager.default.removeItem(at: dir) }
   let here = FileManager.default.currentDirectoryPath
   for name in try! FileManager.default.contentsOfDirectory(atPath: here)
-  where name.hasSuffix(".swift") || ["build.sh", "Info.plist", "Boss.icns"].contains(name) {
+  where name.hasSuffix(".swift") || name.hasSuffix(".lproj") || ["build.sh", "Info.plist", "Boss.icns"].contains(name) {
     try! FileManager.default.copyItem(atPath: here + "/" + name, toPath: dir.path + "/src/top/" + name)
   }
   let tar = Process()

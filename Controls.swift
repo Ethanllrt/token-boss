@@ -44,7 +44,7 @@ extension Boss {
       {
         refs.append(r)
       } else {
-        notice = "Raccourci ⌃⌥" + pair.0.uppercased() + " déjà utilisé."
+        notice = L("Raccourci ⌃⌥{0} déjà utilisé.", pair.0.uppercased())
       }
     }
   }

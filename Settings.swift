@@ -22,14 +22,14 @@ final class SettingsPage: NSView {
   }
   override func draw(_ rect: NSRect) {
     box(0, 0, bounds.width, bounds.height, 0x170e20, 0, 0.97)
-    label("Réglages", 190, 22, 16, lime, false, true)
-    label("Une mise à jour ne touche ni tes réglages ni ton perso.", 190, 112, 10, 0xbab6ce, false, true)
-    label("Tes anciennes réponses sont gardées si tu refais ton perso.", 190, 198, 10, 0xbab6ce, false, true)
+    label(L("Réglages"), 190, 22, 16, lime, false, true)
+    label(L("Une mise à jour ne touche ni tes réglages ni ton perso."), 190, 112, 10, 0xbab6ce, false, true)
+    label(L("Tes anciennes réponses sont gardées si tu refais ton perso."), 190, 198, 10, 0xbab6ce, false, true)
     label(
-      shortcutsOn ? "⌃⌥B ON/OFF · X Clap · M Micro · S Son · T Menu" : "Désactivés : ⌃⌥ + B, X, M, S, T ne font rien.",
+      shortcutsOn ? L("⌃⌥B ON/OFF · X Clap · M Micro · S Son · T Menu") : L("Désactivés : ⌃⌥ + B, X, M, S, T ne font rien."),
       190, 284, 10, 0xbab6ce, false, true)
-    label("Une idée pour Token Boss ?", 190, 370, 13, lime, false, true)
-    label("Elle m’arrive directement, avec ton pseudo. Rien d’autre ne part.", 190, 542, 10, 0xbab6ce, false, true)
+    label(L("Une idée pour Token Boss ?"), 190, 370, 13, lime, false, true)
+    label(L("Elle m’arrive directement, avec ton pseudo. Rien d’autre ne part."), 190, 542, 10, 0xbab6ce, false, true)
     label(note, 190, 560, 11, gold, false, true)
     if !installedVersion.isEmpty { label("Token Boss · " + installedVersion.prefix(7), 190, 582, 10, 0x8a86a0, false, true) }
   }
@@ -41,11 +41,11 @@ extension Boss {
     page.isHidden = true
     updateKey.frame = NSRect(x: 16, y: 64, width: 348, height: 40)
     page.addSubview(updateKey)
-    let redo = Key("Refaire mon perso et mes répliques", 16, 150, 348, 40) { [weak self] in self?.redoPerso() }
+    let redo = Key(L("Refaire mon perso et mes répliques"), 16, 150, 348, 40) { [weak self] in self?.redoPerso() }
     page.addSubview(redo)
     let idea = page.ideaField
     idea.frame = NSRect(x: 16, y: 398, width: 348, height: 86)
-    idea.placeholderString = "Une idée, une envie, un bug…"
+    idea.placeholderString = L("Une idée, une envie, un bug…")
     idea.font = .systemFont(ofSize: 13)
     idea.isBezeled = true
     idea.bezelStyle = .roundedBezel
@@ -54,7 +54,7 @@ extension Boss {
     idea.cell?.wraps = true
     idea.cell?.isScrollable = false
     page.addSubview(idea)
-    page.addSubview(Key("Envoyer mon idée", 16, 494, 348, 40) { [weak self] in self?.sendIdea() })
+    page.addSubview(Key(L("Envoyer mon idée"), 16, 494, 348, 40) { [weak self] in self?.sendIdea() })
     let throwing = Key("", 16, 304, 348, 40) { [weak self] in self?.toggleThrow() }
     page.throwKey = throwing
     page.addSubview(throwing)
@@ -74,8 +74,8 @@ extension Boss {
     return page
   }
 
-  var shortcutTitle: String { shortcutsOn ? "Raccourcis · ON" : "Raccourcis · OFF" }
-  var hintTitle: String { !shortcutsOn ? "Barre · inutile" : prefs.bool(forKey: "hintHidden") ? "Barre · masquée" : "Barre · visible" }
+  var shortcutTitle: String { shortcutsOn ? L("Raccourcis · ON") : L("Raccourcis · OFF") }
+  var hintTitle: String { !shortcutsOn ? L("Barre · inutile") : prefs.bool(forKey: "hintHidden") ? L("Barre · masquée") : L("Barre · visible") }
   func refreshShortcutKey() {
     settings.shortcutKey.title = shortcutTitle
     settings.shortcutKey.active = shortcutsOn
@@ -112,7 +112,7 @@ extension Boss {
     settings.throwKey.title = throwTitle
     settings.throwKey.needsDisplay = true
   }
-  var throwTitle: String { throwMode == 1 ? "Coup · Boule de neige" : "Coup · Fouet" }
+  var throwTitle: String { throwMode == 1 ? L("Coup · Boule de neige") : L("Coup · Fouet") }
 
   // Each page gets the height of its content: no empty band under it.
   func fitPopover() {
@@ -156,17 +156,17 @@ extension Boss {
   // The suggestion box: one closed table on the server, read only by me. Five a day per person.
   func sendIdea() {
     let text = settings.ideaField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard text.count >= 3 else { return settings.say("Écris au moins quelques mots.") }
-    settings.say("Envoi…")
+    guard text.count >= 3 else { return settings.say(L("Écris au moins quelques mots.")) }
+    settings.say(L("Envoi…"))
     let who = scorePage.pseudo ?? perso.surnom ?? ""
     boardCall("suggest", ["p_owner": scorePage.owner, "p_pseudo": who, "p_text": text, "p_version": String(installedVersion.prefix(7))]) {
       [weak self] code, _ in
       guard let page = self?.settings else { return }
       if (200..<300).contains(code) {
         page.ideaField.stringValue = ""
-        page.say("Merci ! Ton idée est bien arrivée ✓")
+        page.say(L("Merci ! Ton idée est bien arrivée ✓"))
       } else {
-        page.say("Pas envoyé : 5 idées par jour au maximum, ou pas de connexion.")
+        page.say(L("Pas envoyé : 5 idées par jour au maximum, ou pas de connexion."))
       }
     }
   }
@@ -177,8 +177,8 @@ extension Boss {
     pop.performClose(nil)
     let welcome = Accueil()
     welcome.done = restartApp
-    welcome.window.contentView?.subviews.compactMap { $0 as? NSButton }.first { $0.title == "Quitter" }?.title = "Annuler"
-    welcome.message.stringValue = "Tes anciennes réponses sont gardées au cas où."
+    welcome.window.contentView?.subviews.compactMap { $0 as? NSButton }.first { $0.title == L("Quitter") }?.title = L("Annuler")
+    welcome.message.stringValue = L("Tes anciennes réponses sont gardées au cas où.")
     welcome.cancel = { [weak self] in
       self?.accueil = nil
       self?.update()

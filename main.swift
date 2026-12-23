@@ -18,7 +18,7 @@ func aiIndex(_ app: String, extra: [String] = perso.apps ?? []) -> Int? {
     ?? (extra.contains { !$0.isEmpty && app.contains($0.lowercased()) } ? 0 : nil)
 }
 let ownerName =
-  (perso.nom ?? NSFullUserName().split(separator: " ").first.map(String.init) ?? "toi").uppercased()
+  (perso.nom ?? NSFullUserName().split(separator: " ").first.map(String.init) ?? L("toi")).uppercased()
 var frozen: Double?  // tests stop the clock here to draw one exact instant
 var now: Double { frozen ?? ProcessInfo.processInfo.systemUptime }
 final class Scene: NSView {
@@ -65,31 +65,31 @@ class Console: NSView {
     box(28, 186, 324, 2, 0x494958)
     if (b.combo == 0 || now - b.when > 2.55) && b.activity.isEmpty && !b.asleep {
       label(ownerName + "   /   TOKEN BOSS", 190, 76, 11, lime, true, true)
-      label("Glisse chaque perso sur ton écran", 190, 98, 12, paper, false, true)
+      label(L("Glisse chaque perso sur ton écran"), 190, 98, 12, paper, false, true)
     }
     let live = b.listening
     let heard = live && now - b.heard < 1.4
     let meter =
       live
-      ? (heard ? "CLAP DÉTECTÉ  ×" + String(b.claps) : "ÉCOUTE  ·  " + String(b.claps) + " CLAPS")
-      : "MICRO COUPÉ"
+      ? (heard ? L("CLAP DÉTECTÉ  ×{0}", b.claps) : L("ÉCOUTE  ·  {0} CLAPS", b.claps))
+      : L("MICRO COUPÉ")
     label(meter, 20, 390, 11, heard ? 0x53ebc1 : lime)
     for i in 0..<22 {
       let on = live && b.meter > Float(i) / 22
       box(205 + Double(i) * 7, 391, 5, 11, on ? (heard ? 0x53ebc1 : lime) : 0x512d58, 1)
     }
 
-    label("BEST ×\(b.best)", 278, 224, 11, 0xc0bcd0)
-    label("ÉQUIPE · " + b.teams[b.id].mood.uppercased(), 20, 224, 11, lime)
+    label(L("BEST ×{0}", b.best), 278, 224, 11, 0xc0bcd0)
+    label(L("ÉQUIPE · {0}", b.teams[b.id].mood.uppercased()), 20, 224, 11, lime)
     label(
       b.notice.isEmpty
         ? (b.visible
           ? (b.mode == 0 && !b.detected
-            ? "En attente de Claude, ChatGPT ou Codex" : "Écran actif  ·  \(names[b.id])")
-          : "Masqué  ·  Micro coupé") : b.notice, 20, 279, 12, paper, false)
-    if showHints { label("⌃⌥B ON/OFF   ⌃⌥X Clap   ⌃⌥M Micro   ⌃⌥S Son   ⌃⌥T Menu", 20, 421, 10, 0xbab6ce) }
+            ? L("En attente de Claude, ChatGPT ou Codex") : L("Écran actif  ·  {0}", names[b.id]))
+          : L("Masqué  ·  Micro coupé")) : b.notice, 20, 279, 12, paper, false)
+    if showHints { label(L("⌃⌥B ON/OFF   ⌃⌥X Clap   ⌃⌥M Micro   ⌃⌥S Son   ⌃⌥T Menu"), 20, 421, 10, 0xbab6ce) }
     box(20, 444 - b.shift, 340, 1, 0x593060)
-    label("TAILLE", 20, 533 - b.shift, 11, lime)
+    label(L("TAILLE"), 20, 533 - b.shift, 11, lime)
     label("\(Int((zoom * 100).rounded())) %", 336, 533 - b.shift, 11, paper, false, true)
   }
 }
@@ -146,7 +146,7 @@ class Boss: NSObject, NSApplicationDelegate {
   var followJob: DispatchWorkItem?
   var mouseMonitor: Any?
   var replyIndex = 0
-  let replies = perso.replies
+  var replies: [String] { perso.replies }
   var clickTarget: Int?
   var reverse: Bool { clickTarget.map { $0 == 1 } ?? (combo >= 8) }
   var micGeneration = 0
@@ -162,7 +162,7 @@ class Boss: NSObject, NSApplicationDelegate {
   lazy var hint = Hint()
   var accueil: Accueil?
   let monitor = ClaudeMonitor(), counter = TokenCounter()
-  var tokenText = "TOKENS", tokenNote = ""
+  var tokenText = L("TOKENS"), tokenNote = ""
   var listening: Bool { mic?.isRunning == true }
   var glide: [Glide?] = [nil, nil], landed = [-10.0, -10.0], liftUntil = [0.0, 0.0], glideTimer: Timer?, lastHidden = -1000.0
   var area = NSRect.zero, offset = NSPoint.zero, points = [NSPoint.zero, NSPoint.zero],
@@ -204,12 +204,12 @@ class Boss: NSObject, NSApplicationDelegate {
     // Invisible, over the day's count.
     countKey = NSButton(frame: NSRect(x: 228, y: 18, width: 132, height: 36))
     countKey.isTransparent = true
-    countKey.toolTip = "Voir le détail par projet"
-    countKey.setAccessibilityLabel("Détail des tokens par projet")
+    countKey.toolTip = L("Voir le détail par projet")
+    countKey.setAccessibilityLabel(L("Détail des tokens par projet"))
     countKey.target = self
     countKey.action = #selector(openDetails)
     ui.addSubview(countKey)
-    for (i, s) in (["Auto"] + names).enumerated() {
+    for (i, s) in ([L("Auto")] + names).enumerated() {
       add(s, 20 + i * 86, 242, 81, 30) {
         self.mode = i
         prefs.set(i, forKey: "mode")
@@ -218,7 +218,7 @@ class Boss: NSObject, NSApplicationDelegate {
         self.detect()
       }
     }
-    add("CLAP !", 20, 307, 164, 37) { self.hit() }
+    add(L("CLAP !"), 20, 307, 164, 37) { self.hit() }
     add("", 192, 307, 168, 37) { self.hideShow() }
     add("", 20, 353, 112, 29) { self.micro() }
     add("", 138, 353, 116, 29) {
@@ -233,8 +233,8 @@ class Boss: NSObject, NSApplicationDelegate {
     add("", 260, 353, 100, 29) {
       self.toggleSound()
     }
-    add("Tout en bas", 20, 452, 132, 28) { self.dockAtBottom() }
-    add("Recentrer", 157, 452, 96, 28) {
+    add(L("Tout en bas"), 20, 452, 132, 28) { self.dockAtBottom() }
+    add(L("Recentrer"), 157, 452, 96, 28) {
       if !self.following { self.area = self.selectedScreen.frame }
       let x = self.area.width / 2
       let y = self.area.height / 2
@@ -242,12 +242,12 @@ class Boss: NSObject, NSApplicationDelegate {
       self.layoutPlayers()
       self.storePlacement()
     }
-    add("Quitter", 262, 452, 98, 28) { NSApp.terminate(nil) }
-    add("Soigner l’équipe", 20, 491, 155, 27) {
+    add(L("Quitter"), 262, 452, 98, 28) { NSApp.terminate(nil) }
+    add(L("Soigner l’équipe"), 20, 491, 155, 27) {
       tallyCare(self.teams[self.id], visible: self.visible)
       self.cooperate(self.id)
     }
-    add("Soin par Entrée", 182, 491, 178, 27) {
+    add(L("Soin par Entrée"), 182, 491, 178, 27) {
       if prefs.bool(forKey: "returnHealing") && self.returnMonitor != nil {
         prefs.set(false, forKey: "returnHealing")
         self.stopReturn()
@@ -381,7 +381,7 @@ class Boss: NSObject, NSApplicationDelegate {
     }
     if let engine = mic, !engine.isRunning {
       stop()
-      notice = "Micro interrompu. Relance avec ⌃⌥M."
+      notice = L("Micro interrompu. Relance avec ⌃⌥M.")
       update()
       return
     }
@@ -470,16 +470,16 @@ class Boss: NSObject, NSApplicationDelegate {
       keys[i].accent = i == 0 ? lime : colors[i - 1]
     }
     keys[4].active = true
-    keys[5].title = visible ? "Masquer  ·  OFF" : "Afficher  ·  ON"
+    keys[5].title = visible ? L("Masquer  ·  OFF") : L("Afficher  ·  ON")
     keys[6].title =
       requesting
-      ? "Autorisation…"
+      ? L("Autorisation…")
       : mic == nil
         ? (AVCaptureDevice.authorizationStatus(for: .audio) == .denied
-          ? "Accès micro ↗" : "Activer micro") : "Couper micro"
+          ? L("Accès micro ↗") : L("Activer micro")) : L("Couper micro")
     keys[6].active = mic != nil
-    keys[7].title = ["Seuil normal", "Seuil haut", "Seuil bas"][level]
-    keys[8].title = sound ? "Son ON" : "Son OFF"
+    keys[7].title = [L("Seuil normal"), L("Seuil haut"), L("Seuil bas")][level]
+    keys[8].title = sound ? L("Son ON") : L("Son OFF")
     keys[8].active = sound
     refreshAwake()
     keys.forEach { $0.needsDisplay = true }
@@ -558,13 +558,13 @@ class Boss: NSObject, NSApplicationDelegate {
       return
     }
     if !visible || !detected {
-      notice = "Ouvre Claude ou ChatGPT, puis réessaie ⌃⌥M."
+      notice = L("Ouvre Claude ou ChatGPT, puis réessaie ⌃⌥M.")
       update()
       return
     }
     let auth = AVCaptureDevice.authorizationStatus(for: .audio)
     if auth == .denied || auth == .restricted {
-      micIssue("Autorise Token Boss, puis réessaie ⌃⌥M.")
+      micIssue(L("Autorise Token Boss, puis réessaie ⌃⌥M."))
       NSWorkspace.shared.open(
         URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")!)
       return
@@ -577,14 +577,14 @@ class Boss: NSObject, NSApplicationDelegate {
         guard token == micGeneration && requesting && visible else { return }
         requesting = false
         guard ok else {
-          micIssue("Accès refusé. Clique sur Accès micro ↗.")
+          micIssue(L("Accès refusé. Clique sur Accès micro ↗."))
           return
         }
         let engine = AVAudioEngine()
         let node = engine.inputNode
         let fmt = node.outputFormat(forBus: 0)
         guard fmt.channelCount > 0 && fmt.sampleRate > 0 else {
-          micIssue("Aucune entrée. Vérifie Réglages > Son.")
+          micIssue(L("Aucune entrée. Vérifie Réglages > Son."))
           return
         }
         let detector = Detector()
@@ -625,7 +625,7 @@ class Boss: NSObject, NSApplicationDelegate {
           mic = engine
         } catch {
           node.removeTap(onBus: 0)
-          micIssue("Erreur audio " + String((error as NSError).code) + ". Vérifie l’entrée son.")
+          micIssue(L("Erreur audio {0}. Vérifie l’entrée son.", (error as NSError).code))
           return
         }
         update()

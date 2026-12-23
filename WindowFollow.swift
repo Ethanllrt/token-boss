@@ -131,7 +131,7 @@ extension Boss {
     // The clap microphone stops macOS from ever sleeping and drains the battery: off when you leave.
     if (mic != nil || requesting) && idle > 120 {
       stop()
-      notice = "Micro coupé après 2 min sans toi."
+      notice = L("Micro coupé après 2 min sans toi.")
       update()
       return
     }

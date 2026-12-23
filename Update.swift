@@ -20,8 +20,8 @@ func announceUpdate() {
   let center = UNUserNotificationCenter.current()
   center.requestAuthorization(options: [.alert]) { _, _ in
     let content = UNMutableNotificationContent()
-    content.title = "Token Boss : fais la mise à jour"
-    content.body = "Une nouvelle version est prête. Ouvre le menu, l’écrou, puis « Mettre à jour »."
+    content.title = L("Token Boss : fais la mise à jour")
+    content.body = L("Une nouvelle version est prête. Ouvre le menu, l’écrou, puis « Mettre à jour ».")
     center.add(UNNotificationRequest(identifier: "maj", content: content, trigger: nil))
   }
 }
@@ -75,8 +75,8 @@ func runUpdate(_ source: String, _ version: String, app: String, pid: Int32, reo
 
 extension Boss {
   func makeUpdateKey() -> Key {
-    let key = Key("Mettre à jour", 16, 64, 348, 40) { [weak self] in self?.updatePressed() }
-    key.toolTip = "Tes réglages et ton perso ne changent pas."
+    let key = Key(L("Mettre à jour"), 16, 64, 348, 40) { [weak self] in self?.updatePressed() }
+    key.toolTip = L("Tes réglages et ton perso ne changent pas.")
     return key
   }
   func showUpdate(_ title: String, ready: Bool = false) {
@@ -91,19 +91,19 @@ extension Boss {
   func checkUpdate(asked: Bool) {
     guard !updating, asked || Date().timeIntervalSince(updateChecked) > 3600 else { return }
     updateChecked = Date()
-    if asked { showUpdate("Recherche…") }
+    if asked { showUpdate(L("Recherche…")) }
     findUpdate { [weak self] found in
       guard let self, !self.updating else { return }
       self.pending = found?.isEmpty == false ? found : nil
       if let ready = self.pending {
-        self.showUpdate("Nouvelle version : installer", ready: true)
+        self.showUpdate(L("Nouvelle version : installer"), ready: true)
         // Once per version, the day it comes out.
         if !testing && prefs.string(forKey: "notifiedUpdate") != ready {
           prefs.set(ready, forKey: "notifiedUpdate")
           announceUpdate()
         }
       } else if asked {
-        self.showUpdate(found == nil ? "Pas de connexion à GitHub : réessaie" : "Tu as la dernière version ✓")
+        self.showUpdate(found == nil ? L("Pas de connexion à GitHub : réessaie") : L("Tu as la dernière version ✓"))
       }
     }
   }
@@ -111,12 +111,12 @@ extension Boss {
     if updating { return }
     guard let version = pending else { return checkUpdate(asked: true) }
     updating = true
-    showUpdate("Installation… l’app va redémarrer")
+    showUpdate(L("Installation… l’app va redémarrer"))
     runUpdate(repoArchive + version + ".tar.gz", version, app: Bundle.main.bundlePath,
       pid: ProcessInfo.processInfo.processIdentifier, reopen: "open") { [weak self] status in
       // Only reached when it failed: success closes this app first.
       self?.updating = false
-      self?.showUpdate(status == 2 ? "Outils Apple manquants : xcode-select --install" : "Échec, rien n’a changé : réessaie", ready: true)
+      self?.showUpdate(status == 2 ? L("Outils Apple manquants : xcode-select --install") : L("Échec, rien n’a changé : réessaie"), ready: true)
     }
   }
 }

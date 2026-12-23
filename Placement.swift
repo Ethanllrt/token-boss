@@ -94,7 +94,7 @@ final class Player: NSView {
       // The badge hops and blinks while the boost lasts.
       let beat = now * 16
       label(
-        "⚡ TURBO", bounds.midX + sin(beat * 0.7) * 4, 3 + playerPad + abs(sin(beat)) * -3 + 2, 11,
+        L("⚡ TURBO"), bounds.midX + sin(beat * 0.7) * 4, 3 + playerPad + abs(sin(beat)) * -3 + 2, 11,
         Int(beat / 2) % 2 == 0 ? gold : paper, true, true)
       for k in 0..<3 {
         box(4 + Double(k) * 3, 30 + playerPad + Double(k) * 17 + sin(beat + Double(k)) * 3, 11 - Double(k), 2, gold)

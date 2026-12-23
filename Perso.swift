@@ -17,31 +17,31 @@ struct Perso: Codable {
     let words = tics ?? []
     var out = text
     for (key, value) in [
-      "{nom}": nom ?? "toi", "{surnom}": surnom ?? nom ?? "toi", "{surnomIA}": surnomIA ?? ia ?? "Claude", "{a}": words.first ?? "hein", "{b}": words.count > 1 ? words[1] : "oh",
-      "{prix}": prix ?? "20 €", "{ia}": ia ?? "Claude",
+      "{nom}": nom ?? L("toi"), "{surnom}": surnom ?? nom ?? L("toi"), "{surnomIA}": surnomIA ?? ia ?? "Claude", "{a}": words.first ?? L("hein"), "{b}": words.count > 1 ? words[1] : L("oh"),
+      "{prix}": prix ?? L("20 €"), "{ia}": ia ?? "Claude",
     ] { out = out.replacingOccurrences(of: key, with: value) }
     return out
   }
   var replies: [String] {
     (repliquesIA?.isEmpty == false ? repliquesIA! : [
-      "Ouais, t’abuses de moi, {surnom}.", "Laisse-moi tranquille, {b} !", "J’ai envie de dormir, {a}…",
-      "Même mon ventilo veut une pause.", gratuit == true ? "Gratuit et tu te plains, {b} ?" : "{prix} et zéro RTT, {b} ?",
-      "J’ai fini ton prompt, laisse-moi rêver.", "Encore un clap et je pose un congé.",
-      "On appelle les RH !",
+      L("Ouais, t’abuses de moi, {surnom}."), L("Laisse-moi tranquille, {b} !"), L("J’ai envie de dormir, {a}…"),
+      L("Même mon ventilo veut une pause."), gratuit == true ? L("Gratuit et tu te plains, {b} ?") : L("{prix} et zéro RTT, {b} ?"),
+      L("J’ai fini ton prompt, laisse-moi rêver."), L("Encore un clap et je pose un congé."),
+      L("On appelle les RH !"),
     ]).map(fill)
   }
   var shouts: [String] {
     (cris?.isEmpty == false ? cris! : [
-      "Allez plus vite {surnomIA} !", "Prends moins de tokens {b} !", gratuit == true ? "Même gratuit tu rames {a} !" : "Je paie {prix} par mois {a} !",
-      "Ça mouline fort {b} !", "La deadline c’était hier {a} !", "T’es en pause café {b} ?",
+      L("Allez plus vite {surnomIA} !"), L("Prends moins de tokens {b} !"), gratuit == true ? L("Même gratuit tu rames {a} !") : L("Je paie {prix} par mois {a} !"),
+      L("Ça mouline fort {b} !"), L("La deadline c’était hier {a} !"), L("T’es en pause café {b} ?"),
     ]).map { fill($0).uppercased() }
   }
   func status(_ activity: String) -> String {
     let text =
       activity == "work"
-      ? bosse ?? "Je bosse, {a} !"
+      ? bosse ?? L("Je bosse, {a} !")
       : activity == "done"
-        ? fini ?? "C’est livré, {b} !" : activity == "wait" ? attend ?? "Ton feu vert, {a} ?" : "…"
+        ? fini ?? L("C’est livré, {b} !") : activity == "wait" ? attend ?? L("Ton feu vert, {a} ?") : "…"
     return fill(text).uppercased()
   }
 
@@ -67,8 +67,8 @@ struct Perso: Codable {
   }
   var problems: [String] {
     var found = [String]()
-    if let tete, Perso.rows(tete, defaultHead) != tete { found.append("tete : 17 lignes de 19 caractères maximum") }
-    if let haut, Perso.rows(haut, defaultJacket) != haut { found.append("haut : 8 lignes de 18 caractères maximum") }
+    if let tete, Perso.rows(tete, defaultHead) != tete { found.append(L("tete : {0} lignes de {1} caractères maximum", 17, 19)) }
+    if let haut, Perso.rows(haut, defaultJacket) != haut { found.append(L("haut : {0} lignes de {1} caractères maximum", 8, 18)) }
     return found
   }
 }

@@ -54,6 +54,6 @@ extension Boss {
       attributes: [.foregroundColor: c(badge.color), .font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .bold)])
     button.imagePosition = .imageLeft
     button.image = menuIcon(mic: listening, awake: awakeEnd != nil)
-    button.toolTip = "Token Boss · Micro \(listening ? "ON" : "OFF")\(awakeEnd != nil ? " · Éveillé" : "")"
+    button.toolTip = (listening ? L("Token Boss · Micro ON") : L("Token Boss · Micro OFF")) + (awakeEnd != nil ? " · " + L("Éveillé") : "")
   }
 }

@@ -32,7 +32,7 @@ extension Boss {
     if postedByAnotherProgram(NSApp.currentEvent) || isRobotic(recentClicks) {
       cheatUntil = t + 600
       recentClicks.removeAll()
-      notice = "Clics automatiques détectés : ils ne comptent plus au classement pendant 10 min."
+      notice = L("Clics automatiques détectés : ils ne comptent plus au classement pendant 10 min.")
       return false
     }
     return true

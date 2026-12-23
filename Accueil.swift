@@ -7,16 +7,16 @@ let aiChoices = ["Claude", "ChatGPT", "Codex", "Gemini", "Cursor", "Le Chat", "P
 
 // Works with any AI that reads images: they paste this with their photo, then paste the answer back.
 func avatarPrompt() -> String {
-  """
+  L("""
   Dessine mon avatar en pixel art d'après la photo que je joins (ou ma description).
   Réponds uniquement avec un JSON : {"couleurs": {...}, "tete": [...], "haut": [...]}
   - couleurs : cheveux, reflets, peau, ombrePeau, tenue, ombreTenue, detailTenue, lunettes, en "#rrggbb".
-  - tete : exactement \(defaultHead.count) lignes de \(defaultHead[0].count) caractères maximum.
-  - haut : exactement \(defaultJacket.count) lignes de \(defaultJacket[0].count) caractères maximum.
+  - tete : exactement {0} lignes de {1} caractères maximum.
+  - haut : exactement {2} lignes de {3} caractères maximum.
   Adapte la coiffure, les lunettes, la barbe et la tenue à la photo, avec les mêmes lettres que ce modèle (espace = transparent).
-  tete = \(defaultHead)
-  haut = \(defaultJacket)
-  """
+  tete = {4}
+  haut = {5}
+  """, defaultHead.count, defaultHead[0].count, defaultJacket.count, defaultJacket[0].count, defaultHead, defaultJacket)
 }
 
 // The AI often wraps its JSON in sentences or code fences.
@@ -121,7 +121,7 @@ final class Accueil: NSObject {
   let drawButton = NSButton(), linesButton = NSButton()
   private var drawn: Perso?
   let ai = NSPopUpButton()
-  let paid = NSSegmentedControl(labels: ["Gratuit", "Abonnement"], trackingMode: .selectOne, target: nil, action: nil)
+  let paid = NSSegmentedControl(labels: [L("Gratuit"), L("Abonnement")], trackingMode: .selectOne, target: nil, action: nil)
   let aiLines = NSTextView(), myLines = NSTextView(), answer = NSTextView()
   let avatar = NSImageView(), message = NSTextField(labelWithString: "")
   var done: () -> Void = {}
@@ -129,7 +129,7 @@ final class Accueil: NSObject {
 
   override init() {
     super.init()
-    window.title = "Bienvenue dans Token Boss"
+    window.title = L("Bienvenue dans Token Boss")
     window.isReleasedWhenClosed = false
     window.appearance = NSAppearance(named: .darkAqua)
     window.titlebarAppearsTransparent = true
@@ -165,32 +165,32 @@ final class Accueil: NSObject {
       put(NSButton(title: text, target: self, action: action), x, w, 30)
     }
 
-    plan.addItems(withObjectValues: ["Pro", "Plus", "Max 5x", "Max 20x", "Team", "Étudiant"])
+    plan.addItems(withObjectValues: ["Pro", "Plus", "Max 5x", "Max 20x", "Team", L("Étudiant")])
     price.addItems(withObjectValues: ["8 €", "20 €", "23 €", "100 €", "200 €"])
-    callsMe.addItems(withObjectValues: ["chef", "bro", "patron", "cheffe", "poto", "maître"])
-    iCall.addItems(withObjectValues: ["mon reuf", "frérot", "stagiaire", "la machine", "boss", "ma star"])
-    words.addItems(withObjectValues: ["wesh, frr", "neh, deh", "hein, oh", "tah, wallah", "bref, voilà"])
+    callsMe.addItems(withObjectValues: [L("chef"), L("bro"), L("patron"), L("cheffe"), L("poto"), L("maître")])
+    iCall.addItems(withObjectValues: [L("mon reuf"), L("frérot"), L("stagiaire"), L("la machine"), L("boss"), L("ma star")])
+    words.addItems(withObjectValues: [L("wesh, frr"), L("neh, deh"), L("hein, oh"), L("tah, wallah"), L("bref, voilà")])
 
     y = 40
-    title("1. Ton prénom *", 30)
-    field(name, "Camille", 30)
-    title("2. Ton IA *", 30)
-    ai.addItems(withTitles: ["Choisis…"] + aiChoices)
+    title(L("1. Ton prénom *"), 30)
+    field(name, L("Camille"), 30)
+    title(L("2. Ton IA *"), 30)
+    ai.addItems(withTitles: [L("Choisis…")] + aiChoices.map { $0 == "Autre" ? L("Autre") : $0 })
     ai.target = self
     ai.action = #selector(aiChanged)
     put(ai, 30, 340, 26)
-    field(other, "Si « Autre » : le nom de l’application", 30)
-    title("3. Ton abonnement *", 30)
+    field(other, L("Si « Autre » : le nom de l’application"), 30)
+    title(L("3. Ton abonnement *"), 30)
     put(paid, 30, 340, 26)
-    field(plan, "Lequel ? Choisis ou écris", 30)
-    field(price, "Prix par mois : choisis ou écris", 30)
-    title("4. Vos surnoms (choisis ou écris)", 30)
-    field(callsMe, "Comment ton IA t’appelle", 30)
-    field(iCall, "Comment tu appelles ton IA", 30)
-    field(words, "Deux expressions à toi", 30)
+    field(plan, L("Lequel ? Choisis ou écris"), 30)
+    field(price, L("Prix par mois : choisis ou écris"), 30)
+    title(L("4. Vos surnoms (choisis ou écris)"), 30)
+    field(callsMe, L("Comment ton IA t’appelle"), 30)
+    field(iCall, L("Comment tu appelles ton IA"), 30)
+    field(words, L("Deux expressions à toi"), 30)
 
     y = 40
-    title("5. Ton perso (facultatif)", 390)
+    title(L("5. Ton perso (facultatif)"), 390)
     photo.isEditable = true  // accepts a dragged picture
     photo.imageFrameStyle = .grayBezel
     photo.imageScaling = .scaleProportionallyUpOrDown
@@ -199,44 +199,44 @@ final class Accueil: NSObject {
     avatar.image = avatarImage(Perso())
     put(avatar, 620, 110, 120)
     y -= 126
-    put(NSTextField(labelWithString: "← ta photo"), 506, 100, 18)
-    put(NSTextField(labelWithString: "ton perso →"), 530, 90, 18)
+    put(NSTextField(labelWithString: L("← ta photo")), 506, 100, 18)
+    put(NSTextField(labelWithString: L("ton perso →")), 530, 90, 18)
     y += 78
-    button("Choisir ma photo…", #selector(choosePhoto), 390, 160)
+    button(L("Choisir ma photo…"), #selector(choosePhoto), 390, 160)
     y -= 36
     drawButton.bezelStyle = .rounded
     drawButton.target = self
     drawButton.action = #selector(drawAvatar)
     put(drawButton, 560, 170, 30)
-    title("Si l’app l’a copié : colle chez ton IA, puis sa réponse ici.", 390)
-    button("Copier la demande", #selector(copyDrawing), 390, 160)
+    title(L("Si l’app l’a copié : colle chez ton IA, puis sa réponse ici."), 390)
+    button(L("Copier la demande"), #selector(copyDrawing), 390, 160)
     y -= 36
-    button("Utiliser la réponse", #selector(useAnswer), 560, 170)
+    button(L("Utiliser la réponse"), #selector(useAnswer), 560, 170)
     area(answer, 390, 44)
-    title("6. Répliques (facultatif, une par ligne)", 390)
+    title(L("6. Répliques (facultatif, une par ligne)"), 390)
     linesButton.bezelStyle = .rounded
     linesButton.target = self
     linesButton.action = #selector(writeLines)
     put(linesButton, 390, 260, 30)
     aiChanged()
-    title("Ce que ton IA te répond :", 390)
+    title(L("Ce que ton IA te répond :"), 390)
     area(aiLines, 390, 56)
-    title("Ce que tu lui lances :", 390)
+    title(L("Ce que tu lui lances :"), 390)
     area(myLines, 390, 56)
 
     y = 614
-    button("Quitter", #selector(quit), 30, 90)
+    button(L("Quitter"), #selector(quit), 30, 90)
     message.textColor = .systemOrange
     message.frame = NSRect(x: 130, y: 20, width: 470, height: 18)
     root.addSubview(message)
     y = 614
-    button("C’est parti !", #selector(finish), 610, 120)
+    button(L("C’est parti !"), #selector(finish), 610, 120)
   }
 
   @objc func choosePhoto() {
     let panel = NSOpenPanel()
     panel.allowedContentTypes = [.image]
-    panel.message = "Choisis la photo à transformer en perso"
+    panel.message = L("Choisis la photo à transformer en perso")
     if panel.runModal() == .OK, let url = panel.url { photo.image = NSImage(contentsOf: url) }
   }
   private var chosenAI: String? {
@@ -246,32 +246,34 @@ final class Accueil: NSObject {
     return aiChoices[i] == "Autre" ? (typed.isEmpty ? "Autre" : typed) : aiChoices[i]
   }
   @objc func aiChanged() {
-    let who = chosenAI == "Autre" || chosenAI == nil ? "mon IA" : chosenAI!
-    drawButton.title = "Dessiner via \(who)"
-    linesButton.title = "Répliques écrites par \(who)"
+    let who = chosenAI == "Autre" || chosenAI == nil ? L("mon IA") : chosenAI!
+    drawButton.title = L("Dessiner via {0}", who)
+    linesButton.title = L("Répliques écrites par {0}", who)
   }
 
   // The lines follow the nicknames and expressions typed so far.
   func linesPrompt() -> String {
     let value = { (f: NSTextField, empty: String) in f.stringValue.isEmpty ? empty : f.stringValue }
-    return """
+    return L("""
       Écris des répliques drôles et courtes pour une petite app : mon IA et moi, en personnages, on se taquine.
-      Moi : prénom \(value(name, "non donné")). Mon IA m’appelle « \(value(callsMe, value(name, "toi"))) ».
-      Mon IA : \(chosenAI ?? "une IA"). Je l’appelle « \(value(iCall, chosenAI ?? "l’IA")) ».
-      Mes expressions : \(value(words, "aucune")). Abonnement : \(paid.selectedSegment == 0 ? "gratuit" : value(price, "inconnu") + " par mois").
+      Moi : prénom {0}. Mon IA m’appelle « {1} ».
+      Mon IA : {2}. Je l’appelle « {3} ».
+      Mes expressions : {4}. Abonnement : {5}.
       Utilise ces surnoms et ces expressions. 45 caractères maximum par réplique.
       Réponds uniquement avec ce JSON :
       {"repliquesIA": [8 répliques que mon IA me dit], "cris": [6 répliques que je lance à mon IA]}
-      """
+      """, value(name, L("non donné")), value(callsMe, value(name, L("toi"))), chosenAI ?? L("une IA"),
+      value(iCall, chosenAI ?? L("l’IA")), value(words, L("aucune")),
+      paid.selectedSegment == 0 ? L("gratuit") : L("{0} par mois", value(price, L("inconnu"))))
   }
 
   private func ask(_ prompt: String, photo picture: NSImage?, button: NSButton) {
     guard let who = chosenAI else {
-      message.stringValue = "Choisis d’abord ton IA (case 2)."
+      message.stringValue = L("Choisis d’abord ton IA (case 2).")
       return
     }
     button.isEnabled = false
-    message.stringValue = "\(who) travaille… (envoyé à ton compte, sur ton abonnement)"
+    message.stringValue = L("{0} travaille… (envoyé à ton compte, sur ton abonnement)", who)
     askAI(who, prompt, photo: picture) { [weak self] reply in
       guard let self else { return }
       button.isEnabled = true
@@ -279,15 +281,17 @@ final class Accueil: NSObject {
       // No answer possible from here: hand them the request and open their AI.
       self.copy(prompt)
       if let site = aiSites[who] { openSite(site) }
-      self.message.stringValue = "Demande copiée : colle-la dans \(who)\(picture == nil ? "" : " avec ta photo"), puis sa réponse ici."
+      self.message.stringValue = picture == nil
+        ? L("Demande copiée : colle-la dans {0}, puis sa réponse ici.", who)
+        : L("Demande copiée : colle-la dans {0} avec ta photo, puis sa réponse ici.", who)
     }
   }
   @objc func drawAvatar() {
     guard let picture = photo.image else {
-      message.stringValue = "Mets d’abord ta photo dans le cadre."
+      message.stringValue = L("Mets d’abord ta photo dans le cadre.")
       return
     }
-    ask(avatarPrompt() + "\nLa photo est jointe, ou dans le fichier photo.png du dossier courant.", photo: picture, button: drawButton)
+    ask(avatarPrompt() + "\n" + L("La photo est jointe, ou dans le fichier photo.png du dossier courant."), photo: picture, button: drawButton)
   }
   @objc func writeLines() { ask(linesPrompt(), photo: nil, button: linesButton) }
 
@@ -315,7 +319,7 @@ final class Accueil: NSObject {
     if apply(answer.string) {
       answer.string = ""
     } else {
-      message.stringValue = "Je ne trouve ni dessin ni répliques dans cette réponse."
+      message.stringValue = L("Je ne trouve ni dessin ni répliques dans cette réponse.")
     }
   }
 
@@ -331,7 +335,7 @@ final class Accueil: NSObject {
   }
   @objc func copyDrawing() {
     copy(avatarPrompt())
-    message.stringValue = "Copié. Colle-le dans ton IA avec ta photo."
+    message.stringValue = L("Copié. Colle-le dans ton IA avec ta photo.")
   }
   @objc func quit() {
     guard let cancel else { return NSApp.terminate(nil) }
@@ -347,17 +351,17 @@ final class Accueil: NSObject {
     }
     let chosen = ai.indexOfSelectedItem - 1
     var missing = [String]()
-    if text(name) == nil { missing.append("ton prénom") }
-    if chosen < 0 || (aiChoices[chosen] == "Autre" && text(other) == nil) { missing.append("ton IA") }
+    if text(name) == nil { missing.append(L("ton prénom")) }
+    if chosen < 0 || (aiChoices[chosen] == "Autre" && text(other) == nil) { missing.append(L("ton IA")) }
     if paid.selectedSegment < 0 || (paid.selectedSegment == 1 && text(price) == nil) {
-      missing.append("ton abonnement")
+      missing.append(L("ton abonnement"))
     }
     // A pasted answer they did not click on still counts.
     if !answer.string.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !apply(answer.string) {
-      missing.append("une réponse d’IA lisible (ou vide la case)")
+      missing.append(L("une réponse d’IA lisible (ou vide la case)"))
     }
     if !missing.isEmpty {
-      message.stringValue = "Il manque : " + missing.joined(separator: ", ") + "."
+      message.stringValue = L("Il manque : {0}.", missing.joined(separator: ", "))
       return nil
     }
     var p = drawn.map { Perso(couleurs: $0.couleurs, tete: $0.tete, haut: $0.haut) } ?? Perso()
@@ -387,7 +391,7 @@ final class Accueil: NSObject {
   @objc func finish() {
     guard let p = answers() else { return }
     do { try write(p) } catch {
-      message.stringValue = "Enregistrement impossible : \(error.localizedDescription)"
+      message.stringValue = L("Enregistrement impossible : {0}", error.localizedDescription)
       return
     }
     // Show their mascot, then restart so everything reads the new answers.
@@ -413,10 +417,10 @@ func savePerso(_ p: Perso) throws {
 
 // Without an Edit menu, ⌘C and ⌘V do nothing in a menu bar app.
 func installEditMenu() {
-  let edit = NSMenu(title: "Édition")
+  let edit = NSMenu(title: L("Édition"))
   for (title, action, key) in [
-    ("Couper", #selector(NSText.cut(_:)), "x"), ("Copier", #selector(NSText.copy(_:)), "c"),
-    ("Coller", #selector(NSText.paste(_:)), "v"), ("Tout sélectionner", #selector(NSText.selectAll(_:)), "a"),
+    (L("Couper"), #selector(NSText.cut(_:)), "x"), (L("Copier"), #selector(NSText.copy(_:)), "c"),
+    (L("Coller"), #selector(NSText.paste(_:)), "v"), (L("Tout sélectionner"), #selector(NSText.selectAll(_:)), "a"),
   ] {
     edit.addItem(withTitle: title, action: action, keyEquivalent: key)
   }
@@ -428,6 +432,8 @@ func installEditMenu() {
 
 extension Boss {
   func startWelcome() {
+    // Kept from the first launch: once perso.json exists, an app without this setting is an older, French one.
+    if !testing { prefs.set(langue, forKey: "langue") }
     installEditMenu()
     let welcome = Accueil()
     welcome.done = restartApp

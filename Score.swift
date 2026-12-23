@@ -92,12 +92,12 @@ func cleanPseudo(_ text: String) -> String {
   return String(String.UnicodeScalarView(line.unicodeScalars.prefix(20)))
 }
 
-let categories: [(tab: String, title: String, rule: String, score: KeyPath<Rank, Int>)] = [
-  ("Lanceurs", "LE MEILLEUR LANCEUR", "Dès le 8e CLAP d’affilée, l’IA riposte : ça compte en Touchés.", \.whips),
-  ("Touchés", "LE PLUS TOUCHÉ", "Les ripostes de l’IA et les clics sur ton propre perso.", \.whipped),
-  ("Gentils", "LE PLUS GENTIL", "Chaque prompt envoyé à Claude compte, et chaque soin quand l’équipe est blessée.", \.kind),
-  ("Séries", "LA PLUS LONGUE SÉRIE", "Coups enchaînés à moins de 1,6 s, ripostes comprises.", \.streak),
-]
+var categories: [(tab: String, title: String, rule: String, score: KeyPath<Rank, Int>)] { [
+  (L("Lanceurs"), L("LE MEILLEUR LANCEUR"), L("Dès le 8e CLAP d’affilée, l’IA riposte : ça compte en Touchés."), \.whips),
+  (L("Touchés"), L("LE PLUS TOUCHÉ"), L("Les ripostes de l’IA et les clics sur ton propre perso."), \.whipped),
+  (L("Gentils"), L("LE PLUS GENTIL"), L("Chaque prompt envoyé à Claude compte, et chaque soin quand l’équipe est blessée."), \.kind),
+  (L("Séries"), L("LA PLUS LONGUE SÉRIE"), L("Coups enchaînés à moins de 1,6 s, ripostes comprises."), \.streak),
+] }
 
 struct Usurp {
   var place: Int
@@ -152,7 +152,7 @@ final class ScorePage: NSView {
     Key(item.tab, 16 + i * 88, 466, 84, 30) { [weak self] in self?.pick(i) }
   }
 
-  lazy var spans = ["Cette semaine", "Depuis toujours"].enumerated().map { i, title in
+  lazy var spans = [L("Cette semaine"), L("Depuis toujours")].enumerated().map { i, title in
     Key(title, 58 + i * 134, 88, 130, 24) { [weak self] in
       self?.weekly = i == 0
       self?.show(self?.status ?? "")
@@ -178,7 +178,7 @@ final class ScorePage: NSView {
       kind: prefs.integer(forKey: "w.scoreKind"), streak: prefs.integer(forKey: "w.best"))
   }
   var mine: Rank {
-    Rank(pseudo: pseudo ?? cleanPseudo(card.nom ?? card.surnom ?? "Toi"), whips: prefs.integer(forKey: "scoreWhips"),
+    Rank(pseudo: pseudo ?? cleanPseudo(card.nom ?? card.surnom ?? L("Toi")), whips: prefs.integer(forKey: "scoreWhips"),
       whipped: prefs.integer(forKey: "scoreWhipped"), kind: prefs.integer(forKey: "scoreKind"),
       streak: prefs.integer(forKey: "best"), avatar: drawing, week: myWeek)
   }
@@ -206,7 +206,7 @@ final class ScorePage: NSView {
 
   func show(_ text: String) {
     status = text
-    key.title = pseudo != nil ? "Quitter le classement" : drawing == nil ? "Créer mon perso" : "Participer au classement"
+    key.title = pseudo != nil ? L("Quitter le classement") : drawing == nil ? L("Créer mon perso") : L("Participer au classement")
     for (i, tab) in bar.enumerated() {
       tab.active = i == category
       tab.needsDisplay = true
@@ -234,10 +234,10 @@ final class ScorePage: NSView {
       }
     }
     guard let pseudo, let drawing else {
-      return read(drawing == nil ? "Crée ton perso pour participer." : "Participe pour apparaître au classement.")
+      return read(drawing == nil ? L("Crée ton perso pour participer.") : L("Participe pour apparaître au classement."))
     }
     synced = Date()
-    show("Mise à jour…")
+    show(L("Mise à jour…"))
     let me = mine
     func json(_ value: some Encodable) -> Any {
       (try? JSONSerialization.jsonObject(with: JSONEncoder().encode(value))) ?? [String: Any]()
@@ -245,7 +245,7 @@ final class ScorePage: NSView {
     boardCall("push_score", ["p_owner": owner, "p_pseudo": pseudo, "p_whips": me.whips, "p_whipped": me.whipped,
       "p_kind": me.kind, "p_streak": me.streak, "p_avatar": json(drawing), "p_week": json(myWeek)]) { [weak self] code, _ in
       guard let self, self.pseudo != nil else { return }
-      guard (200..<300).contains(code) else { return self.show("Classement injoignable, réessaie plus tard.") }
+      guard (200..<300).contains(code) else { return self.show(L("Classement injoignable, réessaie plus tard.")) }
       self.read(nil)
     }
   }
@@ -253,10 +253,10 @@ final class ScorePage: NSView {
     boardCall("leaderboard", [:]) { [weak self] code, data in
       guard let self else { return }
       guard code == 200, let found = try? JSONDecoder().decode([Rank].self, from: data) else {
-        return self.show("Classement injoignable, réessaie plus tard.")
+        return self.show(L("Classement injoignable, réessaie plus tard."))
       }
       self.ranks = found
-      self.show(note ?? "\(found.count) participant\(found.count > 1 ? "s" : "")")
+      self.show(note ?? (found.count > 1 ? L("{0} participants", found.count) : L("{0} participant", found.count)))
     }
   }
   func join(_ name: String) {
@@ -267,10 +267,10 @@ final class ScorePage: NSView {
   }
   // The pseudo is only forgotten once the server has really deleted the line.
   func leave() {
-    show("Suppression…")
+    show(L("Suppression…"))
     boardCall("leave_board", ["p_owner": owner]) { [weak self] code, _ in
       guard let self else { return }
-      guard (200..<300).contains(code) else { return self.show("Suppression impossible, réessaie plus tard.") }
+      guard (200..<300).contains(code) else { return self.show(L("Suppression impossible, réessaie plus tard.")) }
       prefs.removeObject(forKey: "boardName")
       self.refresh()
     }
@@ -279,25 +279,25 @@ final class ScorePage: NSView {
     if pseudo != nil { return leave() }
     if drawing == nil { return makeCharacter() }
     let alert = NSAlert()
-    alert.messageText = "Participer au classement ?"
-    alert.informativeText = "Ton pseudo, ton perso en pixel art et tes 4 scores et l’heure de tes claps (pour le méga clap à plusieurs) seront envoyés ; pseudo, perso et scores sont visibles par les autres. Rien d’autre n’est envoyé. Tu peux quitter quand tu veux."
+    alert.messageText = L("Participer au classement ?")
+    alert.informativeText = L("Ton pseudo, ton perso en pixel art et tes 4 scores et l’heure de tes claps (pour le méga clap à plusieurs) seront envoyés ; pseudo, perso et scores sont visibles par les autres. Rien d’autre n’est envoyé. Tu peux quitter quand tu veux.")
     let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 220, height: 24))
     field.stringValue = card.nom ?? card.surnom ?? ""
-    field.placeholderString = "Ton pseudo"
+    field.placeholderString = L("Ton pseudo")
     alert.accessoryView = field
-    alert.addButton(withTitle: "Participer")
-    alert.addButton(withTitle: "Annuler")
+    alert.addButton(withTitle: L("Participer"))
+    alert.addButton(withTitle: L("Annuler"))
     NSApp.activate(ignoringOtherApps: true)
     if alert.runModal() == .alertFirstButtonReturn { join(field.stringValue) }
   }
   // Only the drawing is added to their settings: names and lines stay as they are.
   func makeCharacter() {
     let alert = NSAlert()
-    alert.messageText = "Crée ton perso"
-    alert.informativeText = "1. Copie la demande et colle-la chez ton IA avec ta photo.\n2. Copie sa réponse, puis reviens ici."
-    alert.addButton(withTitle: "Copier la demande")
-    alert.addButton(withTitle: "Utiliser la réponse copiée")
-    alert.addButton(withTitle: "Annuler")
+    alert.messageText = L("Crée ton perso")
+    alert.informativeText = L("1. Copie la demande et colle-la chez ton IA avec ta photo.\n2. Copie sa réponse, puis reviens ici.")
+    alert.addButton(withTitle: L("Copier la demande"))
+    alert.addButton(withTitle: L("Utiliser la réponse copiée"))
+    alert.addButton(withTitle: L("Annuler"))
     installEditMenu()
     NSApp.activate(ignoringOtherApps: true)
     let choice = alert.runModal()
@@ -307,10 +307,10 @@ final class ScorePage: NSView {
     } else if choice == .alertSecondButtonReturn {
       guard let found = readAvatar(NSPasteboard.general.string(forType: .string) ?? ""),
         found.tete != nil || found.haut != nil || found.couleurs != nil
-      else { return show("Pas de dessin dans ce que tu as copié.") }
+      else { return show(L("Pas de dessin dans ce que tu as copié.")) }
       var updated = card
       (updated.couleurs, updated.tete, updated.haut) = (found.couleurs, found.tete, found.haut)
-      do { try savePerso(updated) } catch { return show("Enregistrement impossible.") }
+      do { try savePerso(updated) } catch { return show(L("Enregistrement impossible.")) }
       restartApp()
     }
   }
@@ -400,15 +400,15 @@ final class ScorePage: NSView {
         g.rotate(by: -9 * f)
         fallen.face?.draw(in: faceRect, from: .zero, operation: .sourceOver, fraction: 1 - f, respectFlipped: true, hints: [.interpolation: NSImageInterpolation.none.rawValue])
         g.restoreGState()
-        if u < 1.2 { label("BOUM !", spot, topY - 70, 26, gold, true, true) }
+        if u < 1.2 { label(L("BOUM !"), spot, topY - 70, 26, gold, true, true) }
       }
-      let other: String = up.fallen ?? "quelqu’un"
-      var line: String = up.newcomer + " prend la place de " + other + " !"
-      if up.newcomer == pseudo { line = "Tu prends la place de " + other + " !" }
-      if up.fallen == pseudo { line = up.newcomer + " te prend ta place !" }
+      let other: String = up.fallen ?? L("quelqu’un")
+      var line: String = L("{0} prend la place de {1} !", up.newcomer, other)
+      if up.newcomer == pseudo { line = L("Tu prends la place de {0} !", other) }
+      if up.fallen == pseudo { line = L("{0} te prend ta place !", up.newcomer) }
       if u > 0.7 { label(line, 190, 121, 12, up.fallen == pseudo ? 0xff679d : lime, true, true) }
     }
-    if all.isEmpty { label("Personne pour l’instant.", 190, 180, 13, paper, false, true) }
+    if all.isEmpty { label(L("Personne pour l’instant."), 190, 180, 13, paper, false, true) }
     // Places 4 to 6, and mine instead of the last one when I am further down.
     var places = Array(all.indices.dropFirst(3).prefix(3))
     if let me = all.firstIndex(where: { $0.pseudo == pseudo }), me > 5 { places[2] = me }
@@ -418,8 +418,8 @@ final class ScorePage: NSView {
         rank.pseudo == pseudo ? lime : 0xbab6ce, true, true)
     }
     if prefs.integer(forKey: "bossFights") > 0 {
-      label("♥ \(prefs.integer(forKey: "bond"))  ·  boss battus \(prefs.integer(forKey: "bossWins"))/\(prefs.integer(forKey: "bossFights"))", 190, 554, 10, 0xbab6ce, true, true)
+      label(L("♥ {0}  ·  boss battus {1}/{2}", prefs.integer(forKey: "bond"), prefs.integer(forKey: "bossWins"), prefs.integer(forKey: "bossFights")), 190, 554, 10, 0xbab6ce, true, true)
     }
-    label(weekly && !ranks.isEmpty ? status + " · remis à zéro lundi" : status, 190, 504, 11, 0xbab6ce, false, true)
+    label(weekly && !ranks.isEmpty ? L("{0} · remis à zéro lundi", status) : status, 190, 504, 11, 0xbab6ce, false, true)
   }
 }

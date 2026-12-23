@@ -30,10 +30,10 @@ func sudoersRule(_ user: String) -> String? {
   return "\(user) ALL=(root) NOPASSWD: /usr/bin/pmset -a disablesleep 0, /usr/bin/pmset -a disablesleep 1"
 }
 
-let awakeChoices: [(String, Double)] = [
-  ("15 min", 15), ("30 min", 30), ("1 h", 60), ("2 h", 120), ("4 h", 240), ("8 h", 480),
+var awakeChoices: [(String, Double)] { [
+  (L("15 min"), 15), (L("30 min"), 30), (L("1 h"), 60), (L("2 h"), 120), (L("4 h"), 240), (L("8 h"), 480),
   ("∞", .infinity),
-]
+] }
 
 func battery() -> (percent: Int, plugged: Bool)? {
   guard let info = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
@@ -147,7 +147,7 @@ extension Boss {
     let f = sudoersPath
     asRoot(
       "mkdir -p /etc/sudoers.d && umask 077 && echo '\(rule)' > \(f).tmp && /usr/sbin/visudo -cf \(f).tmp && chmod 440 \(f).tmp && mv \(f).tmp \(f)",
-      "Token Boss : une seule fois, pour activer l’écran rabattu sans mot de passe ensuite."
+      L("Token Boss : une seule fois, pour activer l’écran rabattu sans mot de passe ensuite.")
     ) { [weak self] ok in
       guard let self else { return }
       if ok && self.awakeEnd != nil {
@@ -181,7 +181,7 @@ extension Boss {
   func forgetLid() {
     prefs.set(false, forKey: "lidMode")
     stopLid()
-    asRoot("rm -f \(sudoersPath)", "Token Boss : retirer l’autorisation de l’écran rabattu.") {
+    asRoot("rm -f \(sudoersPath)", L("Token Boss : retirer l’autorisation de l’écran rabattu.")) {
       [weak self] _ in self?.refreshAwake()
     }
   }
@@ -189,7 +189,7 @@ extension Boss {
     let ask = Process()
     ask.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
     ask.arguments = [
-      "-e", "do shell script \"\(shell)\" with prompt \"\(prompt)\" with administrator privileges",
+      "-e", "do shell script \"\(shell)\" with prompt \"\(prompt.replacingOccurrences(of: "\"", with: "\\\""))\" with administrator privileges",
     ]
     ask.terminationHandler = { p in DispatchQueue.main.async { done(p.terminationStatus == 0) } }
     pop.performClose(nil)

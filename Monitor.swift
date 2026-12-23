@@ -8,7 +8,7 @@ var settleDelay = 10.0  // a queued prompt restarts within seconds: not an end
 var announceEnd: (String) -> Void = { text in
   NSSound(named: "Glass")?.play()
   let content = UNMutableNotificationContent()
-  content.title = "Claude a fini"
+  content.title = L("Claude a fini")
   content.body = text
   UNUserNotificationCenter.current().add(
     UNNotificationRequest(identifier: "fini", content: content, trigger: nil))
@@ -176,7 +176,7 @@ final class ClaudeMonitor {
         let lasted = Date().timeIntervalSince(self.since)
         if lasted >= 60 { self.history.append(lasted) }
         self.set(.done)
-        if b.notifyEnd { announceEnd("Après \(max(1, Int(lasted / 60))) min de travail.") }
+        if b.notifyEnd { announceEnd(L("Après {0} min de travail.", max(1, Int(lasted / 60)))) }
         self.finished()
       }
       settle = job
@@ -213,8 +213,8 @@ final class ClaudeMonitor {
     case .idle: return ("", paper)
     case .working:
       let elapsed = Date().timeIntervalSince(since)
-      let left = timeLeft(elapsed, history).map { " · ≈\(max(1, Int($0 / 60))) restantes" } ?? ""
-      return (" ● \(Int(elapsed / 60)) min\(left)", gold)
+      let done = Int(elapsed / 60), left = timeLeft(elapsed, history).map { max(1, Int($0 / 60)) }
+      return (" ● " + (left.map { L("{0} min · ≈{1} restantes", done, $0) } ?? L("{0} min", done)), gold)
     case .waiting: return (" ● ?", 0xff679d)
     case .done: return (" ✓", 0x53ebc1)
     }
@@ -289,7 +289,7 @@ func short(_ n: Int) -> String {
 func exact(_ n: Int) -> String {
   let f = NumberFormatter()
   f.numberStyle = .decimal
-  f.locale = Locale(identifier: "fr_FR")
+  f.locale = Locale(identifier: langue)
   return f.string(from: n as NSNumber) ?? "\(n)"
 }
 let tokenQueue = DispatchQueue(label: "tokens", qos: .utility)
@@ -363,10 +363,10 @@ extension Boss {
       DispatchQueue.main.async {
         // Without Claude Code there is nothing to count: show their plan instead.
         self.tokenText =
-          t.sent + t.written > 0 ? exact(t.sent + t.written) : perso.gratuit == true ? "GRATUIT" : perso.fill("{prix} / MOIS")
-        self.tokenNote = t.sent + t.written > 0 ? "TOKENS AUJOURD’HUI ›" : ""
+          t.sent + t.written > 0 ? exact(t.sent + t.written) : perso.gratuit == true ? L("GRATUIT") : perso.fill(L("{prix} / MOIS"))
+        self.tokenNote = t.sent + t.written > 0 ? L("TOKENS AUJOURD’HUI ›") : ""
         self.details.rows = projects
-        self.ui.toolTip = "Depuis minuit, avec Claude Code sur ce Mac : \(exact(t.written)) tokens écrits + \(exact(t.sent)) envoyés. Non comptés : \(exact(t.cached)) relus en cache."
+        self.ui.toolTip = L("Depuis minuit, avec Claude Code sur ce Mac : {0} tokens écrits + {1} envoyés. Non comptés : {2} relus en cache.", exact(t.written), exact(t.sent), exact(t.cached))
         self.ui.needsDisplay = true
       }
     }

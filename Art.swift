@@ -550,7 +550,7 @@ func effects(
   }
   let close = abs(dx) < 235
   if age > 0.14 + lag / pace && age < 1.2 && active && (!close || abs(dy) > 150) {
-    let msg = rebel ? "GRÈVE !" : (combo >= 3 ? "TURBO ×\(combo)" : snow ? "PAF !" : "CRACK !")
+    let msg = rebel ? L("GRÈVE !") : (combo >= 3 ? L("TURBO ×{0}", combo) : snow ? L("PAF !") : L("CRACK !"))
     impact(msg, to, dir, age - lag / pace, combo, size)
   }
   healthBars(points, age, combo, rebel)

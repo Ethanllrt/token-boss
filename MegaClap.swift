@@ -131,13 +131,13 @@ final class MegaView: NSView {
       g.translateBy(x: 0, y: -380)
       g.scaleBy(x: pop, y: pop)
       let edges: [(Double, Double)] = [(-6, 0), (6, 0), (0, -6), (0, 10)]
-      for (x, y) in edges { label("MÉGA CLAP !", x, y - 55, 104, ink, false, true) }
-      label("MÉGA CLAP !", 0, -55, 104, gold, false, true)
+      for (x, y) in edges { label(L("MÉGA CLAP !"), x, y - 55, 104, ink, false, true) }
+      label(L("MÉGA CLAP !"), 0, -55, 104, gold, false, true)
       g.restoreGState()
-      label("COALITION ×\(names.count) MAC", 0, -270, 34, lime, true, true)
+      label(L("COALITION ×{0} MAC", names.count), 0, -270, 34, lime, true, true)
     }
     let others = names.count - faces.count
-    if others > 0 { label("+ \(others) autres", 0, 320, 22, paper, false, true) }
+    if others > 0 { label(L("+ {0} autres", others), 0, 320, 22, paper, false, true) }
   }
 }
 
@@ -230,7 +230,7 @@ func leaveButton(_ fight: Fight, on screen: NSScreen) -> NSPanel {
   panel.isOpaque = false
   let quit = Quit(fight)
   quitHolder = quit
-  let button = NSButton(title: "Quitter le combat", target: quit, action: #selector(Quit.go))
+  let button = NSButton(title: L("Quitter le combat"), target: quit, action: #selector(Quit.go))
   button.frame = NSRect(x: 0, y: 0, width: 190, height: 40)
   button.bezelStyle = .rounded
   panel.contentView = button

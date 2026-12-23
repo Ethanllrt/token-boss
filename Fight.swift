@@ -13,20 +13,25 @@ enum Rules {
   // three hits in a row add one point of damage, up to 5. About 3 hits a second wins, 2 never does.
   static func damage(_ streak: Int) -> Int { 1 + min(4, streak / 3) }
   static let offset = 9.0  // the fight starts this long after the first clap of the coalition
-  static let attacks = [
-    "LIMITE DE CONTEXTE", "RATE LIMIT", "HALLUCINATION", "REFUS POLI", "QUOTA ÉPUISÉ",
-    "SESSION EXPIRÉE", "SURCHARGE 529", "« JE NE PEUX PAS »", "COMPACTAGE", "MODÈLE INDISPONIBLE",
-  ]
-  static let phases = ["PHASE 1 · POLITESSE", "PHASE 2 · HALLUCINATIONS", "PHASE 3 · MODE COMPACTAGE"]
+  static let attacks = 0..<10
+  static func attackName(_ i: Int) -> String {
+    [
+      L("LIMITE DE CONTEXTE"), L("RATE LIMIT"), L("HALLUCINATION"), L("REFUS POLI"), L("QUOTA ÉPUISÉ"),
+      L("SESSION EXPIRÉE"), L("SURCHARGE 529"), L("« JE NE PEUX PAS »"), L("COMPACTAGE"), L("MODÈLE INDISPONIBLE"),
+    ][i]
+  }
+  static func phaseName(_ i: Int) -> String {
+    [L("PHASE 1 · POLITESSE"), L("PHASE 2 · HALLUCINATIONS"), L("PHASE 3 · MODE COMPACTAGE")][i]
+  }
   static func start(_ i: Int) -> Double { 2.5 + 2.2 * Double(i) }
   static func window(_ i: Int) -> Double { i < 3 ? 1.0 : i < 7 ? 1.2 : 1.4 }
   static func phase(_ t: Double) -> Int { t < 8.5 ? 0 : t < 17 ? 1 : 2 }
   // An attack is announced for 0.8 s, then it strikes: claps during the strike heal the boss.
   static func striking(_ t: Double) -> Int? {
-    attacks.indices.first { t >= start($0) + 0.8 && t < start($0) + 0.8 + window($0) }
+    attacks.first { t >= start($0) + 0.8 && t < start($0) + 0.8 + window($0) }
   }
   static func warning(_ t: Double) -> Int? {
-    attacks.indices.first { t >= start($0) && t < start($0) + 0.8 }
+    attacks.first { t >= start($0) && t < start($0) + 0.8 }
   }
 }
 
@@ -249,12 +254,12 @@ final class FightView: NSView {
     let phase = Rules.phase(max(t, 0))
     let tint: [Int] = [0x53ebc1, gold, 0xff679d]
     // Boss: name, life bar, phase, time left.
-    label("CLAUDE · BOSS DES LIMITES", 0, -440, 20, paper, false, true)
+    label(L("CLAUDE · BOSS DES LIMITES"), 0, -440, 20, paper, false, true)
     box(-454, -410, 908, 46, paper, 8, 0.25)
     let fraction: Double = Double(life.hp) / Double(max(1, life.full))
     box(-450, -406, 900 * fraction, 38, tint[phase], 6)
-    label("\(life.hp) / \(life.full) PV", 0, -400, 20, ink, true, true)
-    label(Rules.phases[phase], 0, -356, 22, tint[phase], false, true)
+    label(L("{0} / {1} PV", life.hp, life.full), 0, -400, 20, ink, true, true)
+    label(Rules.phaseName(phase), 0, -356, 22, tint[phase], false, true)
     let left = max(0, Int((Rules.length - max(t, 0)).rounded(.up)))
     label("0:\(String(format: "%02d", left))", 590, -400, 30, paper, true, true)
     // Claude, hurt by each clap, squashed flat when the team wins.
@@ -289,29 +294,29 @@ final class FightView: NSView {
     if fight.finished {
       // the result below speaks for itself
     } else if myLife <= 0 {
-      big("TU ES K.O.", 165, 64, 0xff679d)
-      label("Ton équipe continue sans toi. Échap pour sortir.", 0, 245, 26, paper, false, true)
+      big(L("TU ES K.O."), 165, 64, 0xff679d)
+      label(L("Ton équipe continue sans toi. Échap pour sortir."), 0, 245, 26, paper, false, true)
     } else if let i = warn ?? strike {
       let live: Bool = strike != nil
-      big(live ? "BOUCLIER ! STOP !" : "ATTAQUE : " + Rules.attacks[i], 165, live ? 64 : 48, live ? 0xff679d : gold)
+      big(live ? L("BOUCLIER ! STOP !") : L("ATTAQUE : {0}", Rules.attackName(i)), 165, live ? 64 : 48, live ? 0xff679d : gold)
       if live {
-        label(Rules.attacks[i] + " · chaque coup le soigne", 0, 235, 28, paper, false, true)
+        label(L("{0} · chaque coup le soigne", Rules.attackName(i)), 0, 235, 28, paper, false, true)
         let spent: Double = (t - Rules.start(i) - 0.8) / Rules.window(i)
         box(-300, 272, 600, 14, paper, 4, 0.25)
         box(-300, 272, 600 * max(0, 1 - spent), 14, 0xff679d, 4)
       } else {
-        label("Il va se protéger : lâche tout une seconde.", 0, 235, 26, paper, false, true)
+        label(L("Il va se protéger : lâche tout une seconde."), 0, 235, 26, paper, false, true)
       }
     } else if imIdle && t >= 0 {
       let pop: Double = calm ? 0 : abs(sin(t * 12)) * 8
-      big("ATTAQUE ! CLAUDE TE FRAPPE !", 165 - pop, 52, 0xff3355)
-      label("Tu perds de la vie tant que tu ne le frappes pas.", 0, 240, 26, paper, false, true)
+      big(L("ATTAQUE ! CLAUDE TE FRAPPE !"), 165 - pop, 52, 0xff3355)
+      label(L("Tu perds de la vie tant que tu ne le frappes pas."), 0, 240, 26, paper, false, true)
     } else if t >= 0 {
       let pop: Double = calm ? 0 : abs(sin(t * 9)) * 8
-      big("FRAPPEZ CLAUDE !", 165 - pop, 64, gold)
-      label("Clique vite, n’importe où : 3 clics par seconde et plus, ça combote. Claude ne frappe que ceux qui ralentissent.", 0, 245, 20, paper, false, true)
+      big(L("FRAPPEZ CLAUDE !"), 165 - pop, 64, gold)
+      label(L("Clique vite, n’importe où : 3 clics par seconde et plus, ça combote. Claude ne frappe que ceux qui ralentissent."), 0, 245, 20, paper, false, true)
     }
-    if !fight.finished { label("Échap · quitter", -610, -392, 18, paper, false, true) }
+    if !fight.finished { label(L("Échap · quitter"), -610, -392, 18, paper, false, true) }
     // Everyone in the fight: each clap sends the player around Claude with a different lash.
     let spread: Double = 150
     let accents: [Int] = [gold, 0xff679d, 0x53ebc1, lime, 0xffffff]
@@ -362,8 +367,8 @@ final class FightView: NSView {
       face.draw(in: NSRect(x: -41, y: -45, width: 82, height: 91), from: .zero, operation: .sourceOver, fraction: dead ? 0.28 : 1, respectFlipped: true, hints: [.interpolation: NSImageInterpolation.none.rawValue])
       if silent && !dead { box(-41, -45, 82, 91, 0xff3355, 0, 0.22 + (calm ? 0 : 0.1 * sin(t * 18))) }
       g.restoreGState()
-      if dead { label("K.O.", x, 332, 26, 0xff679d, true, true) }
-      if !dead, let n, let m = life.combos[n], m >= 2 { label("COMBO ×\(m)", x, 292 + (calm ? 0 : sin(t * 30) * 2), 18, m >= 4 ? 0xff679d : gold, true, true) }
+      if dead { label(L("K.O."), x, 332, 26, 0xff679d, true, true) }
+      if !dead, let n, let m = life.combos[n], m >= 2 { label(L("COMBO ×{0}", m), x, 292 + (calm ? 0 : sin(t * 30) * 2), 18, m >= 4 ? 0xff679d : gold, true, true) }
       let myFace: Bool = n == fight.me && (n != nil)
       label(names[i], x, 400, 16, myFace ? gold : paper, false, true)
       box(x - 41, 426, 82, 8, paper, 3, 0.25)
@@ -383,12 +388,12 @@ final class FightView: NSView {
     }
     if victory && squash > 0 {
       burst(NSPoint(x: 0, y: -20), since - 1.3, gold, 12)
-      if since > 1.3 && since < 2.3 { big("ÉCRASÉ !", 90, 90, gold) }
+      if since > 1.3 && since < 2.3 { big(L("ÉCRASÉ !"), 90, 90, gold) }
     }
     if t < 0 {
       big(String(Int((-t).rounded(.up))), -60, 220, gold)
-      big("PRÉPAREZ-VOUS", 165, 52, paper)
-      label("Claquez le plus vite possible, mais arrêtez dès que Claude attaque.", 0, 245, 24, paper, false, true)
+      big(L("PRÉPAREZ-VOUS"), 165, 52, paper)
+      label(L("Claquez le plus vite possible, mais arrêtez dès que Claude attaque."), 0, 245, 24, paper, false, true)
     }
     if fight.finished { result(g) }
   }
@@ -399,19 +404,19 @@ final class FightView: NSView {
     guard since > 0 else { return }
     box(-720, -450, 1440, 900, ink, 0, min(0.86, since * 3))
     if fight.left {
-      big("COMBAT QUITTÉ", -80, 90, paper)
-      label("Tes potes continuent sans toi, tu ne gagnes ni ne perds rien.", 0, 40, 28, paper, false, true)
+      big(L("COMBAT QUITTÉ"), -80, 90, paper)
+      label(L("Tes potes continuent sans toi, tu ne gagnes ni ne perds rien."), 0, 40, 28, paper, false, true)
       return
     }
     guard let won = fight.outcome else {
-      big("COMBAT ANNULÉ", -80, 90, paper)
-      label("Connexion perdue : personne n’a gagné ni perdu.", 0, 40, 28, paper, false, true)
+      big(L("COMBAT ANNULÉ"), -80, 90, paper)
+      label(L("Connexion perdue : personne n’a gagné ni perdu."), 0, 40, 28, paper, false, true)
       return
     }
     if won {
-      big("VICTOIRE !", -150, 150, gold)
-      label("Claude est K.O. et il vous respecte un peu plus.", 0, 40, 30, paper, false, true)
-      label("Lien avec Claude  +1 ♥", 0, 90, 38, 0xff679d, false, true)
+      big(L("VICTOIRE !"), -150, 150, gold)
+      label(L("Claude est K.O. et il vous respecte un peu plus."), 0, 40, 30, paper, false, true)
+      label(L("Lien avec Claude  +1 ♥"), 0, 90, 38, 0xff679d, false, true)
       for k in 0..<14 {
         let rise: Double = since * 120 + Double(k * 53 % 300)
         let x: Double = Double((k * 97) % 1100) - 550
@@ -419,9 +424,9 @@ final class FightView: NSView {
         pixel([" hh hh ", "hhhhhhh", "hhhhhhh", " hhhhh ", "  hhh  ", "   h   "], x, y, 6, ["h": 0xff6699])
       }
     } else {
-      big("DÉFAITE…", -120, 130, 0xff679d)
+      big(L("DÉFAITE…"), -120, 130, 0xff679d)
       let wiped: Bool = fight.state(Rules.length).wipe != nil
-      label(wiped ? "Plus personne debout. Claquez en rythme, sauf pendant ses attaques." : "Claude tient bon. Plus de rythme, et pas un clap pendant ses attaques.", 0, 40, 28, paper, false, true)
+      label(wiped ? L("Plus personne debout. Claquez en rythme, sauf pendant ses attaques.") : L("Claude tient bon. Plus de rythme, et pas un clap pendant ses attaques."), 0, 40, 28, paper, false, true)
     }
   }
 }

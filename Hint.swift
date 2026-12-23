@@ -5,10 +5,10 @@ final class HintView: NSView {
   override func draw(_ dirtyRect: NSRect) {
     box(0, 0, 246, 16, 0x15141c, 5, 0.69)
     let on = b.listening
-    let title = on ? "M Mic ON" : "M Mic OFF"
+    let title = on ? L("M Mic ON") : L("M Mic OFF")
     let items = [
-      ("⌃⌥", 6.0), ("B ON/OFF", 25), (title, 72), (b.sound ? "S Son ON" : "S Son OFF", 119),
-      ("X Clap", 168), ("T Menu", 207),
+      ("⌃⌥", 6.0), (L("B ON/OFF"), 25), (title, 72), (b.sound ? L("S Son ON") : L("S Son OFF"), 119),
+      (L("X Clap"), 168), (L("T Menu"), 207),
     ]
     for (i, pair) in items.enumerated() {
       let color = (i == 2 && on) || (i == 3 && b.sound) ? 0x7fdfc7 : 0xc2bfc9

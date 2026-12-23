@@ -23,7 +23,7 @@ struct Team {
     trust = min(6, trust + 2)
   }
   var hurt: Bool { energy.contains { $0 < 6 } || trust < 6 }
-  var mood: String { trust <= 1 ? "Tendue" : trust >= 5 ? "Complice" : "Tranquille" }
+  var mood: String { trust <= 1 ? L("Tendue") : trust >= 5 ? L("Complice") : L("Tranquille") }
 }
 
 extension Boss {
@@ -56,7 +56,7 @@ extension Boss {
   func configureReturn() {
     guard CGPreflightListenEventAccess() else {
       _ = CGRequestListenEventAccess()
-      notice = "Autorise le suivi des entrées, puis reclique."
+      notice = L("Autorise le suivi des entrées, puis reclique.")
       update()
       return
     }
