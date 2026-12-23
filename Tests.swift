@@ -27,7 +27,7 @@ func assert(_ ok: @autoclosure () -> Bool, _ message: @autoclosure () -> String 
 // Each part is a process of its own, all started together by `--test`; `--test objets` runs just one.
 let testParts: [(name: String, run: () -> Void)] = [
   ("base", testBase), ("veille", { testClaudeFinished(); testSleepEndToEnd() }), ("suivi", testMonitor),
-  ("maj", testUpdate), ("accueil", testAccueil), ("langues", testLangues), ("objets", testObjets),
+  ("maj", testUpdate), ("accueil", testAccueil), ("langues", testLangues), ("ecrans", testEcrans), ("objets", testObjets),
   ("persos", testPersos), ("classement", testClassement), ("danses", testDanses),
 ]
 func test() {

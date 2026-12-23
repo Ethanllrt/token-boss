@@ -18,6 +18,7 @@ final class HintView: NSView {
           .font: NSFont.systemFont(ofSize: 8.5, weight: i == 0 ? .medium : .regular),
           .foregroundColor: c(color),
         ])
+      surTexte?(pair.0, NSRect(x: pair.1, y: 2, width: (pair.0 as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 8.5)]).width, height: 11))
     }
   }
 }

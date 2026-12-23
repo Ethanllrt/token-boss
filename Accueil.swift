@@ -433,8 +433,8 @@ final class Accueil: NSObject {
     glass(in: NSRect(x: 0, y: 250, width: 600, height: 92))
     text(L("Exemple"), 14, 260, 570, size: 11, color: lime)
     let p = brouillon
-    text("« " + p.replies[0] + " »", 14, 280, 570, size: 13)
-    text("« " + p.shouts[1] + " »", 14, 306, 570, size: 13, color: gold)
+    text(p.replies[0], 14, 280, 570, size: 13)
+    text(p.shouts[1], 14, 306, 570, size: 13, color: gold)
     for f in [name, callsMe, iCall, words] as [NSTextField] { f.target = self; f.action = #selector(retyped) }
   }
   private func glass(in frame: NSRect) {

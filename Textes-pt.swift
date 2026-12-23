@@ -214,12 +214,12 @@ let textesPt: [String: String] = [
     "Ninguém ficou de pé. Batam palmas no ritmo, menos durante os ataques dele.",
   "Claude tient bon. Plus de rythme, et pas un clap pendant ses attaques.":
     "O Claude aguentou. Mais ritmo, e nenhuma palma durante os ataques dele.",
-  "Claude a fini à {0} : veille rétablie.": "O Claude terminou às {0}: repouso normal.",
+  "Claude a fini à {0} : veille rétablie.": "Claude terminou às {0}: repouso normal.",
   "Seule la durée choisie compte.": "Só vale a duração que você escolheu.",
-  "S’arme avec une durée.": "Entra em ação quando você escolher a duração.",
+  "S’arme avec une durée.": "Vale quando você escolher a duração.",
   "Vérifie chaque minute.": "Verifica a cada minuto.",
-  "Claude travaille · vu à {0}, chaque minute": "Claude trabalhando · visto às {0}, a cada minuto",
-  "Claude au repos · vu à {0}, chaque minute": "Claude descansando · visto às {0}, a cada minuto",
+  "Claude travaille · vu à {0}, chaque minute": "Claude trabalhando · visto às {0}",
+  "Claude au repos · vu à {0}, chaque minute": "Claude descansando · visto às {0}",
   "M Mic ON": "M Mic ON",
   "M Mic OFF": "M Mic OFF",
   "B ON/OFF": "B ON/OFF",
@@ -289,8 +289,8 @@ let textesPt: [String: String] = [
     "Os revides da IA e os cliques no seu próprio boneco.",
   "Gentils": "Fofos",
   "LE PLUS GENTIL": "QUEM É MAIS FOFO",
-  "Chaque prompt envoyé à Claude compte, et chaque soin quand l’équipe est blessée.":
-    "Conta cada prompt enviado ao Claude e cada cura com a equipe ferida.",
+  "Tes prompts à Claude, et tes soins quand l’équipe est blessée.":
+    "Seus prompts pro Claude e as curas quando a equipe apanha.",
   "Séries": "Séries",
   "LA PLUS LONGUE SÉRIE": "A MAIOR SÉRIE",
   "Coups enchaînés à moins de 1,6 s, ripostes comprises.":
@@ -374,7 +374,7 @@ let textesPt: [String: String] = [
   "Pas de connexion à GitHub : réessaie": "Sem conexão com o GitHub: tente de novo",
   "Tu as la dernière version ✓": "Você já tem a última versão ✓",
   "Installation… l’app va redémarrer": "Instalando… o app vai reiniciar",
-  "Outils Apple manquants : xcode-select --install": "Faltam ferramentas da Apple: xcode-select --install",
+  "Outils Apple manquants : xcode-select --install": "Faltam as Apple Tools: xcode-select --install",
   "Échec, rien n’a changé : réessaie": "Falhou, nada mudou: tente de novo",
   "Micro coupé après 2 min sans toi.": "Mic desligado após 2 min sem você.",
   "Glisse chaque perso sur ton écran": "Arraste cada boneco pela tela",

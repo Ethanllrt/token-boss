@@ -23,6 +23,7 @@ func glass(_ x: Double, _ y: Double, _ w: Double, _ h: Double, _ r: Double = 12,
   c(0xffffff, 0.16).setStroke()
   NSBezierPath(roundedRect: NSRect(x: x + 0.5, y: y + 0.5, width: w - 1, height: h - 1), xRadius: r, yRadius: r).stroke()
 }
+var surTexte: ((String, NSRect) -> Void)?  // the tests listen here to find texts that are cut or overlap
 func label(
   _ str: String, _ x: Double, _ y: Double, _ size: Double, _ color: Int, _ mono: Bool = true,
   _ centered: Bool = false
@@ -33,7 +34,9 @@ func label(
       : NSFont.systemFont(ofSize: size, weight: .heavy), .foregroundColor: c(color),
   ]
   let s = NSAttributedString(string: str, attributes: attrs)
-  s.draw(at: NSPoint(x: x - (centered ? s.size().width / 2 : 0), y: y))
+  let at = NSPoint(x: x - (centered ? s.size().width / 2 : 0), y: y)
+  s.draw(at: at)
+  surTexte?(str, NSRect(origin: at, size: s.size()))
 }
 func pixel(_ rows: [String], _ x: Double, _ y: Double, _ u: Double, _ palette: [Character: Int]) {
   for (i, row) in rows.enumerated() {

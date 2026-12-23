@@ -217,12 +217,12 @@ let textesDe: [String: String] = [
     "Keiner steht mehr. Klatscht im Takt, nur nicht während seiner Angriffe.",
   "Claude tient bon. Plus de rythme, et pas un clap pendant ses attaques.":
     "Claude hält durch. Mehr Tempo, und kein Klatschen während seiner Angriffe.",
-  "Claude a fini à {0} : veille rétablie.": "Claude war um {0} fertig: Ruhezustand wieder normal.",
+  "Claude a fini à {0} : veille rétablie.": "Claude fertig um {0}, Mac darf schlafen.",
   "Seule la durée choisie compte.": "Nur die gewählte Dauer zählt.",
   "S’arme avec une durée.": "Startet, sobald du eine Dauer wählst.",
   "Vérifie chaque minute.": "Prüft jede Minute.",
-  "Claude travaille · vu à {0}, chaque minute": "Claude arbeitet · geprüft {0}, jede Minute",
-  "Claude au repos · vu à {0}, chaque minute": "Claude hat Pause · geprüft {0}, jede Minute",
+  "Claude travaille · vu à {0}, chaque minute": "Claude arbeitet · geprüft um {0}",
+  "Claude au repos · vu à {0}, chaque minute": "Claude hat Pause · geprüft um {0}",
   "M Mic ON": "M Mik AN",
   "M Mic OFF": "M Mik AUS",
   "B ON/OFF": "B AN/AUS",
@@ -292,8 +292,8 @@ let textesDe: [String: String] = [
     "Konter der KI und Klicks auf deine eigene Figur.",
   "Gentils": "Nette",
   "LE PLUS GENTIL": "AM NETTESTEN",
-  "Chaque prompt envoyé à Claude compte, et chaque soin quand l’équipe est blessée.":
-    "Jeder Prompt an Claude zählt, und jede Heilung, wenn das Team verletzt ist.",
+  "Tes prompts à Claude, et tes soins quand l’équipe est blessée.":
+    "Deine Prompts an Claude, plus Heilungen fürs verletzte Team.",
   "Séries": "Serien",
   "LA PLUS LONGUE SÉRIE": "LÄNGSTE SERIE",
   "Coups enchaînés à moins de 1,6 s, ripostes comprises.":
@@ -360,7 +360,7 @@ let textesDe: [String: String] = [
   "Envoi…": "Wird gesendet…",
   "Merci ! Ton idée est bien arrivée ✓": "Danke! Deine Idee ist angekommen ✓",
   "Pas envoyé : 5 idées par jour au maximum, ou pas de connexion.":
-    "Nicht gesendet: höchstens 5 Ideen am Tag, oder keine Verbindung.",
+    "Nicht gesendet: maximal 5 Ideen am Tag, oder offline.",
   "Tes anciennes réponses sont gardées au cas où.":
     "Deine alten Antworten bleiben für alle Fälle gespeichert.",
   "Tendue": "Gereizt",

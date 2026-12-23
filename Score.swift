@@ -95,7 +95,7 @@ func cleanPseudo(_ text: String) -> String {
 var categories: [(tab: String, title: String, rule: String, score: KeyPath<Rank, Int>)] { [
   (L("Lanceurs"), L("LE MEILLEUR LANCEUR"), L("Dès le 8e CLAP d’affilée, l’IA riposte : ça compte en Touchés."), \.whips),
   (L("Touchés"), L("LE PLUS TOUCHÉ"), L("Les ripostes de l’IA et les clics sur ton propre perso."), \.whipped),
-  (L("Gentils"), L("LE PLUS GENTIL"), L("Chaque prompt envoyé à Claude compte, et chaque soin quand l’équipe est blessée."), \.kind),
+  (L("Gentils"), L("LE PLUS GENTIL"), L("Tes prompts à Claude, et tes soins quand l’équipe est blessée."), \.kind),
   (L("Séries"), L("LA PLUS LONGUE SÉRIE"), L("Coups enchaînés à moins de 1,6 s, ripostes comprises."), \.streak),
 ] }
 

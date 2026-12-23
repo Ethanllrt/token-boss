@@ -217,8 +217,8 @@ let textesEs: [String: String] = [
   "Seule la durée choisie compte.": "Solo cuenta la duración que elijas.",
   "S’arme avec une durée.": "Se activa cuando eliges una duración.",
   "Vérifie chaque minute.": "Revisa cada minuto.",
-  "Claude travaille · vu à {0}, chaque minute": "Claude trabaja · visto a las {0}, cada minuto",
-  "Claude au repos · vu à {0}, chaque minute": "Claude descansa · visto a las {0}, cada minuto",
+  "Claude travaille · vu à {0}, chaque minute": "Claude trabaja · visto a las {0}",
+  "Claude au repos · vu à {0}, chaque minute": "Claude descansa · visto a las {0}",
   "M Mic ON": "M Mic ON",
   "M Mic OFF": "M Mic OFF",
   "B ON/OFF": "B ON/OFF",
@@ -288,8 +288,8 @@ let textesEs: [String: String] = [
     "Los contraataques de la IA y los clics en tu propio personaje.",
   "Gentils": "Amables",
   "LE PLUS GENTIL": "MÁS AMABLE",
-  "Chaque prompt envoyé à Claude compte, et chaque soin quand l’équipe est blessée.":
-    "Cuenta cada prompt enviado a Claude, y cada cura si el equipo está herido.",
+  "Tes prompts à Claude, et tes soins quand l’équipe est blessée.":
+    "Tus prompts a Claude y tus curas si el equipo está herido.",
   "Séries": "Rachas",
   "LA PLUS LONGUE SÉRIE": "LA RACHA MÁS LARGA",
   "Coups enchaînés à moins de 1,6 s, ripostes comprises.":
@@ -372,7 +372,7 @@ let textesEs: [String: String] = [
   "Pas de connexion à GitHub : réessaie": "Sin conexión con GitHub: reintenta",
   "Tu as la dernière version ✓": "Tienes la última versión ✓",
   "Installation… l’app va redémarrer": "Instalando… la app se va a reiniciar",
-  "Outils Apple manquants : xcode-select --install": "Faltan herramientas de Apple: xcode-select --install",
+  "Outils Apple manquants : xcode-select --install": "Faltan las Apple Tools: xcode-select --install",
   "Échec, rien n’a changé : réessaie": "Falló, no cambió nada: reintenta",
   "Micro coupé après 2 min sans toi.": "Micro apagado tras 2 min sin ti.",
   "Glisse chaque perso sur ton écran": "Arrastra cada personaje por tu pantalla",

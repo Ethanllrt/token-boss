@@ -212,12 +212,12 @@ let textesEn: [String: String] = [
     "Nobody left standing. Clap in rhythm, except during his attacks.",
   "Claude tient bon. Plus de rythme, et pas un clap pendant ses attaques.":
     "Claude held on. Clap faster, and not once during his attacks.",
-  "Claude a fini à {0} : veille rétablie.": "Claude finished at {0}: sleep is back on.",
+  "Claude a fini à {0} : veille rétablie.": "Claude finished at {0}: sleep is back.",
   "Seule la durée choisie compte.": "Only the duration you picked counts.",
   "S’arme avec une durée.": "Kicks in once you pick a duration.",
   "Vérifie chaque minute.": "Checks every minute.",
-  "Claude travaille · vu à {0}, chaque minute": "Claude is working · checked {0}, every minute",
-  "Claude au repos · vu à {0}, chaque minute": "Claude is resting · checked {0}, every minute",
+  "Claude travaille · vu à {0}, chaque minute": "Claude is working · checked {0}",
+  "Claude au repos · vu à {0}, chaque minute": "Claude is resting · checked {0}",
   "M Mic ON": "M Mic ON",
   "M Mic OFF": "M Mic OFF",
   "B ON/OFF": "B ON/OFF",
@@ -287,8 +287,8 @@ let textesEn: [String: String] = [
     "When the AI strikes back, plus clicks on your own character.",
   "Gentils": "Nice",
   "LE PLUS GENTIL": "NICEST HUMAN",
-  "Chaque prompt envoyé à Claude compte, et chaque soin quand l’équipe est blessée.":
-    "Every prompt you send Claude counts, and every heal when the team is hurt.",
+  "Tes prompts à Claude, et tes soins quand l’équipe est blessée.":
+    "Your prompts to Claude, plus every heal when the team is hurt.",
   "Séries": "Streaks",
   "LA PLUS LONGUE SÉRIE": "LONGEST STREAK",
   "Coups enchaînés à moins de 1,6 s, ripostes comprises.": "Hits less than 1.6 s apart, comebacks included.",
