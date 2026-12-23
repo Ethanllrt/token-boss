@@ -413,3 +413,5 @@ final class ScorePage: NSView {
 
 // Last week, for the letter; nil while there is nothing to tell.
 func derniereLettre(_ done: @escaping (Lettre?) -> Void) { done(nil) }
+// Section: L("Classement et méga clap").
+var reglagesClassement: [Reglage] { [] }

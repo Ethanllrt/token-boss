@@ -510,6 +510,7 @@ class Boss: NSObject, NSApplicationDelegate {
     soundKey.title = sound ? L("Son ON") : L("Son OFF")
     soundKey.active = sound
     refreshAwake()
+    if !settings.isHidden { settings.refresh() }
     keys.forEach { $0.needsDisplay = true }
     ui.needsDisplay = true
     animate()

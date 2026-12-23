@@ -44,7 +44,7 @@ final class MegaView: NSView {
   override var isFlipped: Bool { true }
   var age = 0.0, length = 4.5
   let names: [String], faces: [NSImage]
-  let calm = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+  let calm = effetsReduits
   init(_ frame: NSRect, _ allies: [Ally]) {
     names = allies.map { cleanPseudo($0.pseudo) }
     faces = allies.prefix(8).map { avatarImage($0.avatar ?? Perso(), backdrop: false) }

@@ -19,6 +19,10 @@ var monLancer: Lancer {
   set { prefs.set(newValue.id, forKey: "lancer") }
 }
 
+var reglagesLancer: [Reglage] {
+  [Reglage(section: L("Objet"), titre: L("Ce que tu lances"), valeur: { monLancer.nom },
+    choix: { lancers.map { objet in (objet.nom, { monLancer = objet }) } })]
+}
 // A leather lash, thick at the hand and thin at the tip, with a wave running out to the crack.
 func lash(_ from: NSPoint, _ to: NSPoint, _ age: Double, _ count: Int) -> [NSPoint] {
   let out = min(1, max(0, age / 0.17))

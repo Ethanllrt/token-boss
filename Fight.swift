@@ -214,7 +214,7 @@ func lastMove(_ n: Int, _ t: Double, _ claps: [Clap], _ me: Int) -> (kind: Int, 
 final class FightView: NSView {
   override var isFlipped: Bool { true }
   let fight: Fight, faces: [NSImage], names: [String]
-  let calm = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+  let calm = effetsReduits
 
   init(_ frame: NSRect, _ fight: Fight) {
     self.fight = fight

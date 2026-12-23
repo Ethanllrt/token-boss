@@ -44,7 +44,7 @@ func testLangues() {
   for (code, table) in textes.sorted(by: { $0.key < $1.key }) {
     let missing = keys.filter { table[$0] == nil }.sorted()
     print("LANGUE \(code) : \(keys.count - missing.count)/\(keys.count) textes traduits")
-    if CommandLine.arguments.last == "langues" { missing.forEach { print("  manque [\(code)] \($0.debugDescription)") } }
+    if !table.isEmpty { missing.forEach { print("  manque [\(code)] \($0.debugDescription)") } }
     for (key, text) in table where values(key) != values(text) { print("  valeurs différentes [\(code)] \(key.debugDescription)") }
     for key in table.keys where !keys.contains(key) { print("  ne sert plus [\(code)] \(key.debugDescription)") }
   }

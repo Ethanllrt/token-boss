@@ -8,7 +8,8 @@ func season(_ date: Date = Date()) -> String? {
   if (month == 12 && day >= 1) || (month == 1 && day <= 6) { return "noel" }
   return nil
 }
-var christmas: Bool { season() == "noel" }
+// The bonnets, unless the player wants none.
+var christmas: Bool { season() == "noel" && !prefs.bool(forKey: "sansDecor") }
 
 let santaHat = [
   "    ww   ",

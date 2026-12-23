@@ -22,3 +22,5 @@ func L(_ fr: String, _ v: CustomStringConvertible...) -> String {
   for (i, value) in v.enumerated() { text = text.replacingOccurrences(of: "{\(i)}", with: value.description) }
   return text
 }
+// Section: L("Langue et pays"), shared with the country (Pays.swift).
+var reglagesLangue: [Reglage] { [] }

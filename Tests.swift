@@ -32,6 +32,7 @@ let testParts: [(name: String, run: () -> Void)] = [
 ]
 func test() {
   if let part = testParts.first(where: { CommandLine.arguments.contains($0.name) }) { return part.run() }
+  if CommandLine.arguments.contains("repos") { return measureIdle() }  // the battery, alone
   var ok = true
   let runs = testParts.map { part -> (String, Process, FileHandle) in
     let p = Process(), log = FileManager.default.temporaryDirectory.appendingPathComponent("tb-test-\(UUID().uuidString)")
@@ -461,8 +462,9 @@ func testBase() {
   assert(!b.ui.isHidden && page.isHidden)
   print("Every Éveil button OK")
   // The cog: the update button lives inside, a dot on the cog says when something is ready.
-  assert(b.settings.isHidden && b.updateKey.superview === b.settings)
+  assert(b.settings.isHidden)
   b.showSettings(true)
+  assert(b.updateKey.isDescendant(of: b.settings))
   b.showUpdate("Nouvelle version : installer", ready: true)
   assert(!b.settings.isHidden && b.gearKey.active && b.gearKey.badge)
   assert(b.tabs.allSatisfy { !$0.active })  // no tab looks selected while the cog is open
@@ -470,20 +472,39 @@ func testBase() {
   prefs.set(true, forKey: "hintHidden")
   assert(!showHints && b.shift == 28)
   b.toggleHint()
-  assert(!prefs.bool(forKey: "hintHidden") && b.settings.hintKey.title == "Barre · visible")
+  assert(!prefs.bool(forKey: "hintHidden"))
   // Christmas from 1 Dec to 6 Jan, by this Mac's calendar.
   func day(_ m: Int, _ d: Int) -> Date { Calendar.current.date(from: DateComponents(year: 2026, month: m, day: d))! }
   assert(season(day(12, 24)) == "noel" && season(day(1, 6)) == "noel" && season(day(1, 7)) == nil && season(day(7, 14)) == nil)
-  save("Reglages", 380, 646) {
-    b.settings.draw(b.settings.bounds)
-    let g = NSGraphicsContext.current!.cgContext
-    for v in b.settings.subviews {
-      g.saveGState()
-      g.translateBy(x: v.frame.minX, y: v.frame.minY)
-      v.draw(v.bounds)
-      g.restoreGState()
-    }
+  // Every line of the settings, drawn at full height, then used.
+  let page2 = b.settings!, size = page2.frame.size
+  b.settings.rebuild()
+  page2.setFrameSize(NSSize(width: 380, height: page2.scroll.documentView!.frame.height + 88))
+  page2.scroll.setFrameSize(NSSize(width: 380, height: page2.frame.height - 88))
+  let sheet = page2.bitmapImageRepForCachingDisplay(in: page2.bounds)!
+  page2.cacheDisplay(in: page2.bounds, to: sheet)
+  try! sheet.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: "Reglages.png"))
+  page2.setFrameSize(size)
+  page2.scroll.setFrameSize(NSSize(width: 380, height: size.height - 88))
+  func press(_ titre: String) -> String {
+    let i = page2.rows.firstIndex { $0.reglage.titre == titre }!
+    page2.rows[i].key.performClick(nil)
+    return page2.rows[i].key.title
   }
+  let sounded = b.sound
+  assert(press("Son") == (sounded ? "OFF" : "ON") && press("Son") == (sounded ? "ON" : "OFF") && b.sound == sounded)
+  assert(press("Décor de saison") == "OFF" && !christmas && press("Décor de saison") == "ON")
+  if !macReducesMotion {
+    assert(press("Effets réduits") == "ON" && effetsReduits && press("Effets réduits") == "OFF" && !effetsReduits)
+  }
+  assert(press("Barre des raccourcis") == "OFF" && !showHints && press("Barre des raccourcis") == "ON" && showHints)
+  let throwRow = page2.rows.first { $0.reglage.titre == "Ce que tu lances" }!
+  throwRow.reglage.choix()[0].1()
+  page2.refresh()
+  assert(monLancer.id == "fouet" && throwRow.key.title == "Fouet  ▾")
+  throwRow.reglage.choix()[1].1()
+  assert(monLancer.id == "neige")
+  prefs.removeObject(forKey: "lancer")
   // Auto-clickers: a steady or inhumanly fast rhythm is flagged, a human one is not.
   let steady = (0..<30).map { Double($0) * 0.1 }
   let fast = (0..<30).map { Double($0) * 0.04 }
@@ -509,6 +530,7 @@ func testBase() {
   b.awakePage.finish.performClick(nil)
   testPerso()
   testBattery()
+  b.teams[0] = Team()  // the pictures below start with a healthy Claude
   // Each kind of score counts once, and the third tab shows them.
   let keys = ["scoreWhips", "scoreWhipped", "scoreKind"], kept = keys.map { prefs.integer(forKey: $0) }
   tallyAllowed = true

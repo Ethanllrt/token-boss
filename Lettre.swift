@@ -8,3 +8,5 @@ struct Lettre {
   var rangs: [(categorie: Int, pays: String?, rang: Int)]
 }
 func montrerLettre(_ lettre: Lettre) {}
+// Section: L("Lettre").
+var reglagesLettre: [Reglage] { [] }

@@ -75,7 +75,7 @@ func runUpdate(_ source: String, _ version: String, app: String, pid: Int32, reo
 
 extension Boss {
   func makeUpdateKey() -> Key {
-    let key = Key(L("Mettre à jour"), 16, 64, 348, 40) { [weak self] in self?.updatePressed() }
+    let key = Key(L("Mettre à jour"), 0, 0, 324, 40) { [weak self] in self?.updatePressed() }
     key.toolTip = L("Tes réglages et ton perso ne changent pas.")
     return key
   }

@@ -1,4 +1,5 @@
 import AppKit
+import ServiceManagement
 
 // The cog: what is rarely needed (updating, redoing the character) lives here, off the main pages.
 let cogTab = [
@@ -11,89 +12,191 @@ var shortcutsOn: Bool { prefs.bool(forKey: "shortcuts") }
 // Shortcuts can keep working while their on-screen legend is hidden.
 var showHints: Bool { shortcutsOn && !prefs.bool(forKey: "hintHidden") }
 
+// One line of the settings. Each list below lives in the file of the feature it belongs to; a section shows up
+// as soon as a list names it. `aide` is the small grey sentence under the line.
+struct Reglage {
+  let section, titre: String
+  var valeur: () -> String = { "" }
+  var choix: () -> [(String, () -> Void)] = { [] }  // one choice = a switch; none = greyed out
+  var vue: (() -> NSView)? = nil  // its own drawing instead, 324 points wide
+  var aide: () -> String = { "" }
+}
+var reglages: [Reglage] {
+  reglagesLangue + reglagesLancer + reglagesPersos + reglagesClassement + reglagesLettre + reglagesGeneral
+}
+var reglagesGeneral: [Reglage] {
+  let section = L("Général")
+  func onOff(_ on: Bool) -> String { on ? L("ON") : L("OFF") }
+  return [
+    Reglage(section: section, titre: L("Son"), valeur: { onOff(b.sound) }, choix: { [("", { b.toggleSound() })] }),
+    Reglage(section: section, titre: L("Ouvrir au démarrage du Mac"), valeur: { loginTitle }, choix: { [("", { b.toggleLogin() })] }),
+    Reglage(section: section, titre: L("Effets réduits"), valeur: { macReducesMotion ? L("Suit macOS") : onOff(effetsReduits) },
+      choix: { macReducesMotion ? [] : [("", { prefs.set(!effetsReduits, forKey: "effetsReduits") })] },
+      aide: { L("Moins de secousses et de flashs dans le combat et le méga clap.") }),
+    Reglage(section: section, titre: L("Décor de saison"), valeur: { onOff(!prefs.bool(forKey: "sansDecor")) },
+      choix: { [("", { b.settle { prefs.set(!prefs.bool(forKey: "sansDecor"), forKey: "sansDecor") }; b.update() })] }),
+    Reglage(section: section, titre: L("Raccourcis clavier"), valeur: { onOff(shortcutsOn) }, choix: { [("", { b.toggleShortcuts() })] },
+      aide: { shortcutsOn ? L("⌃⌥B ON/OFF · X Clap · M Micro · S Son · T Menu") : L("Désactivés : ⌃⌥ + B, X, M, S, T ne font rien.") }),
+    Reglage(section: section, titre: L("Barre des raccourcis"),
+      valeur: { !shortcutsOn ? L("Inutile") : onOff(!prefs.bool(forKey: "hintHidden")) },
+      choix: { shortcutsOn ? [("", { b.toggleHint() })] : [] }),
+    Reglage(section: section, titre: "", vue: { b.updateKey }, aide: { L("Une mise à jour ne touche ni tes réglages ni ton perso.") }),
+    Reglage(section: section, titre: L("Refaire mon perso et mes répliques"), choix: { [("", { b.redoPerso() })] },
+      aide: { L("Tes anciennes réponses sont gardées si tu refais ton perso.") }),
+    Reglage(section: section, titre: L("Une idée pour Token Boss ?"), vue: { b.settings.ideaBox },
+      aide: { L("Elle m’arrive directement, avec ton pseudo. Rien d’autre ne part.") }),
+  ]
+}
+var macReducesMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+var effetsReduits: Bool { macReducesMotion || prefs.bool(forKey: "effetsReduits") }
+// Asks macOS each time: the player can also change it in System Settings.
+var loginTitle: String {
+  guard !testing, #available(macOS 13, *) else { return L("OFF") }
+  switch SMAppService.mainApp.status {
+  case .enabled: return L("ON")
+  case .requiresApproval: return L("À autoriser")
+  default: return L("OFF")
+  }
+}
+
 final class SettingsPage: NSView {
+  final class Page: NSView { override var isFlipped: Bool { true } }
+  final class Card: NSView {
+    override var isFlipped: Bool { true }
+    override func draw(_ rect: NSRect) { glass(0, 0, bounds.width, bounds.height) }
+  }
   override var isFlipped: Bool { true }
-  let ideaField = NSTextField()
-  var shortcutKey: Key!, hintKey: Key!, throwKey: Key!
+  let scroll = NSScrollView(), ideaField = NSTextField(), ideaBox = Page(frame: NSRect(x: 0, y: 0, width: 324, height: 122))
+  var rows = [(reglage: Reglage, key: Key, aide: NSTextField?)]()
   var note = ""
+  override init(frame: NSRect) {
+    super.init(frame: frame)
+    scroll.frame = NSRect(x: 0, y: 44, width: frame.width, height: frame.height - 88)
+    scroll.drawsBackground = false
+    scroll.hasVerticalScroller = true
+    scroll.autohidesScrollers = true
+    scroll.scrollerStyle = .overlay
+    addSubview(scroll)
+    ideaField.frame = NSRect(x: 0, y: 0, width: 324, height: 76)
+    ideaField.placeholderString = L("Une idée, une envie, un bug…")
+    ideaField.font = .systemFont(ofSize: 13)
+    ideaField.isBezeled = true
+    ideaField.bezelStyle = .roundedBezel
+    ideaField.usesSingleLineMode = false
+    ideaField.lineBreakMode = .byWordWrapping
+    ideaField.cell?.wraps = true
+    ideaField.cell?.isScrollable = false
+    ideaBox.addSubview(ideaField)
+    ideaBox.addSubview(Key(L("Envoyer mon idée"), 0, 84, 324, 36) { b.sendIdea() })
+  }
+  required init?(coder: NSCoder) { fatalError() }
   func say(_ text: String) {
     note = text
     needsDisplay = true
   }
   override func draw(_ rect: NSRect) {
     box(0, 0, bounds.width, bounds.height, 0x170e20, 0, 0.97)
-    label(L("Réglages"), 190, 22, 16, lime, false, true)
-    label(L("Une mise à jour ne touche ni tes réglages ni ton perso."), 190, 112, 10, 0xbab6ce, false, true)
-    label(L("Tes anciennes réponses sont gardées si tu refais ton perso."), 190, 198, 10, 0xbab6ce, false, true)
-    label(
-      shortcutsOn ? L("⌃⌥B ON/OFF · X Clap · M Micro · S Son · T Menu") : L("Désactivés : ⌃⌥ + B, X, M, S, T ne font rien."),
-      190, 284, 10, 0xbab6ce, false, true)
-    label(L("Une idée pour Token Boss ?"), 190, 370, 13, lime, false, true)
-    label(L("Elle m’arrive directement, avec ton pseudo. Rien d’autre ne part."), 190, 542, 10, 0xbab6ce, false, true)
-    label(note, 190, 560, 11, gold, false, true)
-    if !installedVersion.isEmpty { label("Token Boss · " + installedVersion.prefix(7), 190, 582, 10, 0x8a86a0, false, true) }
+    label(L("Réglages"), 190, 14, 16, lime, false, true)
+    label(note, 190, bounds.height - 38, 11, gold, false, true)
+    if !installedVersion.isEmpty { label("Token Boss · " + installedVersion.prefix(7), 190, bounds.height - 20, 10, 0x8a86a0, false, true) }
+  }
+
+  // Lays the lines out from `reglages`: called when the page opens, or when a choice adds or renames lines.
+  func rebuild() {
+    let page = Page(frame: NSRect(x: 0, y: 0, width: bounds.width, height: 0)), all = reglages
+    var y = 4.0
+    rows = []
+    func text(_ s: String, _ size: Double, _ color: Int, _ x: Double, _ width: Double, _ weight: NSFont.Weight, in view: NSView, at top: Double) -> NSTextField {
+      let field = NSTextField(wrappingLabelWithString: s)
+      field.font = .systemFont(ofSize: size, weight: weight)
+      field.textColor = c(color)
+      field.isSelectable = false
+      field.frame = NSRect(x: x, y: top, width: width, height: field.sizeThatFits(NSSize(width: width, height: 200)).height)
+      view.addSubview(field)
+      return field
+    }
+    var sections = [String]()
+    for r in all where !sections.contains(r.section) { sections.append(r.section) }
+    for section in sections {
+      y += text(section, 13, lime, 22, 336, .heavy, in: page, at: y).frame.height + 6
+      let card = Card(frame: NSRect(x: 16, y: y, width: 348, height: 0))
+      var line = 12.0
+      for r in all where r.section == section {
+        if let view = r.vue?() {
+          if !r.titre.isEmpty { line += text(r.titre, 13, paper, 12, 324, .heavy, in: card, at: line).frame.height + 6 }
+          view.setFrameOrigin(NSPoint(x: 12, y: line))
+          card.addSubview(view)
+          line += view.frame.height
+        } else {
+          let at = rows.count, wide = r.valeur().isEmpty  // nothing to show: the line is one big button
+          let key = Key(wide ? r.titre : "", 12, Int(line), 324, wide ? 36 : 28) { [weak self] in self?.pressed(at) }
+          if !wide {
+            let title = text(r.titre, 13, paper, 12, 186, .semibold, in: card, at: line)
+            // Both on the same middle, whether the title takes one line or two.
+            let height = max(28, title.frame.height)
+            title.setFrameOrigin(NSPoint(x: 12, y: line + (height - title.frame.height) / 2))
+            key.setFrameOrigin(NSPoint(x: 12, y: line + (height - 28) / 2))
+            line += height
+          } else {
+            line += 36
+          }
+          card.addSubview(key)
+          rows.append((r, key, nil))
+        }
+        if !r.aide().isEmpty {
+          let help = text(r.aide(), 11, 0xbab6ce, 12, 324, .regular, in: card, at: line + 4)
+          line += help.frame.height + 4
+          if r.vue == nil { rows[rows.count - 1].aide = help }
+        }
+        line += 10
+      }
+      card.setFrameSize(NSSize(width: 348, height: line + 2))
+      page.addSubview(card)
+      y += line + 14
+    }
+    page.setFrameSize(NSSize(width: bounds.width, height: y))
+    scroll.documentView = page
+    refresh()
+  }
+  // Values only, in place: the page does not jump under the pointer.
+  func refresh() {
+    for (r, key, aide) in rows {
+      let value = r.valeur()
+      if !value.isEmpty {
+        let several = r.choix().count > 1
+        key.title = value + (several ? "  ▾" : "")
+        let width = max(64, min(180, ceil((key.title as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 12, weight: .heavy)]).width) + 24))
+        key.frame = NSRect(x: 336 - width, y: key.frame.minY, width: width, height: 28)
+        key.setAccessibilityLabel(r.titre + ", " + value)
+        key.active = value == L("ON")
+        key.dim = r.choix().isEmpty
+      }
+      aide?.stringValue = r.aide()
+      key.needsDisplay = true
+    }
+  }
+  func pressed(_ row: Int) {
+    let r = rows[row].reglage, choices = r.choix()
+    if choices.count > 1 {
+      popMenu(choices.map { choice in (choice.0, { choice.1(); self.refresh() }) }, current: r.valeur(), under: rows[row].key)
+    } else {
+      choices.first?.1()
+      refresh()
+    }
   }
 }
 
 extension Boss {
   func makeSettings() -> SettingsPage {
-    let page = SettingsPage(frame: NSRect(x: 0, y: 46, width: 380, height: 646))
+    let page = SettingsPage(frame: NSRect(x: 0, y: 46, width: 380, height: 610))
     page.isHidden = true
-    updateKey.frame = NSRect(x: 16, y: 64, width: 348, height: 40)
-    page.addSubview(updateKey)
-    let redo = Key(L("Refaire mon perso et mes répliques"), 16, 150, 348, 40) { [weak self] in self?.redoPerso() }
-    page.addSubview(redo)
-    let idea = page.ideaField
-    idea.frame = NSRect(x: 16, y: 398, width: 348, height: 86)
-    idea.placeholderString = L("Une idée, une envie, un bug…")
-    idea.font = .systemFont(ofSize: 13)
-    idea.isBezeled = true
-    idea.bezelStyle = .roundedBezel
-    idea.usesSingleLineMode = false
-    idea.lineBreakMode = .byWordWrapping
-    idea.cell?.wraps = true
-    idea.cell?.isScrollable = false
-    page.addSubview(idea)
-    page.addSubview(Key(L("Envoyer mon idée"), 16, 494, 348, 40) { [weak self] in self?.sendIdea() })
-    let throwing = Key("", 16, 304, 348, 40) { [weak self] in self?.toggleThrow() }
-    page.throwKey = throwing
-    page.addSubview(throwing)
-    throwing.title = throwTitle
-    throwing.active = monLancer.id == "neige"
-    let shortcuts = Key("", 16, 236, 170, 40) { [weak self] in self?.toggleShortcuts() }
-    page.shortcutKey = shortcuts
-    page.addSubview(shortcuts)
-    let hint = Key("", 194, 236, 170, 40) { [weak self] in self?.toggleHint() }
-    page.hintKey = hint
-    page.addSubview(hint)
-    shortcuts.title = shortcutTitle
-    shortcuts.active = shortcutsOn
-    hint.title = hintTitle
-    hint.active = !prefs.bool(forKey: "hintHidden")
-    hint.dim = !shortcutsOn
     return page
   }
 
-  var shortcutTitle: String { shortcutsOn ? L("Raccourcis · ON") : L("Raccourcis · OFF") }
-  var hintTitle: String { !shortcutsOn ? L("Barre · inutile") : prefs.bool(forKey: "hintHidden") ? L("Barre · masquée") : L("Barre · visible") }
-  func refreshShortcutKey() {
-    settings.shortcutKey.title = shortcutTitle
-    settings.shortcutKey.active = shortcutsOn
-    settings.shortcutKey.needsDisplay = true
-    settings.needsDisplay = true
-  }
-  func refreshHintKey() {
-    settings.hintKey.title = hintTitle
-    settings.hintKey.active = !prefs.bool(forKey: "hintHidden")
-    settings.hintKey.dim = !shortcutsOn
-    settings.hintKey.needsDisplay = true
-  }
   func toggleShortcuts() {
     settle { prefs.set(!shortcutsOn, forKey: "shortcuts") }
     bindKeys()
     layoutLower()
-    refreshShortcutKey()
-    refreshHintKey()
     update()
   }
   // Hides the legend only: the keys keep working. Characters step down when the bar leaves, up when it returns.
@@ -101,18 +204,19 @@ extension Boss {
     guard shortcutsOn else { return }
     settle { prefs.set(!prefs.bool(forKey: "hintHidden"), forKey: "hintHidden") }
     layoutLower()
-    refreshHintKey()
     update()
   }
-  func toggleThrow() {
-    monLancer = lancer(monLancer.id == "neige" ? "fouet" : "neige")
-    refreshThrowKey()
+  func toggleLogin() {
+    guard !testing, #available(macOS 13, *) else { return }
+    let app = SMAppService.mainApp
+    do {
+      switch app.status {
+      case .enabled: try app.unregister()
+      case .requiresApproval: SMAppService.openSystemSettingsLoginItems()
+      default: try app.register()
+      }
+    } catch { settings.say(L("macOS a refusé : {0}", error.localizedDescription)) }
   }
-  func refreshThrowKey() {
-    settings.throwKey.title = throwTitle
-    settings.throwKey.needsDisplay = true
-  }
-  var throwTitle: String { monLancer.id == "neige" ? L("Coup · Boule de neige") : L("Coup · Fouet") }
 
   // Each page gets the height of its content: no empty band under it.
   func fitPopover() {
@@ -148,6 +252,7 @@ extension Boss {
       tab.needsDisplay = true
     }
     if on {
+      settings.rebuild()
       if NSApp.mainMenu == nil { installEditMenu() }  // without an Edit menu, ⌘V does nothing here
       checkUpdate(asked: false)
     }

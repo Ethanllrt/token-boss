@@ -17,3 +17,5 @@ var mesIAs: [Int] {
   let mine = ias.indices.filter { perso.ias?.contains(ias[$0].id) == true }
   return mine.isEmpty ? Array(ias.indices) : mine
 }
+// Section: L("Persos").
+var reglagesPersos: [Reglage] { [] }
