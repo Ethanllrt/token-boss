@@ -10,5 +10,5 @@ func testClassement() {
   let sent = try! JSONEncoder().encode(b.scorePage.drawing!), got = try! JSONDecoder().decode(Perso.self, from: sent)
   assert(got.pays == "FR" && got.lancer == "neige" && got.ia == "claude" && got.nom == nil && got.tete == defaultHead)
   assert(sent.count < 2000)
-  assert(Perso(ia: "Cursor").iaID == nil && Perso(ia: "chatgpt").iaID == "chatgpt" && Perso().iaID == nil)
+  assert(Perso(ia: "Inconnue").iaID == nil && Perso(ia: "chatgpt").iaID == "chatgpt" && Perso().iaID == nil)
 }

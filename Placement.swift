@@ -54,6 +54,7 @@ final class Player: NSView {
       guard hypot(m.x - start.x, m.y - start.y) >= 5 else { return }
       b.drag = index
       b.glide[index] = nil
+      b.traps[index] = nil
       NSCursor.closedHand.push()
     }
     b.move(index, NSPoint(x: origin.x + m.x - start.x, y: origin.y - m.y + start.y), false)
@@ -83,13 +84,52 @@ final class Player: NSView {
       g.translateBy(x: -bounds.midX, y: -(cy + (index == 0 ? 31 : 43)))
     }
     let boosted = b.turbo && b.turboTarget == index
-    sprite(
-      index, b.id, NSPoint(x: bounds.midX, y: cy), b.points[1 - index].x >= pos.x,
-      b.glide[index].map { $0.start <= now } == true ? .held : spritePose(
-        NSPoint(x: pos.x / s, y: (pos.y - b.topInset) / s), (b.floorY - b.topInset) / s, b.drag == index),
-      boosted ? now * 3 : now, (now - b.when) * b.pace, b.combo, b.asleep,
-      b.activity == "work" || boosted, reverse: b.reverse)
-    if b.asleep && index == 0 { snore(bounds.midX + 27, cy - 25) }
+    let pose = spritePose(
+      NSPoint(x: pos.x / s, y: (pos.y - b.topInset) / s), (b.floorY - b.topInset) / s, b.drag == index)
+    let trap = b.trapAge(index), waiting = trap == nil && b.traps[index].map { now < $0 } == true
+    // Wide awake while it arrives.
+    let asleep = b.asleep && b.glide[index] == nil && b.traps[index] == nil && now - b.landed[index] > 0.5
+    func character(_ stance: Pose) {
+      sprite(
+        index, b.id, NSPoint(x: bounds.midX, y: cy), b.points[1 - index].x >= pos.x, stance,
+        boosted ? now * 3 : now, (now - b.when) * b.pace, b.combo, asleep,
+        b.activity == "work" || boosted, reverse: b.reverse)
+    }
+    if waiting { return }
+    if let age = trap {
+      let g = NSGraphicsContext.current!.cgContext
+      let feet: Double = index == 0 ? 31 : 43, floor: Double = feet - (pose == .seat ? 13 : 0)
+      let rise: Double = Trappe.rise(age, index == 0 ? 72 : 108, christmas ? 12 : 16).rounded()
+      g.saveGState()
+      g.translateBy(x: bounds.midX.rounded(), y: cy.rounded())
+      hatch(floor, Trappe.lift(age), Trappe.width(age))
+      g.restoreGState()
+      if age >= Trappe.open && age < Trappe.land {
+        g.saveGState()
+        // Still in the hole: nothing shows below its front edge.
+        if age < (Trappe.open + Trappe.land) / 2 { 
+          let back = cy.rounded() + floor - 11
+          g.clip(to: [CGRect(x: 0, y: 0, width: bounds.width, height: back), CGRect(x: bounds.midX - 28, y: back, width: 56, height: 11)])
+        }
+        g.translateBy(x: 0, y: -rise)
+        character(.held)
+        g.restoreGState()
+      }
+      if age >= Trappe.land { character(pose) }
+      if age < Trappe.land {
+        g.saveGState()
+        g.translateBy(x: bounds.midX.rounded(), y: cy.rounded())
+        hatchLip(floor, Trappe.width(age))
+        g.restoreGState()
+      }
+    } else {
+      // Someone jumps out of the floor next to you: a start.
+      if index == 1, let age = b.trapAge(0), age > Trappe.open {
+        NSGraphicsContext.current!.cgContext.translateBy(x: 0, y: -(sin(clamp((age - Trappe.open) / 0.3, 0, 1) * .pi) * 2).rounded() * 3)
+      }
+      character(b.glide[index].map { $0.start <= now } == true ? .held : pose)
+    }
+    if asleep && index == 0 { snore(bounds.midX + 27, cy - 25) }
     if boosted {
       // The badge hops and blinks while the boost lasts.
       let beat = now * 16
