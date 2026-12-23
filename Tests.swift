@@ -537,11 +537,11 @@ func testBase() {
   var calls = [String](), online = true
   boardCall = { name, _, done in
     calls.append(name)
-    let rows = "[{\"pseudo\":\"Léa\\nX\",\"whips\":9,\"whipped\":1,\"kind\":2,\"streak\":3}]"
-    done(online ? 200 : 0, Data(rows.replacingOccurrences(of: "}]", with: ",\"avatar\":{\"tete\":5}}]").utf8))
+    let rows = "[{\"id\":\"a1\",\"pseudo\":\"Léa\\nX\",\"score\":9,\"place\":1,\"avatar\":{\"tete\":5}}]"
+    done(online ? 200 : 0, Data("{\"total\":1,\"rows\":\(rows),\"countries\":[]}".utf8))
   }
   b.showTab(2)
-  assert(calls == ["leaderboard"])  // the ranking can be read without taking part
+  assert(calls == ["board"])  // the ranking can be read without taking part
   calls = []
   assert(b.scorePage.key.title == "Créer mon perso")
   b.scorePage.join("Sans perso")
@@ -550,7 +550,7 @@ func testBase() {
   b.scorePage.join("  ")
   assert(calls.isEmpty && b.scorePage.pseudo == nil)
   b.scorePage.join("Testeur avec un nom beaucoup trop long")
-  assert(calls == ["push_score", "leaderboard"] && b.scorePage.pseudo?.count == 20 && b.scorePage.ranks[0].pseudo == "Léa X")
+  assert(calls == ["push_score", "board"] && b.scorePage.pseudo?.count == 20 && b.scorePage.ranks[0].pseudo == "Léa X")
   online = false
   b.scorePage.leave()
   assert(b.scorePage.pseudo != nil)  // not deleted online: still a participant
@@ -706,30 +706,14 @@ func testBase() {
   b.scorePage.card = Perso()
   prefs.set(keptName, forKey: "boardName")
   prefs.set(keptOwner, forKey: "boardOwner")
-  b.scorePage.category = 0
-  b.scorePage.weekly = false
-  b.scorePage.ranks = [("Léa", 120, 4, "#00ff00"), ("Sam", 12, 44, "#ff8800"), ("Nino", 40, 7, "#3366ff"), ("Zoé", 1, 1, "#ffffff")].map {
-    Rank(pseudo: $0.0, whips: $0.1, whipped: $0.2, kind: 2, streak: 9, avatar: Perso(couleurs: ["tenue": $0.3]))
+  let podium = [("Léa", 60, "#00ff00"), ("Nino", 20, "#3366ff"), ("Sam", 6, "#ff8800"), ("Zoé", 1, "#ffffff")].enumerated().map { i, p in
+    Rank(id: p.0, pseudo: p.0, score: p.1, place: i + 1, avatar: Perso(couleurs: ["tenue": p.2]))
   }
-  assert(b.scorePage.standing.map(\.pseudo) == ["Léa", "Nino", "Sam", "Zoé"])
-  b.scorePage.bar[1].performClick(nil)
-  assert(b.scorePage.standing.first?.pseudo == "Sam")
-  b.scorePage.pick(0)
-  // Someone still at zero is listed too; a heal with nothing to heal does not count.
-  b.scorePage.ranks.append(Rank(pseudo: "Nul", whips: 0, whipped: 0, kind: 0, streak: 0))
-  assert(b.scorePage.standing.last?.pseudo == "Nul")
-  b.scorePage.ranks.removeLast()
+  b.scorePage.boards = [b.scorePage.view: Board(total: 4, rows: podium, countries: [])]
   // Monday starts a new week; last week's scores count as nothing.
   let day = ISO8601DateFormatter()
   assert(currentWeek(day.date(from: "2026-12-20T22:59:00Z")!) == "2026-W51")  // Sunday 23:59 in Paris
   assert(currentWeek(day.date(from: "2026-12-20T23:00:00Z")!) == "2026-W52")
-  var old = Rank(pseudo: "Vieux", whips: 500, whipped: 0, kind: 0, streak: 0, week: Week(id: "2026-W01", whips: 9, whipped: 0, kind: 0, streak: 0))
-  assert(old.thisWeek.whips == 0)
-  old.week?.id = currentWeek()
-  assert(old.thisWeek.whips == 9)
-  b.scorePage.spans[0].performClick(nil)
-  assert(b.scorePage.weekly)
-  b.scorePage.ranks = b.scorePage.ranks.map { var r = $0; r.week = Week(id: currentWeek(), whips: r.whips / 2, whipped: 1, kind: 1, streak: 3); return r }
   let cares = prefs.integer(forKey: "scoreKind")
   tallyAllowed = true
   var full = Team()
@@ -750,8 +734,8 @@ func testBase() {
   b.scorePage.cacheDisplay(in: b.scorePage.bounds, to: board)
   try! board.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: "Score.png"))
   // A newcomer takes a place on the podium: found once, animated for a few seconds.
-  let top3: [String] = b.scorePage.standing.prefix(3).map(\.pseudo)
-  let podKey = "podium.\(b.scorePage.category).\(b.scorePage.weekly)"
+  let top3: [String] = b.scorePage.standing.prefix(3).map(\.id)
+  let podKey = "podiumIds." + b.scorePage.view
   prefs.set([top3[0], top3[1], "Ancien"], forKey: podKey)
   b.scorePage.show("x")
   assert(b.scorePage.usurp?.newcomer == top3[2] && b.scorePage.usurp?.fallen == "Ancien" && b.scorePage.usurp?.place == 2)
