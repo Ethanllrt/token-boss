@@ -1,3 +1,4 @@
+import AVFoundation
 import Cocoa
 
 // Little flights: a character the app moves (new window size, first appearance) comes down under a
@@ -42,6 +43,84 @@ func parachute(_ x: Double, _ headTop: Double, _ sway: Double) {
       box(sx + (ex - sx) * f, bottom + (headTop + 4 - bottom) * f, 2, 2, 0x8a8497)
     }
   }
+}
+
+// A steel hatch in the floor, seen from slightly above: the hole lies just behind the feet, the lid is hinged
+// at the back. `floor` is where the feet rest, `lift` how far the lid is open, `width` shrinks when it leaves.
+func hatch(_ floor: Double, _ lift: Double, _ width: Double) {
+  let half: Double = (32 * width / 4).rounded() * 4
+  guard half > 0 else { return }
+  let back: Double = floor - 11, tall: Double = (28 * lift / 4).rounded() * 4
+  let steel = 0x9a9fb8, dark = 0x565a74
+  box(-half - 2, back - 2, half * 2 + 4, 17, ink)
+  box(-half, back, half * 2, 13, steel)
+  if tall == 0 {
+    // Shut: a grille, slats across.
+    var x = -half + 4
+    while x < half - 4 {
+      box(x, back + 3, 4, 7, dark)
+      x += 8
+    }
+  } else {
+    box(-half + 4, back + 3, half * 2 - 8, 10, 0x05040c)
+    box(-half - 2, back - tall - 2, half * 2 + 4, tall + 2, ink)
+    box(-half, back - tall, half * 2, tall, steel)
+    var y = back - tall + 4
+    while y < back - 2 {
+      box(-half + 4, y, half * 2 - 8, 4, dark)
+      y += 8
+    }
+  }
+}
+// Its front edge, over whoever is still coming up.
+func hatchLip(_ floor: Double, _ width: Double) {
+  let half: Double = (32 * width / 4).rounded() * 4
+  guard half > 0 else { return }
+  box(-half - 2, floor, half * 2 + 4, 6, ink)
+  box(-half, floor, half * 2, 3, 0xd3d7ea)
+}
+// The hatch opens (0.12 s), someone springs out, goes a little too high and lands (0.35 s), the lid slams and leaves (0.15 s).
+enum Trappe {
+  static let open = 0.12, land = 0.47, end = 0.62
+  static func lift(_ age: Double) -> Double {
+    age < land ? min(1, sin(clamp(age / open, 0, 1) * .pi / 2)) : max(0, 1 - pow((age - land) / 0.06, 2))
+  }
+  static func width(_ age: Double) -> Double { age < 0.04 ? 0.5 + age / 0.08 : age < land + 0.08 ? 1 : max(0, 1 - (age - land - 0.08) / (end - land - 0.08)) }
+  // How far above its place: far below at first, `high` over it at the top, then 0.
+  static func rise(_ age: Double, _ deep: Double, _ high: Double) -> Double {
+    let k: Double = clamp((age - open) / (land - open), 0, 1), top = 0.6
+    if k < top { return -deep + (deep + high) * (1 - pow(1 - k / top, 2)) }
+    return high * (1 - pow((k - top) / (1 - top), 2))
+  }
+  // Metal: a click as the latch gives, then the clank of the lid, right on the picture.
+  static let sound: Data = {
+    let rate = 24000, n = 17000
+    var data = Data()
+    func number<T: FixedWidthInteger>(_ x: T) { withUnsafeBytes(of: x.littleEndian) { data.append(contentsOf: $0) } }
+    data.append(contentsOf: "RIFF".utf8)
+    number(UInt32(36 + n * 2))
+    data.append(contentsOf: "WAVEfmt ".utf8)
+    number(UInt32(16)); number(UInt16(1)); number(UInt16(1))
+    number(UInt32(rate)); number(UInt32(rate * 2)); number(UInt16(2)); number(UInt16(16))
+    data.append(contentsOf: "data".utf8)
+    number(UInt32(n * 2))
+    var seed: UInt32 = 5
+    for i in 0..<n {
+      let t = Double(i) / Double(rate)
+      seed = 1_664_525 &* seed &+ 1_013_904_223
+      let noise = Double(seed) / 2_147_483_648 - 1
+      var sample = 0.0
+      for (at, loud, pitch, fade) in [(0.0, 0.2, 1.7, 40.0), (land + 0.06, 0.3, 1.0, 13.0)] where t >= at {
+        let d = t - at
+        sample += loud * noise * exp(-220 * d)
+        for (k, tone) in [411.0, 787, 1293, 1319, 1997, 2903, 4211].enumerated() {
+          sample += loud * 0.42 / Double(k + 1).squareRoot() * sin(2 * .pi * tone * pitch * d) * exp(-fade * (1 + Double(k) * 0.35) * d)
+        }
+      }
+      number(Int16(clamping: Int(32767 * clamp(sample, -0.95, 0.95) * min(1, Double(n - i) / 400))))
+    }
+    return data
+  }()
 }
 
 func dust(_ x: Double, _ y: Double, _ age: Double) {
@@ -91,19 +170,69 @@ extension Boss {
     let chute: Bool = falling && dist > 90 * zoom
     let dur: Double = chute ? min(1.3, 0.6 + dist / 900) : min(0.7, 0.25 + dist / 1200)
     glide[i] = Glide(from: from, start: now + delay, dur: dur, chute: chute, rocket: !falling)
-    if glideTimer == nil {
-      glideTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 30, repeats: true) { [weak self] _ in self?.flightTick() }
-    }
+    startFlights(1.0 / 30)
     layoutPlayers()  // starts from where it flies from, not from where it ends
   }
-  // Back after alt-tab (or at launch): they drop in from the top left and settle in their spots.
+  func startFlights(_ every: Double) {
+    guard glideTimer == nil else { return }
+    glideTimer = Timer.scheduledTimer(withTimeInterval: every, repeats: true) { [weak self] _ in self?.flightTick() }
+  }
+  // nil once it is over, or before it starts.
+  func trapAge(_ i: Int) -> Double? {
+    guard let start = traps[i], now >= start, now < start + Trappe.end else { return nil }
+    return now - start
+  }
+  // Again while one is still open: the lid stays up and the next one springs out.
+  func trap(_ i: Int, delay: Double = 0) {
+    let opened = trapAge(i).map { min($0, $0 < Trappe.land ? Trappe.open : 0) } ?? 0
+    traps[i] = now + delay - opened
+    glide[i] = nil
+    landed[i] = -10
+    startFlights(1.0 / 60)
+    layoutPlayers()
+  }
+  func trapSound() {
+    guard sound else { return }
+    if sons["trappe"] == nil { sons["trappe"] = try? AVAudioPlayer(data: Trappe.sound) }
+    let player = sons["trappe"]
+    player?.currentTime = 0
+    player?.volume = testing ? 0 : 0.6
+    if player?.play() == true { muteUntil = max(muteUntil, now + 0.9) }  // a clank is not a clap
+  }
+  // What to play when they show up: nothing after a short absence, a hatch when it is another AI.
+  static func entrance(_ absent: Double, otherAI: Bool, _ style: Arrivee) -> Arrivee {
+    absent > 60 && style != .aucune ? style : otherAI ? .trappe : .aucune
+  }
+  // Called just before they show, and when the AI in front changes.
   // Before the screen is known (area zero) the points are not placed yet: the flight would start from nowhere.
   func arrive() {
-    guard !testing, now - lastHidden > 1.5, area != .zero else { return }
-    for i in 0...1 {
-      let corner = NSPoint(x: (50 + Double(i) * 70) * zoom, y: topInset + 40 * zoom)
-      fly(i, from: corner, delay: Double(i) * 0.15)
+    let other = shownAI != nil && shownAI != id, absent = panel.isVisible ? 0 : now - lastHidden
+    leftAI = shownAI
+    shownAI = id
+    guard !testing, !effetsReduits, area != .zero else { return }
+    switch Boss.entrance(absent, otherAI: other, arrivee) {
+    case .parachute:
+      for i in 0...1 {
+        let corner = NSPoint(x: (50 + Double(i) * 70) * zoom, y: topInset + 40 * zoom)
+        fly(i, from: corner, delay: Double(i) * 0.15)
+      }
+    case .trappe:
+      if absent <= 60 { lastHidden = now }
+      for i in 0...(absent > 60 ? 1 : 0) { trap(i, delay: Double(i) * 0.15) }
+      trapSound()
+    case .aucune: break
     }
+  }
+  // Hidden before the entrance was over (an app still opening its window): it plays again next time.
+  func leave() {
+    guard glide.contains(where: { $0 != nil }) || traps.contains(where: { $0 != nil }) else {
+      lastHidden = now
+      return
+    }
+    glide = [nil, nil]
+    traps = [nil, nil]
+    shownAI = leftAI
+    sons["trappe"]?.stop()
   }
   func flightTick() {
     for i in 0...1 {
@@ -111,11 +240,15 @@ extension Boss {
         glide[i] = nil
         if !g.rocket { landed[i] = now }
       }
+      if let start = traps[i] {
+        if now >= start + Trappe.land && landed[i] < start { landed[i] = now }
+        if now >= start + Trappe.end { traps[i] = nil }
+      }
     }
     layoutPlayers()
     players.forEach { $0.contentView?.needsDisplay = true }
     scene.needsDisplay = true  // parachute, flames and dust live in the effects layer
-    if glide.allSatisfy({ $0 == nil }) && landed.allSatisfy({ now - $0 > 0.5 }) {
+    if glide.allSatisfy({ $0 == nil }) && traps.allSatisfy({ $0 == nil }) && landed.allSatisfy({ now - $0 > 0.5 }) {
       glideTimer?.invalidate()
       glideTimer = nil
     }

@@ -52,7 +52,7 @@ extension Boss {
       players.forEach { $0.orderFrontRegardless() }
       panel.orderFrontRegardless()
     } else {
-      lastHidden = now
+      leave()
       (players + [panel]).forEach { $0.orderOut(nil) }
     }
     hint.display(show)
@@ -137,8 +137,7 @@ extension Boss {
     }
     // Windows do not move while nobody touches the Mac.
     if idle < 30 { followWindow() }
-    let app = NSWorkspace.shared.frontmostApplication?.localizedName?.lowercased() ?? ""
-    guard teams[id].hurt, knownAI(app) != nil else {
+    guard teams[id].hurt, knownAI(frontApp()) != nil else {
       workSeconds = 0
       return
     }

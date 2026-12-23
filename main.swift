@@ -15,7 +15,7 @@ func frontApp() -> String {
 }
 func aiIndex(_ app: String, extra: [String] = perso.apps ?? []) -> Int? {
   knownAI(app)
-    ?? (extra.contains { !$0.isEmpty && app.contains($0.lowercased()) } ? 0 : nil)
+    ?? (extra.contains { !$0.isEmpty && app.contains($0.lowercased()) } ? autreIA : nil)
 }
 let ownerName =
   (perso.nom ?? NSFullUserName().split(separator: " ").first.map(String.init) ?? L("toi")).uppercased()
@@ -86,7 +86,7 @@ class Console: NSView {
       b.notice.isEmpty
         ? (b.visible
           ? (b.mode == 0 && !b.detected
-            ? L("En attente de Claude, ChatGPT ou Codex") : L("Écran actif  ·  {0}", ias[b.id].nom))
+            ? L("En attente de ton IA") : L("Écran actif  ·  {0}", ias[b.id].nom))
           : L("Masqué  ·  Micro coupé")) : b.notice, 20, 279, 12, paper, false)
     if showHints { label(L("⌃⌥B ON/OFF   ⌃⌥X Clap   ⌃⌥M Micro   ⌃⌥S Son   ⌃⌥T Menu"), 20, 421, 10, 0xbab6ce) }
     box(20, 444 - b.shift, 340, 1, 0x593060)
@@ -184,7 +184,8 @@ class Boss: NSObject, NSApplicationDelegate {
   let monitor = ClaudeMonitor(), counter = TokenCounter()
   var tokenText = L("TOKENS"), tokenNote = ""
   var listening: Bool { mic?.isRunning == true }
-  var glide: [Glide?] = [nil, nil], landed = [-10.0, -10.0], liftUntil = [0.0, 0.0], glideTimer: Timer?, lastHidden = -1000.0
+  var glide: [Glide?] = [nil, nil], landed = [-10.0, -10.0], liftUntil = [0.0, 0.0], glideTimer: Timer?, lastHidden = -1000.0,
+    traps: [Double?] = [nil, nil], shownAI: Int?, leftAI: Int?
   var area = NSRect.zero, offset = NSPoint.zero, points = [NSPoint.zero, NSPoint.zero],
     players = [NSPanel](), drag: Int?
   var heard = -100.0, meter: Float = 0, claps = 0, phraseIndex = 0, meterTime = 0.0
@@ -470,11 +471,11 @@ class Boss: NSObject, NSApplicationDelegate {
     scene.needsDisplay = true
     let show = visible && detected && accueil == nil
     if show {
-      if !panel.isVisible { arrive() }
+      if !panel.isVisible || shownAI != id { arrive() }
       players.forEach { $0.orderFrontRegardless() }
       panel.orderFrontRegardless()
     } else {
-      if panel.isVisible { lastHidden = now }
+      if panel.isVisible { leave() }
       players.forEach {
         ($0.contentView as? Player)?.cancelPress()
         $0.orderOut(nil)
@@ -587,7 +588,7 @@ class Boss: NSObject, NSApplicationDelegate {
       return
     }
     if !visible || !detected {
-      notice = L("Ouvre Claude ou ChatGPT, puis réessaie ⌃⌥M.")
+      notice = L("Ouvre ton IA, puis réessaie ⌃⌥M.")
       update()
       return
     }

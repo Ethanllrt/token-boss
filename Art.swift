@@ -225,10 +225,15 @@ func sprite(
       box(dir * 30 - 5, y, 10, 8, color)
       if raised { box(dir * 28 - 3, y, 6, 37, color) }
     }
-    box(-26, body, 52, 36, shadow)
-    box(-26, body, 50, 33, color)
-    box(-26, body, 50, 3, 0xffffff, 0, 0.26)
-    box(-26, body, 3, 30, 0xffffff, 0, 0.14)
+    let drawn = !ias[id].dessin.isEmpty
+    if drawn {
+      corpsIA(id, body, t)
+    } else {
+      box(-26, body, 52, 36, shadow)
+      box(-26, body, 50, 33, color)
+      box(-26, body, 50, 3, 0xffffff, 0, 0.26)
+      box(-26, body, 3, 30, 0xffffff, 0, 0.14)
+    }
     if id == 1 {
       box(-21, -11, 40, 18, 0x164844, 5)
       box(-2, -24, 4, 7, shadow)
@@ -239,15 +244,17 @@ func sprite(
       box(6, -24, 12, 8, color)
     }
     if christmas { pixel(santaHat, -4.5 * u, body + 3 - 6 * u, u, santaColors) }
-    for x in [-13.0, 13.0] {
-      let eye = id == 0 ? ink : paper
+    let shut = hurt || tired || sleepy || t.truncatingRemainder(dividingBy: 4) < 0.14
+    if drawn && !shut { visageIA(id, t) }
+    for x in [-13.0, 13.0] where shut || !drawn {
+      let eye = ias[id].yeux
       if hurt {
         for k in -1...1 {
           let h = Double(k) * 3
           box(x + h, -4 + h, 3, 3, eye)
           box(x + h, -4 - h, 3, 3, eye)
         }
-      } else if tired || sleepy || t.truncatingRemainder(dividingBy: 4) < 0.14 {
+      } else if shut {
         box(x - 4, 0, 9, 3, eye)
       } else if id == 2 {
         for k in -1...1 { box(x + (k == 0 ? (x > 0 ? 3 : -3) : 0), -5 + Double(k) * 4, 4, 4, eye) }

@@ -70,8 +70,7 @@ extension Boss {
     returnMonitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] event in
       guard let self, [36, 76].contains(event.keyCode), !event.isARepeat,
         event.modifierFlags.intersection([.shift, .option, .control]).isEmpty,
-        let name = NSWorkspace.shared.frontmostApplication?.localizedName?.lowercased(),
-        let ai = knownAI(name)
+        let ai = knownAI(frontApp())
       else { return }
       tallyCare(self.teams[ai], visible: self.visible)
       self.cooperate(ai)
