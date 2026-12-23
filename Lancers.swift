@@ -16,6 +16,10 @@ var lancers: [Lancer] {
     Lancer(id: "tomate", nom: L("Tomate"), impact: 0.34, mot: L("SPLATCH !")),
     Lancer(id: "pizza", nom: L("Pizza"), impact: 0.42, mot: L("FLAP !")),
     Lancer(id: "sushi", nom: L("Sushi"), impact: 0.4, mot: L("PLOP !")),
+    Lancer(id: "taco", nom: L("Taco"), impact: 0.4, mot: L("CRONCH !")),
+    Lancer(id: "bretzel", nom: L("Bretzel"), impact: 0.38, mot: L("TOC !")),
+    Lancer(id: "the", nom: L("Tasse de thé"), impact: 0.44, mot: L("PLOUF !")),
+    Lancer(id: "ballon", nom: L("Ballon"), impact: 0.4, mot: L("BOING !")),
   ]
 }
 func lancer(_ id: String?) -> Lancer { let all = lancers; return all.first { $0.id == id } ?? all[0] }
@@ -150,6 +154,10 @@ func reaction(_ objet: Lancer, _ age: Double) -> (dx: Double, dy: Double, tilt: 
   case "tomate": return (-11 * kick, -3 * kick, -0.2 * kick, 1, 1)
   case "pizza": return (-6 * kick, 0, -0.26 * long * min(1, age / 0.06), 1, 1)  // slapped, slow to come back
   case "sushi": return (0, -15 * kick, 0.1 * sin(age * 22) * long, 1 - 0.08 * kick, 1 + 0.12 * kick)  // jumps
+  case "taco": return (-7 * kick, 0, 0.18 * sin(age * 30) * long, 1 + 0.08 * kick, 1 - 0.1 * kick)  // crunched, shakes its head
+  case "bretzel": return (sin(age * 20) * 7 * long, 0, 0.22 * cos(age * 20) * long * min(1, age / 0.04), 1, 1)  // dizzy
+  case "the": return (sin(age * 90) * 4 * long, -18 * kick, 0, 1 - 0.1 * kick, 1 + 0.16 * kick)  // hot!
+  case "ballon": return (-9 * kick, -abs(sin(age * 16)) * 14 * long, 0, 1 + 0.22 * sin(age * 32) * long, 1 - 0.22 * sin(age * 32) * long)  // bounces
   default: return (-6 * kick, -9 * kick, -0.15 * kick, 1, 1)
   }
 }

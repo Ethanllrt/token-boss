@@ -110,6 +110,14 @@ let bruits: [String: Bruit] = [
   "pizza": Bruit(coup: (170, 90, 32, 0.45), corps: (0.35, 0.15, 30, 0.6), grains: (0.004, 9, 0.2, 600, 900), claque: 0.5, bat: 17),
   // Small and round: a drop falling into a cup.
   "sushi": Bruit(coup: (320, 780, 24, 0.8), corps: (0.3, 0.1, 45, 0.5), grains: (0.006, 14, 0.2, 900, 1200)),
+  // A brittle shell: a sharp snap, then bits that keep cracking.
+  "taco": Bruit(coup: (260, 150, 40, 0.55), corps: (0.8, 0.45, 40, 0.5), grains: (0.03, 8, 0.45, 1600, 3200), claque: 0.3),
+  // Dense bread on a head: a hollow knock.
+  "bretzel": Bruit(coup: (290, 210, 20, 0.9), corps: (0.3, 0.12, 50, 0.45), grains: (0.01, 14, 0.25, 1800, 2400), claque: 0.1),
+  // China clinks, the tea splashes and hisses.
+  "the": Bruit(coup: (1500, 1450, 20, 0.6), corps: (0.6, 0.15, 12, 0.5), grains: (0.007, 8, 0.3, 2400, 2800), fuse: 0.07),
+  // Boing: the pitch climbs and rings.
+  "ballon": Bruit(coup: (120, 440, 8, 0.85), corps: (0.2, 0.06, 40, 0.4), grains: (0.0001, 1, 0, 200, 200), claque: 0.12),
 ]
 // Short, synthesized arcade sounds. No files or speaker volume changes. The reply (`reverse`) is higher.
 func effectData(_ reverse: Bool, _ objet: Lancer) -> Data {

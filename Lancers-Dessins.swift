@@ -86,6 +86,51 @@ let dessins: [String: Dessin] = [
     ],
     [["oOooO", "WWNWW", " WNW "], ["ooOoo", "oOooO"], ["WW", "WW"], ["W "], ["WwW", "WWW"], ["NN", "NN", "nN"], ["vv", "v "]],
     ["o": 0xff8648, "O": 0xffc9a3, "N": 0x1f4034, "n": 0x3c6b55, "W": 0xfffaf0, "w": 0xd9d3e4, "v": 0x9bd45a], miettes: "WWwWo", accent: 0xff9d66, arc: 58, tours: 1, .tombe),
+  "taco": dessin(
+    [
+      "    g  r  g    ", "  gGrGGgrGGrg  ", " GgmmyGmmyrmGg ", "gymmmmymmmmymgg", "cLLccccccccccLc", "cLccccccccccccc", " cccccdccccccc ", " dccccccccdccd ", "  ddccccccdd  ", "    dddddd    ",
+    ],
+    [
+      [" GG G", "GgGGg", " G g "],  // lettuce
+      ["mmm ", "mMmm", " mm "],  // meat
+      [" rr", "rrY", "rr "],  // tomato
+      ["yy  ", " yyy", "   y"],  // grated cheese
+      ["ccc", "cLcc", " cdd", "  d"],  // shell shard
+    ],
+    ["c": 0xf2b83a, "L": 0xffdd7a, "d": 0xc4861f, "g": 0x3f9a3a, "G": 0x7ed957, "r": 0xf04a38, "Y": 0xffb08a, "m": 0x7d4426, "M": 0x532a18, "y": 0xffe85a],
+    miettes: "ccLGmry", accent: 0xf2b83a, arc: 48, tours: 1, .tombe),
+  "bretzel": dessin(
+    [
+      "  bbbb   bbbb  ", " bLLsbb bbsLLb ", "bbb  bbbbb  bbb", "bs    bLb    sb", "bb   bb bb   bb", "bbb bb   bb bbb", " bbbb  s  bbbb ", "  bbbbbbbbbbb  ", "    bsbbbsb    ",
+    ],
+    [[" bb ", "bLbb", "  bb"], ["bbbb", "b  s"], ["sb", "bb"], ["s"], [" bL", "bb ", "b  "]],
+    ["b": 0xa95d22, "L": 0xe39a4e, "s": paper], miettes: "bbLsb", accent: 0xd88a3c, arc: 42, tours: 2, .tombe),
+  "the": dessin(
+    [
+      " wwwwwwwww    ", " wtttttttw    ", " wwwwwwwwwwww ", " wbbbbbbbw  w ", " wwwwwwwwwwww ", "  wwwwwww     ", "vvvwwwwwvvv   ", " vvvvvvvvv    ",
+    ],
+    [
+      [" tt ", "ttTt", " tt "],  // splash of tea
+      ["ww ", "wbw", " ww"],  // shard of the cup
+      ["www", "  w", "www"],  // handle
+      [" s", " s", "kk", "kk"],  // tea bag
+      ["vvvv", " vv "],  // shard of the saucer
+      ["f ", " f", "f "],  // steam
+    ],
+    ["w": paper, "v": 0xcfc8da, "b": 0x2f8df0, "t": 0xc8761f, "T": 0xe8a44a, "f": 0xe6e1f0, "s": 0xd9d3e4, "k": 0x8a5a2b],
+    miettes: "ttTwf", accent: 0xe8a44a, arc: 34, tours: 1, .evapore, coule: "t"),
+  "ballon": dessin(
+    [
+      "   wKKKw   ", " wwwwKwwww ", " wwwwwwwww ", "wwwwwKwwwww", "KwwwKKKwwwK", "KKwKKKKKwKK", "KwwwKKKwwwv", "wwwwwwwwwvv", " wwKwwwKwv ", " wKKwwwKKv ", "   vvKvv   ",
+    ],
+    [
+      [" wKw ", "wwwww", "KwKwK", "wKKKw", " www "],  // a little ball
+      [" wwv ", "wKKwv", "wKKwv", " vvv "],
+      [" K ", "KKK", "K K"],  // patch of leather
+      ["g g", "ggg", " g "],  // turf
+      ["oo ", "ooo", " o "],  // mud
+    ],
+    ["w": paper, "v": 0xcfc8da, "K": 0x2a2438, "g": 0x5cbf48, "o": 0x8a5a2b], miettes: "wwvKg", accent: 0x7ed957, arc: 62, tours: 2, .tombe),
 ]
 
 // A colour a bit darker, for the shaded side.

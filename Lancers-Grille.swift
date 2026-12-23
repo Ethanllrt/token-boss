@@ -6,7 +6,7 @@ var reglagesLancer: [Reglage] {
 }
 // The one that goes with a country, only pointed out by a star: nothing changes by itself.
 func lancerDuPays(_ code: String?) -> String? {
-  ["FR": "baguette", "US": "burger", "IT": "pizza", "JP": "sushi", "ES": "tomate", "CA": "neige", "CH": "neige", "FI": "neige", "NO": "neige", "SE": "neige"][code ?? ""]
+  ["FR": "baguette", "US": "burger", "IT": "pizza", "JP": "sushi", "ES": "tomate", "CA": "neige", "CH": "neige", "FI": "neige", "NO": "neige", "SE": "neige", "MX": "taco", "DE": "bretzel", "AT": "bretzel", "GB": "the", "IE": "the", "BR": "ballon", "AR": "ballon"][code ?? ""]
 }
 
 final class GrilleLancers: NSView {
