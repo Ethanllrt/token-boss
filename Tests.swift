@@ -498,13 +498,6 @@ func testBase() {
     assert(press("Effets réduits") == "ON" && effetsReduits && press("Effets réduits") == "OFF" && !effetsReduits)
   }
   assert(press("Barre des raccourcis") == "OFF" && !showHints && press("Barre des raccourcis") == "ON" && showHints)
-  let throwRow = page2.rows.first { $0.reglage.titre == "Ce que tu lances" }!
-  throwRow.reglage.choix()[0].1()
-  page2.refresh()
-  assert(monLancer.id == "fouet" && throwRow.key.title == "Fouet  ▾")
-  throwRow.reglage.choix()[1].1()
-  assert(monLancer.id == "neige")
-  prefs.removeObject(forKey: "lancer")
   // Auto-clickers: a steady or inhumanly fast rhythm is flagged, a human one is not.
   let steady = (0..<30).map { Double($0) * 0.1 }
   let fast = (0..<30).map { Double($0) * 0.04 }

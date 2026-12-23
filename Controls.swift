@@ -69,9 +69,12 @@ extension Boss {
     guard sound else { return }
     let objet = monLancer
     fx = son(objet, reverse)
-    fx?.currentTime = 0
+    // The splash is heard when it lands: a faster throw skips the beginning of the whoosh.
+    let vol = objet.id == "fouet" ? objet.impact : activeFight != nil ? Fight.vol : objet.impact / pace
+    fx?.currentTime = objet.impact - vol
     fx?.volume = testing ? 0 : 1
-    if fx?.play() == true { muteUntil = now + (objet.id == "neige" ? 0.7 : 0.29) }
+    // The mic must not take our own noise for a clap, but be deaf as briefly as possible.
+    if fx?.play() == true { muteUntil = now + (objet.id == "fouet" ? 0.29 : vol + 0.15) }
   }
   // Made the first time it is heard, then kept.
   func son(_ objet: Lancer, _ reverse: Bool) -> AVAudioPlayer? {
@@ -86,9 +89,31 @@ extension Boss {
     if !pop.isShown { toggle() }
   }
 }
-// Two short, synthesized arcade sounds. No files or speaker volume changes.
+// What an object sounds like where it lands: a deep thump, a wet or dry body of noise, tiny grains, a slap.
+struct Bruit {
+  var coup = (de: 85.0, a: 55.0, chute: 22.0, fort: 0.6)  // the thump glides from one pitch to the other
+  var corps = (clair: 0.1, fin: 0.1, chute: 28.0, fort: 0.9)  // noise, from muffled (0.05) to bright (0.8)
+  var grains = (dense: 0.035, chute: 9.0, fort: 0.4, grave: 1400.0, large: 3200.0)
+  var claque = 0.0, fuse = 0.0  // a flat slap; the fizz that lasts
+  var bat = 0.0  // flutter in flight, in beats a second
+}
+let bruits: [String: Bruit] = [
+  "neige": Bruit(),
+  // Heavy and wet: a low thud, a squelch that closes, a few drips.
+  "burger": Bruit(coup: (130, 48, 15, 0.6), corps: (0.5, 0.06, 15, 0.8), grains: (0.006, 7, 0.3, 500, 900)),
+  // A stick of dry crust: a woody knock and a lot of crumbs.
+  "baguette": Bruit(coup: (430, 330, 38, 0.55), corps: (0.6, 0.5, 60, 0.3), grains: (0.05, 11, 0.5, 2200, 3800), claque: 0.15),
+  // Water, ice, then bubbles.
+  "soda": Bruit(coup: (210, 90, 26, 0.35), corps: (0.8, 0.25, 13, 0.5), grains: (0.012, 6, 0.42, 2600, 3000), fuse: 0.09),
+  "tomate": Bruit(coup: (330, 75, 24, 0.55), corps: (0.65, 0.12, 24, 0.75), grains: (0.01, 12, 0.25, 700, 1300)),
+  // Flat dough: spins like a fan, then slaps.
+  "pizza": Bruit(coup: (170, 90, 32, 0.45), corps: (0.35, 0.15, 30, 0.6), grains: (0.004, 9, 0.2, 600, 900), claque: 0.5, bat: 17),
+  // Small and round: a drop falling into a cup.
+  "sushi": Bruit(coup: (320, 780, 24, 0.8), corps: (0.3, 0.1, 45, 0.5), grains: (0.006, 14, 0.2, 900, 1200)),
+]
+// Short, synthesized arcade sounds. No files or speaker volume changes. The reply (`reverse`) is higher.
 func effectData(_ reverse: Bool, _ objet: Lancer) -> Data {
-  let snow = objet.id == "neige"
+  let bruit = bruits[objet.id]  // nil: the lash
   var data = Data()
   func tag(_ s: String) { data.append(contentsOf: s.utf8) }
   func number<T: FixedWidthInteger>(_ x: T) {
@@ -96,7 +121,7 @@ func effectData(_ reverse: Bool, _ objet: Lancer) -> Data {
     withUnsafeBytes(of: &v) { data.append(contentsOf: $0) }
   }
   let rate = 24000
-  let n = snow ? 16800 : 4080
+  let n = bruit == nil ? 4080 : Int((objet.impact + 0.3) * Double(rate))
   tag("RIFF")
   number(UInt32(36 + n * 2))
   tag("WAVEfmt ")
@@ -111,10 +136,10 @@ func effectData(_ reverse: Bool, _ objet: Lancer) -> Data {
   number(UInt32(n * 2))
   var seed: UInt32 = 77
   var phase = 0.0
-  if snow {
-    // A snowball: a soft whoosh while it flies (0.4 s), then a muffled "fwump" and a crunch of many tiny grains where it lands.
+  if let bruit {
+    // A soft whoosh while it flies, then what it is made of.
     var low = 0.0, soft = 0.0, grainAmp = 0.0, grainTone = 0.0, grainPhase = 0.0
-    let pitch = reverse ? 1.3 : 1.0, hit = 0.4
+    let pitch = reverse ? 1.3 : 1.0, hit = objet.impact
     for i in 0..<n {
       let t = Double(i) / Double(rate)
       seed = 1_664_525 &* seed &+ 1_013_904_223
@@ -122,25 +147,31 @@ func effectData(_ reverse: Bool, _ objet: Lancer) -> Data {
       var sample = 0.0
       if t < hit {
         let p = t / hit
-        let swell = pow(sin(p * .pi), 2)
+        let swell = pow(sin(p * .pi), 2) * (bruit.bat > 0 ? 0.55 + 0.45 * sin(2 * .pi * bruit.bat * t) : 1)
         low += (0.03 + 0.2 * swell * pitch) * (noise - low)  // the filter opens as it passes: fwoo
         sample += 0.9 * low * swell + 0.12 * sin(2 * .pi * (180 + 160 * p) * pitch * t) * swell
       } else {
         let d = t - hit
         seed = 1_664_525 &* seed &+ 1_013_904_223
-        // Each grain is a tiny ringing click; they thin out as the snow settles.
-        if Double(seed >> 8 & 0xffff) / 65536 < 0.035 * exp(-9 * d) {
+        // Each grain is a tiny ringing click; they thin out as it settles.
+        if Double(seed >> 8 & 0xffff) / 65536 < bruit.grains.dense * exp(-bruit.grains.chute * d) {
           grainAmp = 0.35 + 0.4 * Double((seed >> 4) & 0xff) / 255
-          grainTone = 1400 + 3200 * Double((seed >> 12) & 0xff) / 255
+          grainTone = (bruit.grains.grave + bruit.grains.large * Double((seed >> 12) & 0xff) / 255) * (reverse ? 1.15 : 1)
         }
-        grainAmp *= 0.9
+        grainAmp *= 0.9 + 0.08 * min(1, 0.03 / bruit.grains.dense)  // rarer grains ring longer
         grainPhase += 2 * .pi * grainTone / Double(rate)
-        soft += 0.1 * (noise - soft)
-        sample += 0.6 * sin(2 * .pi * (85 - 30 * min(1, d * 8)) * pitch * d) * exp(-22 * d)  // fwump
-        sample += 0.9 * soft * exp(-28 * d)  // muffled body
-        sample += 0.4 * grainAmp * sin(grainPhase) * (0.5 + 0.5 * noise)  // crunch
+        let glide = min(1, d * 8), k = bruit.corps.clair + (bruit.corps.fin - bruit.corps.clair) * glide
+        soft += min(0.95, k * pitch) * (noise - soft)
+        phase += 2 * .pi * (bruit.coup.de + (bruit.coup.a - bruit.coup.de) * glide) * pitch / Double(rate)
+        let edge = min(1, d / 0.002)  // no click at the very start
+        sample += bruit.coup.fort * sin(phase) * exp(-bruit.coup.chute * d)
+        sample += bruit.corps.fort * soft * exp(-bruit.corps.chute * d) * edge
+        sample += bruit.grains.fort * grainAmp * sin(grainPhase) * (0.5 + 0.5 * noise)
+        sample += bruit.claque * noise * (exp(-120 * d) + (d > 0.022 ? 0.5 * exp(-140 * (d - 0.022)) : 0))
+        sample += bruit.fuse * noise * exp(-5 * d) * edge
       }
-      number(Int16(clamping: Int(32767 * max(-0.95, min(0.95, sample)))))
+      let out = min(1, Double(n - i) / 480)  // ends in silence
+      number(Int16(clamping: Int(32767 * 0.95 * tanh(sample * out))))
     }
     return data
   }
