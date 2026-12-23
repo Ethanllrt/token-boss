@@ -9,31 +9,35 @@ var megaDelay = 2.0  // time for the slower Macs to report in
 struct Ally: Decodable {
   var pseudo: String
   var avatar: Perso?
+  var id: String?  // who it is, for the players hidden on this Mac
   var t0: String?  // when the coalition's first clap reached the server
 }
 extension Ally {
-  enum Keys: String, CodingKey { case pseudo, avatar, t0 }
+  enum Keys: String, CodingKey { case pseudo, avatar, id, t0 }
   // Someone else wrote these: one unreadable drawing must not cancel everyone's show.
   init(from decoder: Decoder) throws {
     let c = try decoder.container(keyedBy: Keys.self)
-    self.init(pseudo: try c.decode(String.self, forKey: .pseudo), avatar: try? c.decode(Perso.self, forKey: .avatar), t0: try? c.decode(String.self, forKey: .t0))
+    self.init(pseudo: try c.decode(String.self, forKey: .pseudo), avatar: try? c.decode(Perso.self, forKey: .avatar), id: try? c.decode(String.self, forKey: .id), t0: try? c.decode(String.self, forKey: .t0))
   }
 }
 
 // Only ranking members take part: joining is what allows anything to be sent.
 func megaClap(_ page: ScorePage) {
-  guard page.pseudo != nil, page.drawing != nil, activeFight == nil, now - megaSent > 1 else { return }
+  guard page.pseudo != nil, page.drawing != nil, let room = clapRoom, activeFight == nil, now - megaSent > 1 else { return }
   megaSent = now
   let sentAt = Date().timeIntervalSince1970
-  boardCall("clap", ["p_owner": page.owner]) { code, data in
+  boardCall("clap", ["p_owner": page.owner, "p_room": room]) { code, data in
     guard (200..<300).contains(code),
       let at = try? JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed) as? String else { return }
     if let server = serverTime(at) { megaOffset = server - (sentAt + Date().timeIntervalSince1970) / 2 }
     DispatchQueue.main.asyncAfter(deadline: .now() + megaDelay) {
       boardCall("coalition", ["p_at": at]) { code, data in
-        guard code == 200, let allies = try? JSONDecoder().decode([Ally].self, from: data),
+        guard code == 200, var allies = try? JSONDecoder().decode([Ally].self, from: data),
           allies.count > 1, activeFight == nil, now - megaShown > 8 else { return }
         megaShown = now + 32  // no second show while the fight runs
+        for i in allies.indices where hiddenPlayers.contains(allies[i].id ?? "") {
+          (allies[i].pseudo, allies[i].avatar) = (L("Joueur masqué"), nil)
+        }
         showMega(allies)
       }
     }
