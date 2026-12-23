@@ -18,6 +18,9 @@ func testPersos() {
   assert(menu.items.map { $0.state == .on } == ias.indices.map { $0 == 1 })
   menu.performActionForItem(at: 2)
   assert(b.mode == 3 && b.id == 2)
+  let picture = b.ui.bitmapImageRepForCachingDisplay(in: b.ui.bounds)!
+  b.ui.cacheDisplay(in: b.ui.bounds, to: picture)
+  try! picture.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: "Menu.png"))
   b.autoKey.performClick(nil)
   assert(b.mode == 0 && b.autoKey.active && !b.iaKey.active)
 }
