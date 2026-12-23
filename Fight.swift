@@ -105,13 +105,13 @@ func serverTime(_ text: String) -> Double? {
 var activeFight: Fight?
 
 final class Fight {
-  struct Row: Decodable { var n: Int, t: Double, mine: Bool?, pseudo: String? }
+  struct Row: Decodable { var n: Int, t: Double, mine: Bool? }
   static let vol = 0.2  // throws are short here, so that everyone's claps follow each other as fast as lashes
   let t0: String, allies: [Ally], owner: String
   var start: Double  // in `now` time
   var rows = [Clap](), mine = [Double](), horizon = -100.0, players: Int
   var polled = false, outcome: Bool?, cancelled = false, left = false, ended = 0.0
-  var myN: Int?, nOf = [String: Int](), distinct = 0
+  var myN: Int?, distinct = 0
   var asked = -100.0, sent = -100.0
 
   init(t0: String, start: Double, allies: [Ally], owner: String) {
@@ -184,7 +184,6 @@ final class Fight {
       self.distinct = Set(found.map(\.n)).count
       self.players = max(2, self.allies.count, self.distinct)
       self.myN = found.first { $0.mine == true }?.n ?? self.myN
-      for row in found { if let name = row.pseudo { self.nOf[name] = row.n } }
       self.horizon = before - 0.8  // claps still on their way to the server
       self.polled = true
       self.tick()
@@ -292,9 +291,10 @@ final class FightView: NSView {
     // Who is standing: each face is matched to its life in the replay.
     let mineName: String = b.scorePage.pseudo ?? ""
     var spare: [Int] = life.lives.keys.filter { $0 >= 1000 }.sorted()
-    let slots: [Int?] = fight.allies.prefix(8).map { ally in
-      if let n = fight.nOf[ally.pseudo] { return n }
-      if ally.pseudo == mineName { return fight.me }
+    // The server lists the team in player order (1, 2, 3…); names would mix up two "Alex".
+    let slots: [Int?] = fight.allies.prefix(8).enumerated().map { i, ally in
+      if life.lives[i + 1] != nil { return i + 1 }
+      if fight.myN == nil && ally.pseudo == mineName { return fight.me }
       return spare.isEmpty ? nil : spare.removeFirst()
     }
     // Everyone throws their own object: mine is the current choice, the others' came with their character.

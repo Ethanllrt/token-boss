@@ -24,7 +24,7 @@ git clone https://github.com/Ethanllrt/token-boss && cd token-boss && bash build
 ```
 
 ## Remplir l'accueil
-1. Les cases avec `*` sont obligatoires : prénom, IA, abonnement.
+1. Langue, pays (facultatif), puis ton ou tes IA. Obligatoires : l’IA, le prénom et, si tu paies, le prix.
 2. Les surnoms et expressions : choisis dans les listes ou écris les tiens.
 3. Ton perso (facultatif) : glisse ta photo dans le cadre, puis **Dessiner via…** (ton IA). La photo part alors chez cette IA, sur ton compte.
 4. Les répliques (facultatif) : **Répliques écrites par…**, modifiables ensuite.
@@ -32,7 +32,7 @@ git clone https://github.com/Ethanllrt/token-boss && cd token-boss && bash build
 6. Clique **C'est parti !**.
 
 ## Ensuite
-- L'icône est en haut de l'écran, dans la barre des menus. Les mascottes apparaissent quand Claude, ChatGPT ou Codex est devant.
+- L'icône est en haut de l'écran, dans la barre des menus. Les mascottes apparaissent quand une app d’IA est devant.
 - macOS peut demander le micro ou les notifications : c'est toi qui choisis, l'app marche sans.
 
 **Changer mes réglages** : quitte Token Boss depuis son menu, puis lance :

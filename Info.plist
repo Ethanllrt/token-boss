@@ -7,8 +7,8 @@
 <key>CFBundleIdentifier</key><string>local.ethan.tokenboss</string>
 <key>CFBundleIconFile</key><string>Boss</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleVersion</key><string>6</string>
-<key>CFBundleShortVersionString</key><string>6.0</string>
+<key>CFBundleVersion</key><string>7</string>
+<key>CFBundleShortVersionString</key><string>7.0</string>
 <key>LSUIElement</key><true/>
 <key>NSMicrophoneUsageDescription</key><string>Hears your claps on this Mac, without recording or sending any sound. Hiding the characters turns the mic off.</string>
 </dict></plist>

@@ -134,7 +134,6 @@ func filmerCombat(_ folder: String, joueurs: Int, pas: Int, mega: Bool) {
   var claps = [Clap]()
   for n in 0..<joueurs { for k in 0..<80 { claps.append(Clap(n: n + 1, t: 0.4 + Double(n) * 0.09 + Double(k) * (0.29 + Double(n % 3) * 0.02))) } }
   fight.rows = claps.filter { Rules.striking($0.t) == nil }
-  for n in 0..<joueurs { fight.nOf[names[n]] = n + 1 }
   (fight.players, fight.myN) = (joueurs, 1)
   monLancer = lancer(things[0])
   for k in 0..<(mega ? 135 : 540) / pas {

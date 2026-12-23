@@ -1,6 +1,6 @@
 # Token Boss
 
-Deux mascottes en pixel art sur Claude, ChatGPT et Codex, et une veille qui attend que Claude Code ait fini. App macOS dans la barre des menus, en Swift, sans dépendance.
+Deux mascottes en pixel art sur ton IA (Claude, ChatGPT, Codex, Gemini, Muse, Vibe, Grok, Perplexity, Copilot, DeepSeek, Cursor), en 12 langues, et une veille qui attend que Claude Code ait fini. App macOS dans la barre des menus, en Swift, sans dépendance.
 
 **[Guide d’installation pas à pas](INSTALLER.md)**
 
@@ -9,7 +9,7 @@ Ouvre Claude Code (ou Codex) et colle :
 
 > Clone https://github.com/Ethanllrt/token-boss et installe Token Boss en le personnalisant pour moi.
 
-Il compile l'app. Au premier lancement, un accueil obligatoire demande prénom, IA, abonnement, surnoms, avatar et répliques. Glisse ta photo dans le cadre : « Dessiner via <ton IA> » la transforme en perso et « Répliques écrites par <ton IA> » les adapte à vos surnoms. Claude Code (et Codex pour ChatGPT) répondent directement ; pour les autres, l’app copie la demande et ouvre ton IA.
+Il compile l'app. Au premier lancement, un accueil en 5 étapes demande langue et pays, IA, prénom et abonnement, perso, objet à lancer. Seuls l’IA, le prénom et le prix d’un abonnement payant sont obligatoires. Glisse ta photo dans le cadre : « Dessiner via <ton IA> » la transforme en perso et « Répliques écrites par <ton IA> » les adapte à vos surnoms. Claude Code (et Codex pour ChatGPT) répondent directement ; pour les autres, l’app copie la demande et ouvre ton IA.
 
 Pour changer à la main : `~/Library/Application Support/Token Boss/perso.json` (modèle : `perso.exemple.json`). Supprime le fichier pour revenir aux valeurs par défaut. Pour l’ouvrir au démarrage du Mac : menu, écrou, « Ouvrir au démarrage du Mac ».
 
@@ -29,8 +29,8 @@ bash build.sh
 L'app est copiée dans `/Applications` et se trouve avec Spotlight. Elle est signée en local : sur un autre Mac, chacun la compile avec la même commande.
 
 ## Jouer
-- Une autre IA (Gemini, Cursor, Le Chat…) : ajoute le nom de son app dans `apps` de `perso.json`. La veille automatique et les tokens ne suivent que Claude Code.
-- Les mascottes n'apparaissent que quand Claude, ChatGPT ou Codex est au premier plan. Attrape-les à la souris : la place est mémorisée par application.
+- Une IA qui n’est pas dans la liste : choisis « Autre » à l’accueil et écris le nom de son app. L’app ne voit que les applications, pas les onglets du navigateur ; un site ajouté au Dock (Safari) ou installé comme app (Chrome, Edge) est reconnu par son nom. La veille automatique et les tokens ne suivent que Claude Code.
+- Les mascottes n'apparaissent que quand une app d’IA est au premier plan. Attrape-les à la souris : la place est mémorisée par application.
 - Clique sur l'IA pour la fouetter, sur ton avatar pour qu'elle riposte. Celui qui frappe reprend la vie que l'autre perd (six points chacun).
 - Cinq coups rapprochés d'un même côté donnent 8 secondes de turbo à la mascotte fouettée. Chaque coup d'une série va plus vite, jusqu'à trois fois.
 - Environ 4 secondes de frappe ou de dictée dans une app IA rendent de la vie, sans lire ce que tu tapes.
@@ -53,7 +53,7 @@ Token Boss lit les journaux de `~/.claude/projects`, sans rien modifier et sans 
 ## Classement
 Deux vues : **Cette semaine**, remise à zéro chaque lundi (heure de Paris), et **Depuis toujours**.
 
-L’onglet **Classement** compte les coups donnés, les coups reçus, les soins et la plus longue série. Il faut avoir son propre perso pour participer (bouton « Créer mon perso » sinon). Rien n’est envoyé tant que tu n’as pas cliqué « Participer ». Ensuite, ton pseudo, ton perso et ces quatre nombres partent en ligne et sont visibles par les autres ; « Quitter » les efface. La base est décrite dans `supabase.sql`. Les scores sont déclarés par chaque app : c’est un jeu entre amis, pas un classement infalsifiable.
+L’onglet **Classement** compte les coups donnés, les coups reçus, les soins et la plus longue série. Il faut avoir son propre perso pour participer (bouton « Créer mon perso » sinon). Rien n’est envoyé tant que tu n’as pas cliqué « Participer ». Ensuite, partent en ligne ton pseudo, ton perso, ton pays si tu l’as choisi, ton objet, ton IA principale, ces quatre nombres et ceux de la semaine (gardés 8 semaines) ; ton code d’équipe aussi, à chaque clap. Les autres voient tout sauf le code ; « Quitter » efface tes scores et ton perso. La base est décrite dans `supabase.sql`. Les scores sont déclarés par chaque app : c’est un jeu entre amis, pas un classement infalsifiable.
 
 - **Barre des menus** : `● 4 min` il travaille, `● ?` il attend ta réponse (question ou plan), `✓` fini.
 - **Commandes en arrière-plan** (rendu, build) : elles comptent comme du travail ; au-delà d’une heure, seulement tant qu’elles calculent.
@@ -64,7 +64,7 @@ L’onglet **Classement** compte les coups donnés, les coups reçus, les soins 
 
 ### Méga clap
 
-Si au moins deux participants claquent dans la même seconde environ, chaque Mac concerné affiche un méga clap plein écran avec les persos de la coalition. Seul l’instant du clap est envoyé (effacé au bout de 30 secondes au prochain clap reçu), et seulement si tu participes au classement. L’effet arrive environ 2 secondes après. Le serveur ne sait pas où vous êtes : deux claps simultanés à deux endroits comptent aussi.
+Si au moins deux participants (huit au plus) claquent dans la même seconde environ, chaque Mac concerné affiche un méga clap plein écran avec les persos de la coalition. Réglages, « Méga clap avec » : mon équipe (un code à partager), le monde (20 minutes au moins entre deux) ou coupé. Seuls l’instant du clap et l’équipe sont envoyés (effacés après une heure au plus, au prochain clap reçu), et seulement si tu participes au classement. L’effet arrive environ 2 secondes après. Le serveur ne sait pas où vous êtes : deux claps simultanés à deux endroits comptent aussi.
 
 ## Onglet « Éveil »
 - Durées de 15 min à 8 h, **Auto** (sans limite, jusqu'à la fin de Claude) ou jusqu'à une heure choisie.

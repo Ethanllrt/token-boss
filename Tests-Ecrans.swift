@@ -287,7 +287,7 @@ private func testEcransIci() {
   examine("MegaClap", show)
   let fight = Fight(t0: "2026-12-17T21:49:37+00:00", start: now - 8.1, allies: crew, owner: "x")
   fight.rows = (0..<14).map { Clap(n: 1 + $0 % 2, t: Double($0) * 0.35) }
-  (fight.nOf, fight.myN, fight.players) = (["Camille": 1, "Léa": 2], 1, 4)
+  (fight.myN, fight.players) = (1, 4)
   let arena = FightView(big, fight)
   for (name, at) in [("Combat-1-depart", -1.5), ("Combat-2-frappe", 2.0), ("Combat-3-attaque", Rules.start(0) + 0.4), ("Combat-4-bouclier", Rules.start(0) + 0.9)] {
     fight.start = now - at

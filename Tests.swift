@@ -654,7 +654,6 @@ func testBase() {
   frozen = 1e7
   let live = Fight(t0: "2026-12-17T21:49:37+00:00", start: now - 8.1, allies: crew, owner: "x")
   live.rows = smart.filter { $0.t < 5 }.map { Clap(n: $0.n, t: $0.t) }  // only the first two are clapping: the others get hit
-  live.nOf = ["Ethan": 1, "Léa": 2]
   live.myN = 1
   live.players = 4
   let arena = FightView(NSRect(x: 0, y: 0, width: 1440, height: 900), live)
