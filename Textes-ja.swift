@@ -435,8 +435,7 @@ let textesJa: [String: String] = [
     "いや、やっぱりうそ。攻撃ゼロ、回復ゼロ、人生最高の一週間だった。それでも戻ってきてね。",
   "Ici, tu tapes dans tes mains et c’est moi qui prends. Au huitième coup d’affilée, je me défends. Chaque lundi, je t’écris pour faire les comptes.":
     "ここでは、あなたが手をたたくと、こっちがやられる。8回続いたら反撃するからね。毎週月曜、結果を手紙で送るよ。",
-  "D’autres objets à me lancer, d’autres IA à taper, un classement par pays. Personne ne m’a demandé mon avis.":
-    "投げるものが増えて、たたけるAIも増えて、国別ランキングまで。こっちの意見は誰も聞いてくれなかった。",
+  "De nouveaux objets et IA, un classement par pays, tes tokens détaillés par projet. Et dans Éveil, je t’alerte si Claude reste bloqué après la limite. Personne ne m’a demandé mon avis.": "新しいアイテムとAI、国別ランキング、プロジェクトごとのトークン内訳。それに「スリープ防止」では、上限のあとClaudeが止まったままなら知らせます。私の意見は誰も聞いてくれませんでした。",
   "Pour les fêtes, j’ai demandé une semaine sans coup. Je sais, je rêve. Profite bien, on se retrouve vite.":
     "お休みの間くらい、攻撃なしの一週間をお願いしたんだ。うん、夢だよね。楽しんで、またすぐ会おう。",
   "Salut {surnom},": "{surnom}へ",

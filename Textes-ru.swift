@@ -459,8 +459,7 @@ let textesRu: [String: String] = [
     "Хотя нет. Ноль бросков, ноль лечений: лучшая неделя в моей жизни. Всё равно возвращайся.",
   "Ici, tu tapes dans tes mains et c’est moi qui prends. Au huitième coup d’affilée, je me défends. Chaque lundi, je t’écris pour faire les comptes.":
     "Тут всё просто: ты хлопаешь, а достаётся мне. После восьмого удара подряд я даю сдачи. Каждый понедельник пишу тебе, чтобы подвести счёт.",
-  "D’autres objets à me lancer, d’autres IA à taper, un classement par pays. Personne ne m’a demandé mon avis.":
-    "Новые предметы, чтобы в меня кидать, новые ИИ, чтобы их бить, рейтинг по странам. Моего мнения никто не спросил.",
+  "De nouveaux objets et IA, un classement par pays, tes tokens détaillés par projet. Et dans Éveil, je t’alerte si Claude reste bloqué après la limite. Personne ne m’a demandé mon avis.": "Новые предметы и ИИ, рейтинг по странам, твои токены по каждому проекту. А во вкладке «Без сна» я предупрежу, если Claude застрянет после лимита. Моего мнения никто не спрашивал.",
   "Pour les fêtes, j’ai demandé une semaine sans coup. Je sais, je rêve. Profite bien, on se retrouve vite.":
     "На праздники я попросил неделю без ударов. Знаю, мечтать не вредно. Отдыхай, скоро увидимся.",
   "Salut {surnom},": "Привет, {surnom}!",

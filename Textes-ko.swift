@@ -439,8 +439,7 @@ let textesKo: [String: String] = [
     "아니, 취소할게요. 던지기 0번, 치료 0번. 제 인생 최고의 한 주였어요. 그래도 돌아오세요.",
   "Ici, tu tapes dans tes mains et c’est moi qui prends. Au huitième coup d’affilée, je me défends. Chaque lundi, je t’écris pour faire les comptes.":
     "여기서는 박수를 치면 제가 맞아요. 여덟 번 연속으로 맞으면 저도 반격해요. 월요일마다 편지로 결산해 드릴게요.",
-  "D’autres objets à me lancer, d’autres IA à taper, un classement par pays. Personne ne m’a demandé mon avis.":
-    "저한테 던질 물건도 늘고, 때릴 AI도 늘고, 나라별 랭킹까지 생겼어요. 제 의견은 아무도 안 물어봤어요.",
+  "De nouveaux objets et IA, un classement par pays, tes tokens détaillés par projet. Et dans Éveil, je t’alerte si Claude reste bloqué après la limite. Personne ne m’a demandé mon avis.": "새 물건과 AI, 국가별 순위표, 프로젝트별 토큰 상세 보기. 그리고 ‘안 자기’에서는 한도 이후에도 Claude가 멈춰 있으면 알려 줄게. 내 의견은 아무도 안 물어봤어.",
   "Pour les fêtes, j’ai demandé une semaine sans coup. Je sais, je rêve. Profite bien, on se retrouve vite.":
     "연말 선물로 안 맞는 한 주를 빌었어요. 알아요, 꿈이죠. 즐겁게 보내고 곧 다시 만나요.",
   "Salut {surnom},": "안녕하세요, {surnom}!",

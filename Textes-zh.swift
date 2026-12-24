@@ -432,8 +432,7 @@ let textesZh: [String: String] = [
     "算了，才没有。零次出手，零次治疗：我这辈子最棒的一周。不过你还是回来吧。",
   "Ici, tu tapes dans tes mains et c’est moi qui prends. Au huitième coup d’affilée, je me défends. Chaque lundi, je t’écris pour faire les comptes.":
     "在这里，你拍手，我挨打。连续第八下，我就会还手。每周一，我会写信跟你算总账。",
-  "D’autres objets à me lancer, d’autres IA à taper, un classement par pays. Personne ne m’a demandé mon avis.":
-    "更多可以扔我的道具，更多可以打的 AI，还有各国排行榜。没人问过我的意见。",
+  "De nouveaux objets et IA, un classement par pays, tes tokens détaillés par projet. Et dans Éveil, je t’alerte si Claude reste bloqué après la limite. Personne ne m’a demandé mon avis.": "新的物品和 AI、按国家排名、按项目查看你的 token。在“唤醒”里，如果额度重置后 Claude 还卡着，我会提醒你。没人问过我的意见。",
   "Pour les fêtes, j’ai demandé une semaine sans coup. Je sais, je rêve. Profite bien, on se retrouve vite.":
     "过节了，我许愿一周不挨打。我知道，我在做梦。好好玩，很快再见。",
   "Salut {surnom},": "{surnom}你好：",

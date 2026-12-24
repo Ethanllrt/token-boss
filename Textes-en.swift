@@ -459,8 +459,7 @@ let textesEn: [String: String] = [
     "Actually, no. Zero throws, zero heals: best week of my life. Come back anyway.",
   "Ici, tu tapes dans tes mains et c’est moi qui prends. Au huitième coup d’affilée, je me défends. Chaque lundi, je t’écris pour faire les comptes.":
     "Here’s how it works: you clap, I get hit. After eight in a row, I fight back. Every Monday, I write to you to settle the score.",
-  "D’autres objets à me lancer, d’autres IA à taper, un classement par pays. Personne ne m’a demandé mon avis.":
-    "More things to throw at me, more AIs to hit, a leaderboard by country. Nobody asked for my opinion.",
+  "De nouveaux objets et IA, un classement par pays, tes tokens détaillés par projet. Et dans Éveil, je t’alerte si Claude reste bloqué après la limite. Personne ne m’a demandé mon avis.": "New objects and AIs, a leaderboard by country, your tokens broken down by project. And in Awake, I alert you if Claude stays stuck after the limit. Nobody asked for my opinion.",
   "Pour les fêtes, j’ai demandé une semaine sans coup. Je sais, je rêve. Profite bien, on se retrouve vite.":
     "For the holidays, I asked for one week without getting hit. I know, I’m dreaming. Enjoy, and see you soon.",
   "Salut {surnom},": "Hi {surnom},",

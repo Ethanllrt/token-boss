@@ -457,8 +457,7 @@ let textesAr: [String: String] = [
     "في الحقيقة، لا. صفر رميات وصفر علاج: أجمل أسبوع في حياتي. لكن عُد على أي حال.",
   "Ici, tu tapes dans tes mains et c’est moi qui prends. Au huitième coup d’affilée, je me défends. Chaque lundi, je t’écris pour faire les comptes.":
     "هنا أنت تصفّق وأنا أُضرب. بعد الضربة الثامنة على التوالي أدافع عن نفسي. وكل اثنين أكتب إليك لنصفّي الحساب.",
-  "D’autres objets à me lancer, d’autres IA à taper, un classement par pays. Personne ne m’a demandé mon avis.":
-    "أدوات أكثر لترميني بها، وذكاءات أكثر لتضربها، وترتيب حسب البلد. لم يسألني أحد عن رأيي.",
+  "De nouveaux objets et IA, un classement par pays, tes tokens détaillés par projet. Et dans Éveil, je t’alerte si Claude reste bloqué après la limite. Personne ne m’a demandé mon avis.": "أشياء ونماذج ذكاء جديدة، وترتيب حسب البلد، وتفاصيل رموزك لكل مشروع. وفي «السهر» أنبهك إذا بقي Claude متوقفًا بعد الحد. لم يسألني أحد عن رأيي.",
   "Pour les fêtes, j’ai demandé une semaine sans coup. Je sais, je rêve. Profite bien, on se retrouve vite.":
     "في الأعياد طلبت أسبوعًا بلا ضرب. أعرف، أنا أحلم. استمتع بوقتك، ونلتقي قريبًا.",
   "Salut {surnom},": "مرحبًا {surnom}،",

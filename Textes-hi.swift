@@ -458,8 +458,7 @@ let textesHi: [String: String] = [
     "वैसे, नहीं। ज़ीरो वार, ज़ीरो इलाज: ज़िंदगी का सबसे अच्छा हफ़्ता। फिर भी लौट आना।",
   "Ici, tu tapes dans tes mains et c’est moi qui prends. Au huitième coup d’affilée, je me défends. Chaque lundi, je t’écris pour faire les comptes.":
     "यहाँ ताली तुम बजाते हो और मार मैं खाता हूँ। लगातार आठवें वार पर मैं पलटवार करता हूँ। हर सोमवार हिसाब करने के लिए चिट्ठी लिखूँगा।",
-  "D’autres objets à me lancer, d’autres IA à taper, un classement par pays. Personne ne m’a demandé mon avis.":
-    "मुझ पर फेंकने को और चीज़ें, पीटने को और AI, देशों की रैंकिंग। मेरी राय किसी ने नहीं पूछी।",
+  "De nouveaux objets et IA, un classement par pays, tes tokens détaillés par projet. Et dans Éveil, je t’alerte si Claude reste bloqué après la limite. Personne ne m’a demandé mon avis.": "नई चीज़ें और नए AI, देश के हिसाब से लीडरबोर्ड, हर प्रोजेक्ट के टोकन का ब्योरा। और «जागो» में, लिमिट के बाद Claude अटका रहे तो मैं बताऊँगा। मेरी राय किसी ने नहीं पूछी।",
   "Pour les fêtes, j’ai demandé une semaine sans coup. Je sais, je rêve. Profite bien, on se retrouve vite.":
     "त्योहारों पर मैंने बिना मार वाला एक हफ़्ता माँगा। पता है, सपना है। मज़े करो, जल्दी मिलते हैं।",
   "Salut {surnom},": "हाय {surnom},",

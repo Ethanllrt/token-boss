@@ -463,8 +463,7 @@ let textesIt: [String: String] = [
     "Anzi, no. Zero lanci, zero cure: la settimana più bella della mia vita. Torna lo stesso.",
   "Ici, tu tapes dans tes mains et c’est moi qui prends. Au huitième coup d’affilée, je me défends. Chaque lundi, je t’écris pour faire les comptes.":
     "Qui tu batti le mani e io le prendo. All’ottavo colpo di fila mi difendo. Ogni lunedì ti scrivo per fare i conti.",
-  "D’autres objets à me lancer, d’autres IA à taper, un classement par pays. Personne ne m’a demandé mon avis.":
-    "Altri oggetti da tirarmi, altre IA da colpire, una classifica per Paese. Nessuno ha chiesto il mio parere.",
+  "De nouveaux objets et IA, un classement par pays, tes tokens détaillés par projet. Et dans Éveil, je t’alerte si Claude reste bloqué après la limite. Personne ne m’a demandé mon avis.": "Nuovi oggetti e IA, una classifica per paese, i tuoi token dettagliati per progetto. E in Sveglio ti avviso se Claude resta bloccato dopo il limite. Nessuno ha chiesto il mio parere.",
   "Pour les fêtes, j’ai demandé une semaine sans coup. Je sais, je rêve. Profite bien, on se retrouve vite.":
     "Per le feste ho chiesto una settimana senza colpi. Lo so, sto sognando. Divertiti, ci vediamo presto.",
   "Salut {surnom},": "Ciao {surnom},",

@@ -466,8 +466,7 @@ let textesDe: [String: String] = [
     "Obwohl, nein. Null Würfe, null Heilungen: die beste Woche meines Lebens. Komm trotzdem wieder.",
   "Ici, tu tapes dans tes mains et c’est moi qui prends. Au huitième coup d’affilée, je me défends. Chaque lundi, je t’écris pour faire les comptes.":
     "Hier klatschst du, und ich krieg’s ab. Nach acht Treffern am Stück wehre ich mich. Jeden Montag schreibe ich dir, dann wird abgerechnet.",
-  "D’autres objets à me lancer, d’autres IA à taper, un classement par pays. Personne ne m’a demandé mon avis.":
-    "Mehr Sachen zum Bewerfen, mehr KIs zum Hauen, eine Rangliste nach Ländern. Mich hat keiner gefragt.",
+  "De nouveaux objets et IA, un classement par pays, tes tokens détaillés par projet. Et dans Éveil, je t’alerte si Claude reste bloqué après la limite. Personne ne m’a demandé mon avis.": "Neue Gegenstände und KIs, eine Rangliste nach Ländern, deine Tokens pro Projekt im Detail. Und unter Wach melde ich mich, wenn Claude nach dem Limit hängen bleibt. Mich hat keiner gefragt.",
   "Pour les fêtes, j’ai demandé une semaine sans coup. Je sais, je rêve. Profite bien, on se retrouve vite.":
     "Zu den Feiertagen hab ich mir eine Woche ohne Schläge gewünscht. Ich weiß, ich träume. Genieß die Zeit, bis bald.",
   "Salut {surnom},": "Hi {surnom},",

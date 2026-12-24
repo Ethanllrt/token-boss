@@ -78,7 +78,7 @@ extension Courrier {
         : L("Coups : {0}. Mais aussi des soins : {1}. Je ne sais plus quoi penser de nous.", n, exact(soins))
     case .vide: corps = L("Enfin, non. Zéro coup, zéro soin : la meilleure semaine de ma vie. Reviens quand même.")
     case .bienvenue: corps = L("Ici, tu tapes dans tes mains et c’est moi qui prends. Au huitième coup d’affilée, je me défends. Chaque lundi, je t’écris pour faire les comptes.")
-    case .nouveaute: corps = L("D’autres objets à me lancer, d’autres IA à taper, un classement par pays. Personne ne m’a demandé mon avis.")
+    case .nouveaute: corps = L("De nouveaux objets et IA, un classement par pays, tes tokens détaillés par projet. Et dans Éveil, je t’alerte si Claude reste bloqué après la limite. Personne ne m’a demandé mon avis.")
     case .fetes: corps = L("Pour les fêtes, j’ai demandé une semaine sans coup. Je sais, je rêve. Profite bien, on se retrouve vite.")
     }
     return perso.fill(L("Salut {surnom},") + "\n" + corps)
@@ -472,7 +472,7 @@ final class FenetreLettre: NSPanel {
 }
 
 // The mailman: what to deliver, when, and the two windows. No timer runs unless something is moving.
-let nouveautes = 7  // the last big version with news to tell
+let nouveautes = 8  // the last big version with news to tell
 final class Facteur {
   var attente = -1.0, enCours: Courrier?, pli: NSPanel?, lettre: FenetreLettre?, depart: Timer?, mouvement: Timer?
   let vuePli = VuePli(frame: NSRect(x: 0, y: 0, width: 52, height: 60))
