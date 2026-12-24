@@ -255,7 +255,6 @@ begin
 end;
 $$;
 
--- NOT ON THE SERVER YET: everything below waits for Ethan to say yes.
 -- 2026-12-23, V7: world and country rankings, crews for the mega clap, moderation.
 -- Every function the installed versions call keeps its name, arguments and columns. What only the server
 -- needs lives in the schema "tb", which the public key cannot reach.
