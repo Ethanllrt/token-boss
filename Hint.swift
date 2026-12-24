@@ -46,7 +46,7 @@ final class Hint {
     panel.level = .floating
     panel.hidesOnDeactivate = false
     panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
-    panel.ignoresMouseEvents = pass
+    if pass { panel.ignoresMouseEvents = true }  // set to false, even the transparent pixels would take the clicks
     panel.contentView = view
     return panel
   }

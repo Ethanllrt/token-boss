@@ -143,7 +143,7 @@ final class Player: NSView {
   }
 }
 extension Boss {
-  var asleep: Bool { now - when > 40 && activity.isEmpty }
+  var asleep: Bool { now - when > 40 && activity.isEmpty && !facteur.tendue }
   func makePlayers() {
     for i in 0...1 {
       let view = Player(i)
