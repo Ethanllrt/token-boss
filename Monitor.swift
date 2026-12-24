@@ -14,13 +14,33 @@ var announceEnd: (String) -> Void = { text in
     UNNotificationRequest(identifier: "fini", content: content, trigger: nil))
 }
 
+// Bytes, with the C library: cutting and searching Strings took seconds on a long session.
+func textLines(_ text: String) -> [Data] {
+  let all = Data(text.utf8)
+  return all.withUnsafeBytes { raw in
+    var found = [Data](), at = 0
+    while at < raw.count {
+      let start = raw.baseAddress! + at
+      let end = memchr(start, 10, raw.count - at).map { UnsafeRawPointer($0) - raw.baseAddress! } ?? raw.count
+      if end > at { found.append(all[at..<end]) }
+      at = end + 1
+    }
+    return found
+  }
+}
+extension Data {
+  func has(_ word: String) -> Bool {
+    withUnsafeBytes { raw in raw.count > 0 && memmem(raw.baseAddress!, raw.count, word, word.utf8.count) != nil }
+  }
+}
+
 // A question or a plan to approve: Claude is stopped until you answer.
 func asksUser(_ tail: String) -> Bool {
-  guard let last = tail.split(separator: "\n").reversed().first(where: {
-    $0.contains("\"type\":\"assistant\"") || $0.contains("\"type\":\"user\"")
+  guard let last = textLines(tail).reversed().first(where: {
+    $0.has("\"type\":\"assistant\"") || $0.has("\"type\":\"user\"")
   }) else { return false }
-  return last.contains("\"type\":\"assistant\"")
-    && ["AskUserQuestion", "ExitPlanMode"].contains { last.contains("\"name\":\"\($0)\"") }
+  return last.has("\"type\":\"assistant\"")
+    && ["AskUserQuestion", "ExitPlanMode"].contains { last.has("\"name\":\"\($0)\"") }
 }
 
 func tail(_ url: URL, _ bytes: UInt64) -> String {
@@ -33,7 +53,7 @@ func tail(_ url: URL, _ bytes: UInt64) -> String {
 
 // When the person last asked for something: tool results and background notices are not them.
 func promptTime(_ text: String) -> Date? {
-  for line in text.split(separator: "\n").reversed() where line.contains("\"type\":\"user\"") {
+  for line in textLines(text).reversed() where line.has("\"type\":\"user\"") {
     if let at = humanPrompt(line) { return at }
   }
   return nil
@@ -43,8 +63,8 @@ let logStamp: ISO8601DateFormatter = {
   f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
   return f
 }()
-private func humanPrompt(_ line: Substring) -> Date? {
-  guard let d = (try? JSONSerialization.jsonObject(with: Data(line.utf8))) as? [String: Any],
+private func humanPrompt(_ line: Data) -> Date? {
+  guard let d = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any],
     d["type"] as? String == "user", d["isMeta"] as? Bool != true,
     let message = d["message"] as? [String: Any]
   else { return nil }
@@ -63,12 +83,12 @@ func taskDurations(_ text: String) -> [Double] {
       found.append(end.timeIntervalSince(start))
     }
   }
-  for line in text.split(separator: "\n") {
-    if line.contains("\"type\":\"user\""), let at = humanPrompt(line) {
+  for line in textLines(text) {
+    if line.has("\"type\":\"user\""), let at = humanPrompt(line) {
       close()
       (start, end) = (at, nil)
-    } else if line.contains("\"stop_reason\":\"end_turn\""),
-      let d = (try? JSONSerialization.jsonObject(with: Data(line.utf8))) as? [String: Any],
+    } else if line.has("\"stop_reason\":\"end_turn\""),
+      let d = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any],
       let at = (d["timestamp"] as? String).flatMap(logStamp.date(from:)) {
       end = at
     }
@@ -203,7 +223,7 @@ final class ClaudeMonitor {
         continue
       }
       var prompt = promptTime(text) ?? old?.prompt
-      if prompt == nil && old == nil && start > 0 { prompt = promptTime(tail(url, 1 << 23)) }
+      if prompt == nil && old == nil && start > 0 && !turn.done { prompt = promptTime(tail(url, 1 << 23)) }
       sessions[url.path] = Session(turn: turn, asks: asksUser(text), prompt: prompt, offset: next)
       return true
     }

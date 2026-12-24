@@ -91,15 +91,15 @@ func localLine(_ said: String) -> Bool {
 }
 // Last real message of a session: is the turn over, and when.
 func turnState(_ text: String) -> Turn? {
-  for line in text.split(separator: "\n").reversed() where line.contains("\"message\"") {
-    guard let d = (try? JSONSerialization.jsonObject(with: Data(line.utf8))) as? [String: Any],
+  for line in textLines(text).reversed() where line.has("\"message\"") {
+    guard let d = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any],
       let kind = d["type"] as? String, kind == "user" || kind == "assistant",
       d["isMeta"] as? Bool != true,
       let at = (d["timestamp"] as? String).flatMap(logStamp.date(from:)),
       let message = d["message"] as? [String: Any]
     else { continue }
     if kind == "assistant" {
-      if asksUser(String(line)) { return (true, at) }  // waiting for you is not working
+      if asksUser(String(decoding: line, as: UTF8.self)) { return (true, at) }  // waiting for you is not working
       // Anything else ends it: an answer, a refusal, a full context, a usage limit.
       let stop = message["stop_reason"] as? String
       return (stop != nil && stop != "tool_use" && stop != "pause_turn", at)

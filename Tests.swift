@@ -945,7 +945,7 @@ func testClaudeFinished() {
   reader.start(root)
   var turns = [Turn]()
   reader.look { turns = $0.turns }
-  spin(1)
+  for _ in 0..<100 where turns.isEmpty { spin(0.1) }  // a busy Mac takes its time
   reader.stop()
   assert(turns.count == 2 && turns.filter(\.done).count == 1)
   let armed = now - 900
@@ -990,8 +990,10 @@ func testSleepEndToEnd() {
   putToSleep = {}
   b.monitor.start()
   b.choose(2)
-  spin(2)
-  print("Sessions réelles : Claude travaille =", b.claudeBusy, "| commande en cours =", commandRunning())
+  let asked = Date()
+  for _ in 0..<200 where b.lastCheck == nil { spin(0.1) }
+  assert(b.lastCheck != nil)
+  print("Sessions réelles :", String(format: "%.1f s,", -asked.timeIntervalSinceNow), "Claude travaille =", b.claudeBusy, "| commande en cours =", commandRunning())
   b.setAwake(nil)
 
   var slept = 0, command = false, away = true
