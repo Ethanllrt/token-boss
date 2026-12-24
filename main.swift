@@ -167,7 +167,8 @@ class Boss: NSObject, NSApplicationDelegate {
   let sizer = NSSlider()
   var claudeTimer: Timer?, claudeBusy = false, sawBusy = false, armedAt = Date()
   var finishedAt: Date?, lastCheck: Date?
-  lazy var awakePage = AwakePage(frame: NSRect(x: 0, y: 0, width: 380, height: 530))
+  var resumeAt: Date?, resumeTimer: Timer?
+  lazy var awakePage = AwakePage(frame: NSRect(x: 0, y: 0, width: 380, height: 572))
   var watch: Timer?, workSeconds = 0
   var followJob: DispatchWorkItem?
   var mouseMonitor: Any?

@@ -578,6 +578,12 @@ let textesEs: [String: String] = [
   "{0} ou {1} ? J’ai repris des deux.": "¿{0} o {1}? He repetido de los dos.",
   "{0}, c’est mon plat du jour !": "¡{0} es mi plato del día!",
   "Écrits": "Escritos",
+  "Claude n’a pas repris": "Claude no ha continuado",
+  "Conversations bloquées : {0}. Ouvre Claude : il faut peut-être te reconnecter.": "Conversaciones bloqueadas: {0}. Abre Claude: quizá tengas que volver a iniciar sesión.",
+  "Le Mac n’attend pas la réinitialisation.": "El Mac no espera al reinicio del límite.",
+  "Reprise attendue à {0}": "Se reanudará a las {0}",
+  "Reste éveillé, puis t’alerte si ça bloque.": "Sigue despierto y te avisa si se bloquea.",
+  "Reprise après la limite": "Seguir tras el límite",
 ]
 
 // What changes with the country (ISO code).

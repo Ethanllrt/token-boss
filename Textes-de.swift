@@ -580,4 +580,10 @@ let textesDe: [String: String] = [
   "{0} ou {1} ? J’ai repris des deux.": "{0} oder {1}? Ich hatte von beidem Nachschlag.",
   "{0}, c’est mon plat du jour !": "{0} ist mein Tagesgericht!",
   "Écrits": "Geschrieben",
+  "Claude n’a pas repris": "Claude hat nicht weitergemacht",
+  "Conversations bloquées : {0}. Ouvre Claude : il faut peut-être te reconnecter.": "Blockierte Gespräche: {0}. Öffne Claude: Vielleicht musst du dich neu anmelden.",
+  "Le Mac n’attend pas la réinitialisation.": "Der Mac wartet nicht auf das Zurücksetzen.",
+  "Reprise attendue à {0}": "Geht voraussichtlich um {0} weiter",
+  "Reste éveillé, puis t’alerte si ça bloque.": "Bleibt wach und meldet sich, wenn es hakt.",
+  "Reprise après la limite": "Weiter nach dem Limit",
 ]

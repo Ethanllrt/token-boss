@@ -572,4 +572,10 @@ let textesEn: [String: String] = [
   "{0} ou {1} ? J’ai repris des deux.": "{0} or {1}? I had seconds of both.",
   "{0}, c’est mon plat du jour !": "{0} is my dish of the day!",
   "Écrits": "Written",
+  "Claude n’a pas repris": "Claude didn’t resume",
+  "Conversations bloquées : {0}. Ouvre Claude : il faut peut-être te reconnecter.": "Stuck conversations: {0}. Open Claude: you may need to sign in again.",
+  "Le Mac n’attend pas la réinitialisation.": "The Mac doesn’t wait for the reset.",
+  "Reprise attendue à {0}": "Expected to resume at {0}",
+  "Reste éveillé, puis t’alerte si ça bloque.": "Stays awake, then alerts you if it’s stuck.",
+  "Reprise après la limite": "Resume after the limit",
 ]

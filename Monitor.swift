@@ -142,8 +142,8 @@ var logLatency = 5.0
 final class ClaudeMonitor {
   enum State { case idle, working, waiting, done }
   // What the logs say at one moment. `command`: something Claude started still runs after its answer.
-  struct Look { var turns = [Turn](), asks = false, command = false, prompt: Date? }
-  private struct Session { var turn: Turn, asks: Bool, prompt: Date?, offset: UInt64 }
+  struct Look { var turns = [Turn](), asks = false, command = false, prompt: Date?, limits = [Date]() }
+  private struct Session { var turn: Turn, asks: Bool, prompt: Date?, limit: Date, offset: UInt64 }
   private(set) var state = State.idle
   private(set) var since = Date()
   private(set) var quietSince: Date?  // when Claude was first seen with nothing left to do
@@ -181,7 +181,7 @@ final class ClaudeMonitor {
       FSEventStreamStart(stream)
     }
     queue.async { [weak self] in
-      recentLogs(root, since: Date() - abandonedAfter).forEach { _ = self?.read($0) }
+      recentLogs(root, since: Date() - limitWindow).forEach { _ = self?.read($0) }
       DispatchQueue.main.async { self?.evaluate() }
     }
   }
@@ -224,7 +224,7 @@ final class ClaudeMonitor {
       }
       var prompt = promptTime(text) ?? old?.prompt
       if prompt == nil && old == nil && start > 0 && !turn.done { prompt = promptTime(tail(url, 1 << 23)) }
-      sessions[url.path] = Session(turn: turn, asks: asksUser(text), prompt: prompt, offset: next)
+      sessions[url.path] = Session(turn: turn, asks: asksUser(text), prompt: prompt, limit: limitReset(text) ?? old?.limit ?? .distantPast, offset: next)
       return true
     }
     if let old { sessions[url.path] = old }
@@ -246,6 +246,7 @@ final class ClaudeMonitor {
         if parts.count == 1, let idle = window.idleSince, idle > turn.at { turn.done = true }
       }
       seen.turns.append(turn)
+      if parts.count == 1 && s.limit > .distantPast { seen.limits.append(s.limit) }
       if s.asks && now.timeIntervalSince(turn.at) < abandonedAfter { seen.asks = true }
       if stillRunning(turn, now), let at = s.prompt { seen.prompt = min(at, seen.prompt ?? at) }
     }
@@ -268,6 +269,7 @@ final class ClaudeMonitor {
 
   func evaluate() { look { [weak self] in self?.apply($0) } }
   private func apply(_ seen: Look) {
+    b.limitsSeen(seen.limits)
     let running = seen.turns.contains { stillRunning($0, Date()) }
     if running || (seen.command && !seen.asks) {
       settle?.cancel()

@@ -103,9 +103,7 @@ extension Boss {
     awakeChoice = choice
     lowStop = nil
     if end != .distantFuture {
-      let timer = Timer(fire: end, interval: 0, repeats: false) { [weak self] _ in
-        self?.setAwake(nil)
-      }
+      let timer = Timer(fire: end, interval: 0, repeats: false) { [weak self] _ in self?.timeUp() }
       awakeTimer = timer
       RunLoop.main.add(timer, forMode: .common)
     }
@@ -117,6 +115,11 @@ extension Boss {
     watchClaude()
     refreshAwake()
     powerChanged()
+  }
+  // The chosen time is over, but Claude starts again soon: stay up, then sleep once it is done.
+  func timeUp() {
+    let on = resumeAt != nil && sleepWhenDone
+    setAwake(on ? .distantFuture : nil, choice: on ? 6 : nil)
   }
   var batteryLow: Bool { readBattery().map { !$0.plugged && $0.percent <= batteryFloor } ?? false }
   // macOS says when the charge changes: listened to only while this app keeps the Mac awake.

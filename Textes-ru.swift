@@ -572,4 +572,10 @@ let textesRu: [String: String] = [
   "{0} ou {1} ? J’ai repris des deux.": "{0} или {1}? Мне добавки и того и другого.",
   "{0}, c’est mon plat du jour !": "{0}: моё блюдо дня!",
   "Écrits": "Написано",
+  "Claude n’a pas repris": "Claude не продолжил",
+  "Conversations bloquées : {0}. Ouvre Claude : il faut peut-être te reconnecter.": "Застрявших разговоров: {0}. Открой Claude: возможно, нужно снова войти.",
+  "Le Mac n’attend pas la réinitialisation.": "Mac не ждёт сброса лимита.",
+  "Reprise attendue à {0}": "Продолжение ожидается в {0}",
+  "Reste éveillé, puis t’alerte si ça bloque.": "Не спит и предупредит, если застрянет.",
+  "Reprise après la limite": "Продолжить после лимита",
 ]

@@ -536,4 +536,10 @@ let textesZh: [String: String] = [
   "{0} ou {1} ? J’ai repris des deux.": "{0} 还是 {1}？两样我都又添了一份。",
   "{0}, c’est mon plat du jour !": "{0} 是我的今日特餐！",
   "Écrits": "已写",
+  "Claude n’a pas repris": "Claude 没有恢复工作",
+  "Conversations bloquées : {0}. Ouvre Claude : il faut peut-être te reconnecter.": "卡住的对话：{0}。打开 Claude，可能需要重新登录。",
+  "Le Mac n’attend pas la réinitialisation.": "Mac 不会等待额度重置。",
+  "Reprise attendue à {0}": "预计 {0} 恢复",
+  "Reste éveillé, puis t’alerte si ça bloque.": "保持唤醒，卡住时提醒你。",
+  "Reprise après la limite": "额度重置后继续",
 ]

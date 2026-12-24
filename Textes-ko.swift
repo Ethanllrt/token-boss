@@ -544,4 +544,10 @@ let textesKo: [String: String] = [
   "{0} ou {1} ? J’ai repris des deux.": "{0} 아니면 {1}? 둘 다 한 그릇 더 먹었어.",
   "{0}, c’est mon plat du jour !": "{0}, 오늘의 특선 요리야!",
   "Écrits": "작성",
+  "Claude n’a pas repris": "Claude가 다시 시작하지 않았어요",
+  "Conversations bloquées : {0}. Ouvre Claude : il faut peut-être te reconnecter.": "멈춘 대화: {0}. Claude를 열어 보세요. 다시 로그인해야 할 수도 있어요.",
+  "Le Mac n’attend pas la réinitialisation.": "Mac이 초기화를 기다리지 않아요.",
+  "Reprise attendue à {0}": "{0}에 다시 시작 예정",
+  "Reste éveillé, puis t’alerte si ça bloque.": "깨어 있다가 멈추면 알려 줘요.",
+  "Reprise après la limite": "한도 이후 다시 시작",
 ]

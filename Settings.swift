@@ -240,7 +240,7 @@ extension Boss {
     } else {
       switch prefs.integer(forKey: "tab") {
       case 0: height = 620 - shift
-      case 1: height = 578
+      case 1: height = 620
       default: height = 620
       }
     }

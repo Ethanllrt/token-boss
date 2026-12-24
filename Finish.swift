@@ -165,7 +165,7 @@ extension Boss {
       self.lastCheck = now
       // Quiet for a while too: a command that ends often wakes Claude up again.
       let quiet = now.timeIntervalSince(self.monitor.quietSince ?? now) >= quietBeforeSleep * 0.8
-      if !self.claudeBusy && quiet && claudeFinished(seen.turns, armed: armed, sawBusy: self.sawBusy, now: now) {
+      if self.resumeAt == nil && !self.claudeBusy && quiet && claudeFinished(seen.turns, armed: armed, sawBusy: self.sawBusy, now: now) {
         self.setAwake(nil)
         self.finishedAt = now
         self.sleepIfAway()
@@ -197,7 +197,7 @@ extension Boss {
   // Timers stand still while the Mac sleeps: catch up as soon as it wakes.
   func woke() {
     wokeAt = Date()
-    if let end = awakeEnd, end <= wokeAt { setAwake(nil) }
+    if let end = awakeEnd, end <= wokeAt { timeUp() }
     monitor.evaluate()
     if claudeTimer != nil { checkClaude() }
   }

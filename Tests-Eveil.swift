@@ -138,6 +138,56 @@ func testEveil() {
   wait("veille pendant la question") { slept == 2 }
   print("Veille quand Claude a fini OK")
 
+  // The usage limit: up until the reset, then an alert only if a chat stayed silent.
+  let realGrace = resumeGrace, realStuck = announceStuck
+  var stuck = 0
+  (resumeGrace, announceStuck) = (0.5, { stuck = $0 })
+  defer { (resumeGrace, announceStuck) = (realGrace, realStuck) }
+  func blocked(_ after: Double) -> String {
+    logLine("assistant", over).replacingOccurrences(of: "{\"type\"", with:
+      "{\"error\":\"rate_limit\",\"quotaLimits\":{\"resetsAt\":\(Int((Date() + after).timeIntervalSince1970.rounded(.up)))},\"type\"")
+  }
+  let asleep = slept
+  assert(limitReset(working) == .distantPast && limitReset(logLine("user", "{\"content\":\"salut\"}")) == nil)
+  func hitLimit(_ after: Double) {
+    write("a.jsonl", working)
+    write("b.jsonl", working)
+    session("b", getpid(), "busy")
+    wait("travaille") { busy() }
+    b.choose(6)
+    wait("vu au travail") { b.sawBusy }
+    add("a.jsonl", logLine("assistant", over))
+    add("b.jsonl", blocked(after))
+    wait("limite vue") { b.resumeAt != nil }
+  }
+  write("vieux.jsonl", blocked(-3600))  // given up long ago: never counted
+  hitLimit(4)
+  spin(2.5)  // quiet for longer than it takes to sleep
+  assert(b.awakeEnd != nil && slept == asleep && stuck == 0)
+  b.awakeEnd = Date() - 1
+  b.woke()
+  assert(b.awakeEnd == .distantFuture)  // the chosen time ran out first
+  add("b.jsonl", logLine("user", "{\"content\":\"continue\"}"))  // sent again, never answered
+  wait("alerte") { stuck == 1 && b.resumeAt == nil }
+  b.setAwake(nil)
+  stuck = 0
+  hitLimit(3)
+  add("b.jsonl", working)
+  wait("reprise") { b.resumeAt == nil }
+  spin(3.5)
+  assert(stuck == 0 && b.awakeEnd != nil)
+  b.setAwake(nil)
+  add("b.jsonl", logLine("assistant", over))
+  b.limitsSeen([Date() + 3 * 86400])
+  assert(b.resumeAt == nil)  // the weekly limit
+  prefs.set(false, forKey: "resumeAfterLimit")
+  b.limitsSeen([Date() + 60])
+  assert(b.resumeAt == nil)
+  prefs.removeObject(forKey: "resumeAfterLimit")
+  wait("calme") { !busy() }
+  slept = 2
+  print("Reprise après la limite OK")
+
   // The Mac wakes after the hour that was asked.
   b.choose(2)
   b.awakeEnd = Date() - 5

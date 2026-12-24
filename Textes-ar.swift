@@ -567,4 +567,10 @@ let textesAr: [String: String] = [
   "{0} ou {1} ? J’ai repris des deux.": "{0} أم {1}؟ أخذت من الاثنين مرتين.",
   "{0}, c’est mon plat du jour !": "{0} هو طبق اليوم!",
   "Écrits": "المكتوب",
+  "Claude n’a pas repris": "لم يستأنف Claude",
+  "Conversations bloquées : {0}. Ouvre Claude : il faut peut-être te reconnecter.": "محادثات متوقفة: {0}. افتح Claude: ربما عليك تسجيل الدخول من جديد.",
+  "Le Mac n’attend pas la réinitialisation.": "لا ينتظر الـ Mac إعادة التعيين.",
+  "Reprise attendue à {0}": "الاستئناف المتوقع {0}",
+  "Reste éveillé, puis t’alerte si ça bloque.": "يبقى مستيقظًا وينبهك إذا توقف.",
+  "Reprise après la limite": "الاستئناف بعد الحد",
 ]

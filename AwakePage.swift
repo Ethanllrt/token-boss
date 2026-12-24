@@ -3,7 +3,7 @@ import Cocoa
 final class AwakePage: NSView {
   override var isFlipped: Bool { true }
   var chips = [Key](), alert: Key!
-  var forget: Key!, finish: Key!, master: Key!, lid: Key!, display: Key!, floor: Key!, until: Key!, confirm: Key!
+  var forget: Key!, finish: Key!, resume: Key!, master: Key!, lid: Key!, display: Key!, floor: Key!, until: Key!, confirm: Key!
   let picker = NSDatePicker(frame: NSRect(x: 112, y: 174, width: 90, height: 26))
 
   override init(frame: NSRect) {
@@ -44,24 +44,29 @@ final class AwakePage: NSView {
       b.watchClaude()
       self?.refresh()
     }
-    display = key("", 232, 281, 116, 28) {
+    resume = key("", 288, 250, 60, 30) { [weak self] in
+      prefs.set(!b.resumeAfterLimit, forKey: "resumeAfterLimit")
+      b.monitor.evaluate()
+      self?.refresh()
+    }
+    display = key("", 232, 323, 116, 28) {
       prefs.set(!prefs.bool(forKey: "keepDisplay"), forKey: "keepDisplay")
       // Re-create the assertion so the change applies to the running session.
       if b.awakeEnd != nil { b.setAwake(b.awakeEnd, choice: b.awakeChoice) }
       b.refreshAwake()
     }
-    floor = key("", 232, 317, 116, 28) {
+    floor = key("", 232, 359, 116, 28) {
       prefs.set([10: 20, 20: 30, 30: 50][b.batteryFloor] ?? 10, forKey: "batteryFloor")
       if b.lidOn { b.writeLidFlag() }
       b.refreshAwake()
     }
-    lid = key(L("OFF"), 288, 368, 60, 30) { b.toggleLidPreference() }
-    forget = key(L("Retirer"), 278, 402, 70, 28) { b.forgetLid() }
-    _ = key(L("Réglages Batterie"), 20, 482, 164, 32) {
+    lid = key(L("OFF"), 288, 410, 60, 30) { b.toggleLidPreference() }
+    forget = key(L("Retirer"), 278, 444, 70, 28) { b.forgetLid() }
+    _ = key(L("Réglages Batterie"), 20, 524, 164, 32) {
       NSWorkspace.shared.open(
         URL(string: "x-apple.systempreferences:com.apple.Battery-Settings.extension")!)
     }
-    _ = key(L("Quitter"), 192, 482, 168, 32) { NSApp.terminate(nil) }
+    _ = key(L("Quitter"), 192, 524, 168, 32) { NSApp.terminate(nil) }
   }
   required init?(coder: NSCoder) { fatalError() }
 
@@ -87,6 +92,9 @@ final class AwakePage: NSView {
     finish.active = b.sleepWhenDone
     finish.title = finish.active ? L("ON") : L("OFF")
     finish.needsDisplay = true
+    resume.active = b.resumeAfterLimit
+    resume.title = resume.active ? L("ON") : L("OFF")
+    resume.needsDisplay = true
     lid.title = !b.lidOn ? L("OFF") : sleepDisabled() ? L("ON") : "…"
     forget.isHidden = !b.lidAuthorized
     display.active = prefs.bool(forKey: "keepDisplay")
@@ -99,9 +107,9 @@ final class AwakePage: NSView {
   override func draw(_ rect: NSRect) {
     miroir = rtl ? 380 : nil
     defer { miroir = nil }
-    box(0, 0, 380, 530, 0x170e20, 0, 0.3)
+    box(0, 0, 380, 572, 0x170e20, 0, 0.3)
     label(L("GARDER ÉVEILLÉ"), 20, 16, 13, lime, true)
-    glass(16, 40, 348, 212)
+    glass(16, 40, 348, 254)
     var status = L("Le Mac suit ses règles normales")
     if let end = b.awakeEnd {
       status = end == .distantFuture ? (b.sleepWhenDone ? L("Éveillé jusqu’à la fin de Claude") : L("Éveillé sans limite")) : L("Éveillé jusqu’à {0}", heure(end))
@@ -112,23 +120,25 @@ final class AwakePage: NSView {
     }
     label(L("Veille quand Claude a fini"), 28, 209, 13, paper, false)
     label(b.claudeStatus, 28, 230, 11, b.claudeBusy ? gold : 0xbab6ce, false)
-    glass(16, 266, 348, 90)
-    label(L("Écran (capot ouvert)"), 28, 288, 12, paper, false)
-    label(L("Arrêt sur batterie à"), 28, 324, 12, paper, false)
-    glass(16, 364, 348, 70)
-    label(L("Continuer écran rabattu"), 28, 374, 13, paper, false)
-    label(L("S’active tout de suite (4 h si rien)."), 28, 396, 11, 0xbab6ce, false)
+    label(L("Reprise après la limite"), 28, 251, 13, paper, false)
+    label(b.resumeStatus, 28, 272, 11, b.resumeAt != nil ? gold : 0xbab6ce, false)
+    glass(16, 308, 348, 90)
+    label(L("Écran (capot ouvert)"), 28, 330, 12, paper, false)
+    label(L("Arrêt sur batterie à"), 28, 366, 12, paper, false)
+    glass(16, 406, 348, 70)
+    label(L("Continuer écran rabattu"), 28, 416, 13, paper, false)
+    label(L("S’active tout de suite (4 h si rien)."), 28, 438, 11, 0xbab6ce, false)
     label(
       b.lidAuthorized ? L("Sans mot de passe désormais.") : L("Mot de passe demandé une seule fois."), 28,
-      412, 11, 0xbab6ce, false)
+      454, 11, 0xbab6ce, false)
     if let power = battery() {
       label(
         power.plugged ? L("Batterie {0} %  ·  sur secteur", power.percent) : L("Batterie {0} %  ·  sur batterie", power.percent), 20,
-        444, 11, lime)
+        486, 11, lime)
     }
     label(
       sleepDisabled() ? L("Capot fermé : le Mac continue ✓") : L("Capot fermé : le Mac se met en veille"), 20,
-      461, 11, sleepDisabled() ? gold : 0xbab6ce)
+      503, 11, sleepDisabled() ? gold : 0xbab6ce)
   }
 }
 

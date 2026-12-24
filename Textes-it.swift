@@ -576,4 +576,10 @@ let textesIt: [String: String] = [
   "{0} ou {1} ? J’ai repris des deux.": "{0} o {1}? Ho fatto il bis di entrambi.",
   "{0}, c’est mon plat du jour !": "{0} è il mio piatto del giorno!",
   "Écrits": "Scritti",
+  "Claude n’a pas repris": "Claude non ha ripreso",
+  "Conversations bloquées : {0}. Ouvre Claude : il faut peut-être te reconnecter.": "Conversazioni bloccate: {0}. Apri Claude: forse devi accedere di nuovo.",
+  "Le Mac n’attend pas la réinitialisation.": "Il Mac non aspetta il ripristino.",
+  "Reprise attendue à {0}": "Ripresa prevista alle {0}",
+  "Reste éveillé, puis t’alerte si ça bloque.": "Resta sveglio e ti avvisa se si blocca.",
+  "Reprise après la limite": "Ripresa dopo il limite",
 ]

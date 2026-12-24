@@ -572,4 +572,10 @@ let textesHi: [String: String] = [
   "{0} ou {1} ? J’ai repris des deux.": "{0} या {1}? मैंने दोनों दोबारा लिए।",
   "{0}, c’est mon plat du jour !": "{0} मेरी आज की ख़ास डिश है!",
   "Écrits": "लिखे गए",
+  "Claude n’a pas repris": "Claude ने काम फिर शुरू नहीं किया",
+  "Conversations bloquées : {0}. Ouvre Claude : il faut peut-être te reconnecter.": "अटकी बातचीत: {0}। Claude खोलो: शायद फिर से साइन इन करना पड़े।",
+  "Le Mac n’attend pas la réinitialisation.": "Mac रीसेट का इंतज़ार नहीं करता।",
+  "Reprise attendue à {0}": "{0} पर फिर शुरू होने की उम्मीद",
+  "Reste éveillé, puis t’alerte si ça bloque.": "जागा रहता है, अटके तो बताता है।",
+  "Reprise après la limite": "लिमिट के बाद फिर शुरू",
 ]

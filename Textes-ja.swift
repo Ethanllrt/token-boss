@@ -540,4 +540,10 @@ let textesJa: [String: String] = [
   "{0} ou {1} ? J’ai repris des deux.": "{0}か{1}？どっちもおかわりしたよ。",
   "{0}, c’est mon plat du jour !": "{0}が今日の日替わり！",
   "Écrits": "執筆",
+  "Claude n’a pas repris": "Claudeが再開していません",
+  "Conversations bloquées : {0}. Ouvre Claude : il faut peut-être te reconnecter.": "止まっている会話：{0}。Claudeを開いてください。再ログインが必要かもしれません。",
+  "Le Mac n’attend pas la réinitialisation.": "Macはリセットを待ちません。",
+  "Reprise attendue à {0}": "{0}に再開予定",
+  "Reste éveillé, puis t’alerte si ça bloque.": "起きたまま待ち、止まれば知らせます。",
+  "Reprise après la limite": "上限のあとに再開",
 ]
