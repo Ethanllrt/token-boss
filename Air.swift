@@ -237,6 +237,10 @@ extension Boss {
   }
   func trapSound() {
     guard sound else { return }
+    // A trappe.wav next to perso.json replaces it, on this Mac only (its slam belongs at Trappe.slam).
+    if sons["trappe"] == nil, !testing {
+      sons["trappe"] = try? AVAudioPlayer(contentsOf: persoFile.deletingLastPathComponent().appendingPathComponent("trappe.wav"))
+    }
     if sons["trappe"] == nil { sons["trappe"] = try? AVAudioPlayer(data: Trappe.sound) }
     let player = sons["trappe"]
     player?.currentTime = 0
