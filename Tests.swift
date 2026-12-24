@@ -29,6 +29,7 @@ let testParts: [(name: String, run: () -> Void)] = [
   ("base", testBase), ("veille", { testClaudeFinished(); testSleepEndToEnd() }), ("suivi", testMonitor),
   ("maj", testUpdate), ("accueil", testAccueil), ("langues", testLangues), ("ecrans", testEcrans), ("objets", testObjets),
   ("persos", testPersos), ("classement", testClassement), ("danses", testDanses),
+  ("tokens", testTokens),
 ]
 func test() {
   if let part = testParts.first(where: { CommandLine.arguments.contains($0.name) }) { return part.run() }

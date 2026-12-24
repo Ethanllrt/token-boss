@@ -282,9 +282,30 @@ private func testEcransIci() {
   hiddenPlayers = []
   (b.scorePage.boards, b.scorePage.land) = ([:], nil)
   b.showTab(0)
-  b.details.rows = [("Token Boss", 1_234_567, 45_678, 0), ("site", 234_567, 5678, 0)]
+  let matin = Calendar.current.startOfDay(for: Date()) + 9 * 3600 + 720
+  var gros = ProjetJour(cle: "media", name: "MED-IA", sent: 2_203_534, written: 273_033, cached: 148_220_310)
+  gros.heures = [0, 0, 0, 0, 0, 0, 0, 0, 0, 120, 310, 540, 80, 0, 460, 690, 280, 150, 0, 0, 90, 220, 60, 0].map { $0 * 1000 }
+  gros.conversations = [("MED'IA · Chef de projet", 1_310_000), ("MED'IA · Veille IA et scripts de la semaine", 742_000), ("MED'IA · Voix locale gratuite", 410_567), (L("Conversation de {0}", heure(matin)), 14_000)]
+  gros.modeles = [("Opus 5.6", 2_106_567), ("Sonnet 5.6", 370_000)]
+  (gros.debut, gros.fin) = (matin, matin + 13.4 * 3600)
+  let autres = [("TokenBoss", 1_187_844, 112_111), ("Avatar 3D photoréaliste Blender", 612_737, 89_281), ("site", 98_000, 5678), ("Recette", 9000, 800)].map { nom, envoyes, ecrits in
+    ProjetJour(cle: nom, name: nom, sent: envoyes, written: ecrits, cached: 0, debut: matin, fin: matin + 5000)
+  }
   b.details.isHidden = false
+  b.details.rows = [gros] + autres
   examine("Details", b.details)
+  b.details.ouvrir("media")
+  examine("Details-projet", b.details)
+  // The whole page at once, to check what is further down.
+  examine("Details-projet-entier", b.details.detail.documentView!)
+  b.details.retour()
+  // Every sentence of Claude, in its bubble.
+  for facteur in [0.01, 0.1, 3] {
+    for seul in [true, false] {
+      b.details.rows = ([gros] + (seul ? [] : [gros])).map { var p = $0; p.sent = Int(Double(p.sent) * facteur); return p } + (seul ? [autres[4]] : autres)
+      examine("Details-phrase-\(facteur)-\(seul)", b.details)
+    }
+  }
   b.details.rows = []
   examine("Details-vide", b.details)
   b.details.isHidden = true
