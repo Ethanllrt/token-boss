@@ -56,6 +56,7 @@ extension Boss {
       (players + [panel]).forEach { $0.orderOut(nil) }
     }
     hint.display(show)
+    facteur.passe(show)
     animate()
   }
   func applyWindow(_ frame: NSRect, _ ai: Int) {

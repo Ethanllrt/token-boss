@@ -180,6 +180,7 @@ func testLettres() {
   facteur.vuePli.fin = now - 1
   facteur.redessiner()
   assert(facteur.enCours == nil && facteur.pli?.isVisible == false && facteur.lettre == nil)
+  testEnveloppe()
   reglagesLettre[0].choix()[0].1()  // off: nothing comes any more
   facteur.enCours = exemples[0].1
   b.update()
@@ -193,6 +194,73 @@ func testLettres() {
   assert(images.map { [$0.pixelsWide, $0.pixelsHigh] } == [[1080, 1080], [1080, 1920]])
   try? FileManager.default.removeItem(at: dossier)
   print("Lettres OK")
+}
+// An envelope on screen always has a letter in it, and any click on it opens that letter.
+func testEnveloppe() {
+  let f = facteur, vue = f.vuePli
+  func juste(_ etat: String) { assert((f.pli?.isVisible == true) == (f.enCours != nil), etat) }
+  func clic(_ x: Double, _ y: Double) -> Bool {
+    let p = vue.convert(NSPoint(x: x, y: y), to: nil)
+    guard f.pli!.contentView!.hitTest(vue.superview!.convert(p, from: nil)) === vue else { return false }
+    for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+      f.pli!.sendEvent(NSEvent.mouseEvent(with: type, location: p, modifierFlags: [], timestamp: 0, windowNumber: f.pli!.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!)
+    }
+    return true
+  }
+  // Ethan's dead envelope: macOS hid it with the characters, its time ran out, and it came back with them.
+  montrerLettre(lettreTest(20))
+  (b.players + [b.panel!]).forEach { $0.orderOut(nil) }
+  f.ignorer()
+  b.update()
+  juste("revenue sans lettre")
+  assert(clic(26, 40) && f.lettre != nil)
+  juste("après le clic")
+  // The same through another desktop or a minimised window.
+  montrerLettre(lettreTest(20))
+  b.setOnScreen(false)
+  assert(f.pli?.isVisible == false && f.pli?.parent == nil && f.depart?.isValid == false)
+  b.setOnScreen(true)
+  juste("retour à l’écran")
+  // Every corner of the envelope opens it, at every size, and nothing around it.
+  for taille in [0.5, 1, 1.6] {
+    b.setSize(taille)
+    for (x, y) in [(5.0, 25.0), (47, 25), (5, 55), (47, 55), (26, 40), (44, 15)] {
+      montrerLettre(lettreTest(20))
+      assert(f.pli!.frame.height * 32 / 60 >= 28 && !clic(2, 40) && !clic(26, 10) && !clic(26, 58))
+      assert(clic(x, y) && f.lettre?.isVisible == true && f.enCours == nil && f.pli?.isVisible == false, "\(x) \(y)")
+      assert(!prefs.bool(forKey: "lettre.nonLue"))
+    }
+  }
+  b.setSize(1)
+  // The mascot wakes up to hand it over, and it still opens while it is leaving.
+  montrerLettre(lettreTest(20))
+  let quand = b.when
+  (b.when, b.activity) = (now - 60, "")
+  assert(!b.asleep)
+  f.ignorer()
+  assert(b.asleep && clic(26, 40) && f.lettre != nil)
+  juste("cliquée en partant")
+  // Too late: it goes, the letter is unread in the settings, where reading it marks it.
+  montrerLettre(lettreTest(20))
+  f.ignorer()
+  f.vuePli.fin = now - 1
+  f.redessiner()
+  juste("ignorée")
+  assert(f.pli?.isVisible == false && reglagesLettre[1].valeur() == L("Lire") && !reglagesLettre[1].aide().isEmpty)
+  reglagesLettre[1].choix()[0].1()
+  assert(reglagesLettre[1].valeur() == L("Revoir") && f.lettre!.collectionBehavior.contains(.fullScreenAuxiliary))
+  // Against either edge of the window it stays whole.
+  let place = b.points[0]
+  montrerLettre(lettreTest(20))
+  for x in [0, b.area.width] {
+    b.move(0, NSPoint(x: x, y: place.y), true)
+    assert(f.pli!.frame.minX >= b.area.minX && f.pli!.frame.maxX <= b.area.maxX, "bord \(x)")
+  }
+  b.move(0, place, true)
+  f.enCours = nil
+  f.ranger()
+  f.fermer()
+  b.when = quand
 }
 func filmLettres(_ dossier: String) {
   func ecrire(_ rep: NSBitmapImageRep, _ nom: String) {
@@ -228,7 +296,10 @@ func filmLettres(_ dossier: String) {
       box(0, 0, 480, 320, 0x8fa3b8)
       let g = NSGraphicsContext.current!.cgContext
       g.scaleBy(x: 2, y: 2)
-      sprite(0, 0, NSPoint(x: 100, y: 100), true, .ground, now, 10, 0, false, false)
+      let tendue = i >= 9 && i < 75
+      sprite(0, 0, NSPoint(x: 100, y: 100), true, .ground, now, 10, 0, !tendue, false)
+      if !tendue { snore(127, 75) }
+      pli.survol = i >= 60
       sprite(1, 0, NSPoint(x: 190, y: 88), false, .ground, now, 10, 0, false, false, muted: false)
       (pli.debut, pli.fin) = (depart + 0.3, i < 75 ? nil : depart + 2.5)
       g.translateBy(x: 100 - 30 - 52 + 8, y: 100 - 38)

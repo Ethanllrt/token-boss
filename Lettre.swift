@@ -327,8 +327,10 @@ func instantPhoto(_ kind: Int) -> Double {
 
 // ——— The envelope next to the mascot, then the letter in the middle of the screen.
 private let petitPli = [
-  "###########", "#wwwwwwwww#", "##wwwwwww##", "#d#wwwww#d#", "#dd#rrr#dd#", "#ddd#r#ddd#", "#ddddddddd#", "###########",
+  "###########", "#wwwwwwwww#", "##wwwwwww##", "#d#wwwww#d#", "#dd#rrr#dd#", "#dddrrrddd#", "#ddddrdddd#", "###########",
 ]
+// "Open me": the small sign at the envelope's corner, half the size of its squares.
+private let appel = [" ##### ", "#yy#yy#", "#yy#yy#", "#yyyyy#", "#yy#yy#", "#yyyyy#", " ##### "]
 private let couleursPli: [Character: Int] = ["#": ink, "w": paper, "d": 0xe3d6ee, "r": 0xe26ad2]
 // The big envelope, 24 × 15 squares: its back with the flap (`rabat` 0 closed, 1 open), or its front pocket.
 private func grandPli(_ x: Double, _ y: Double, _ u: Double, rabat: Double, devant: Bool) {
@@ -361,10 +363,26 @@ private func grandPli(_ x: Double, _ y: Double, _ u: Double, rabat: Double, deva
 }
 
 final class VuePli: NSView {
+  static let pli = NSRect(x: 4, y: 24, width: 44, height: 32), signe = NSRect(x: 37, y: 13, width: 14, height: 14)
   var debut = 0.0, fin: Double?, ouvrir: () -> Void = {}
+  var survol = false { didSet { needsDisplay = true } }
   override var isFlipped: Bool { true }
+  // The whole envelope and its sign take the click, and nothing around them.
+  override func hitTest(_ point: NSPoint) -> NSView? {
+    let p = convert(point, from: superview)
+    return Self.pli.contains(p) || Self.signe.contains(p) ? self : nil
+  }
+  // The panel is never key: its cursor rectangles alone would not be enough.
+  override func updateTrackingAreas() {
+    super.updateTrackingAreas()
+    trackingAreas.forEach(removeTrackingArea)
+    addTrackingArea(NSTrackingArea(rect: Self.pli, options: [.mouseEnteredAndExited, .cursorUpdate, .activeAlways], owner: self))
+  }
+  override func mouseEntered(with event: NSEvent) { survol = true; NSCursor.pointingHand.set() }
+  override func mouseExited(with event: NSEvent) { survol = false; NSCursor.arrow.set() }
+  override func cursorUpdate(with event: NSEvent) { NSCursor.pointingHand.set() }
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-  override func resetCursorRects() { addCursorRect(bounds, cursor: .pointingHand) }
+  override func resetCursorRects() { addCursorRect(Self.pli, cursor: .pointingHand) }
   override func mouseUp(with event: NSEvent) { ouvrir() }
   override func isAccessibilityElement() -> Bool { true }
   override func accessibilityRole() -> NSAccessibility.Role? { .button }
@@ -378,7 +396,9 @@ final class VuePli: NSView {
     let secoue = effetsReduits || age < 1.1 || age > 1.7 ? 0 : sin((age - 1.1) / 0.6 * .pi * 4) * 4
     let montre = 1 - pow(1 - entre, 2)
     NSGraphicsContext.current!.cgContext.setAlpha(1 - sort)
-    pixel(petitPli, 4 + (secoue / 4).rounded() * 4, 24 + ((saut + (1 - montre) * 16 + sort * 16) / 4).rounded() * 4, 4, couleursPli)
+    let x = (secoue / 4).rounded() * 4, y = ((saut + (1 - montre) * 16 + sort * 16) / 4).rounded() * 4
+    pixel(petitPli, Self.pli.minX + x, Self.pli.minY + y, 4, survol ? couleursPli.merging(["#": 0xe26ad2]) { $1 } : couleursPli)
+    if sort == 0 { pixel(appel, Self.signe.minX + x, Self.signe.minY + y, 2, ["#": ink, "y": gold]) }
   }
 }
 
@@ -394,6 +414,9 @@ final class VueLettre: NSView {
   }
   required init?(coder: NSCoder) { fatalError() }
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+  override func isAccessibilityElement() -> Bool { true }
+  override func accessibilityRole() -> NSAccessibility.Role? { .group }
+  override func accessibilityLabel() -> String? { [message.titre, message.texte, message.postScriptum].joined(separator: "\n") }
   // A click on the picture makes them dance again.
   override func mouseUp(with event: NSEvent) {
     let p = convert(event.locationInWindow, from: nil)
@@ -492,53 +515,78 @@ final class Facteur {
     default: prefs.set(currentWeek(), forKey: "lettre.semaine")
     }
     prefs.set(try? JSONEncoder().encode(m), forKey: "lettre.derniere")
+    prefs.set(true, forKey: "lettre.nonLue")
     enCours = m
     tendre()
   }
   var derniere: Courrier? { prefs.data(forKey: "lettre.derniere").flatMap { try? JSONDecoder().decode(Courrier.self, from: $0) } }
 
-  // The envelope in the mascot's outer hand. It follows the mascot, being its child window.
+  // The envelope in the mascot's outer hand, only while a letter waits. It follows the mascot, being its child window.
+  var tendue: Bool { pli?.isVisible == true && vuePli.fin == nil }  // keeps the mascot awake
   func tendre() {
     guard enCours != nil, pli?.isVisible != true, let porteur = b.players.first, porteur.isVisible else { return }
     let p = pli ?? Hint.window(vuePli, false)
-    pli = p
-    vuePli.ouvrir = { [weak self] in self?.ouvrir() }
-    let gauche = b.points[0].x < b.points[1].x, s = zoom, w = 52 * s, h = 60 * s
-    p.setContentSize(NSSize(width: w, height: h))
-    vuePli.setBoundsSize(NSSize(width: 52, height: 60))
-    let main = porteur.frame.midX + (gauche ? -1 : 1) * 30 * s
-    p.setFrameOrigin(NSPoint(x: gauche ? main - w + 8 * s : main - 8 * s, y: porteur.frame.midY - playerPad / 2 * s - 22 * s))
-    (vuePli.debut, vuePli.fin) = (now + (testing ? 0 : 1.4), nil)  // once the mascot has landed
+    if pli == nil {
+      pli = p
+      vuePli.ouvrir = { [weak self] in self?.ouvrir() }
+      for nom in [NSWindow.didMoveNotification, NSWindow.didResizeNotification] {
+        NotificationCenter.default.addObserver(forName: nom, object: porteur, queue: nil) { [weak self] _ in self?.placer() }
+      }
+    }
+    (vuePli.debut, vuePli.fin, vuePli.survol) = (now + (testing ? 0 : 1.4), nil, false)  // once the mascot has landed
     porteur.addChildWindow(p, ordered: .above)
+    placer()
     p.orderFrontRegardless()
     animer()
+    b.animate()
     depart?.invalidate()
     depart = Timer.scheduledTimer(withTimeInterval: 45, repeats: false) { [weak self] _ in self?.ignorer() }
   }
-  // Nobody clicked: it leaves. The letter stays in the settings.
+  // Away from the other character, unless the edge of the window would cut it. Never too small to click.
+  func placer() {
+    guard let p = pli, let porteur = p.parent else { return }
+    let s = zoom, e = max(s, 0.9), w = 52 * e, h = 60 * e
+    func x(_ gauche: Bool) -> Double { porteur.frame.midX + (gauche ? -22 * s - w : 22 * s) }
+    var gauche = b.points[0].x < b.points[1].x
+    if x(gauche) < b.area.minX || x(gauche) + w > b.area.maxX { gauche.toggle() }
+    p.setFrame(NSRect(x: x(gauche), y: porteur.frame.midY - playerPad / 2 * s - 22 * s, width: w, height: h), display: false)
+    vuePli.setBoundsSize(NSSize(width: 52, height: 60))
+  }
+  // Nobody clicked: it leaves, still open to a click until it is gone. The letter waits in the settings, unread.
   func ignorer() {
-    enCours = nil
+    guard pli?.isVisible == true, !effetsReduits else { return partir() }
     vuePli.fin = now
     animer()
   }
+  func partir() {
+    if pli?.isVisible == true { enCours = nil }
+    ranger()
+    b.animate()  // back to sleep
+  }
+  // Off the screen with its mascot, or for good. Detached even when macOS has already hidden it with its parent:
+  // it would come back with it, a dead picture with no letter behind.
   func ranger() {
-    guard let p = pli, p.isVisible else { return }
     depart?.invalidate()
+    if vuePli.fin != nil { (enCours, vuePli.fin) = (nil, nil) }
+    guard let p = pli else { return }
     p.parent?.removeChildWindow(p)
     p.orderOut(nil)
   }
   func ouvrir() {
-    guard let m = enCours else { return }
-    enCours = nil
-    ranger()
+    guard let m = enCours ?? derniere else { return }
     montrer(m)
   }
   func montrer(_ m: Courrier) {
     fermer()
+    enCours = nil
+    ranger()
+    b.animate()
+    prefs.set(false, forKey: "lettre.nonLue")
     let vue = VueLettre(m), taille = vue.frame.size, ecran = b.selectedScreen.visibleFrame
     let f = FenetreLettre(contentRect: vue.bounds, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
     (f.isOpaque, f.backgroundColor, f.hasShadow, f.level, f.hidesOnDeactivate) = (false, .clear, false, .floating, false)
     f.isMovableByWindowBackground = true
+    f.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]  // or it would open behind a full-screen AI
     // A long letter on a small screen is shown smaller rather than cut.
     let s = min(1, ecran.height / taille.height)
     f.setContentSize(NSSize(width: taille.width * s, height: taille.height * s))
@@ -553,6 +601,7 @@ final class Facteur {
       popMenu(self.partages(m), current: "", under: partager)
     }
     let fin = Key(L("Fermer"), 244, y, 196, 36) { [weak self] in self?.fermer() }
+    fin.keyEquivalent = "\r"
     for (touche, couleur) in [(partager, lime), (fin, paper)] {
       (touche.active, touche.accent) = (true, couleur)
       touche.isHidden = !effetsReduits
@@ -609,7 +658,7 @@ final class Facteur {
     if pli?.isVisible == true {
       vuePli.needsDisplay = true
       if let fin = vuePli.fin {
-        if now - fin > 0.35 { ranger() } else { bouge = true }
+        if now - fin > 0.35 { partir() } else { bouge = true }
       } else if now - vuePli.debut < 1.8 { bouge = true }
     }
     if let vue = lettre?.contentView as? VueLettre {
@@ -647,10 +696,10 @@ var reglagesLettre: [Reglage] {
       choix: { [("", { prefs.set(!prefs.bool(forKey: "sansLettre"), forKey: "sansLettre"); b.update() })] },
       aide: { L("Une enveloppe par semaine, à côté de ton IA. Elle ne s’ouvre que si tu cliques.") }),
   ] + (facteur.derniere == nil ? [] : [
-    Reglage(section: section, titre: L("Revoir la dernière lettre"), choix: { [("", {
+    Reglage(section: section, titre: L("Dernière lettre"), valeur: { prefs.bool(forKey: "lettre.nonLue") ? L("Lire") : L("Revoir") }, choix: { [("", {
       guard let m = facteur.derniere else { return }
       b.pop.performClose(nil)
       facteur.montrer(m)
-    })] }),
+    })] }, aide: { prefs.bool(forKey: "lettre.nonLue") ? L("Non lue. Elle t’attend ici.") : "" }),
   ])
 }
