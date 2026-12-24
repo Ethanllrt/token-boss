@@ -29,6 +29,15 @@ func glass(_ x: Double, _ y: Double, _ w: Double, _ h: Double, _ r: Double = 12,
   NSBezierPath(roundedRect: NSRect(x: x + 0.5, y: y + 0.5, width: w - 1, height: h - 1), xRadius: r, yRadius: r).stroke()
 }
 var surTexte: ((String, NSRect) -> Void)?  // the tests listen here to find texts that are cut or overlap
+// Fonts are kept for good: macOS 26 crashes sooner or later, while measuring a text, when each one gets a new font.
+private var polices = [String: NSFont]()
+func police(_ size: Double, _ poids: NSFont.Weight = .heavy, mono: Bool = false) -> NSFont {
+  let cle = "\(size) \(poids.rawValue) \(mono)"
+  if let font = polices[cle] { return font }
+  let font: NSFont = mono ? .monospacedSystemFont(ofSize: size, weight: poids) : .systemFont(ofSize: size, weight: poids)
+  polices[cle] = font
+  return font
+}
 func label(
   _ str: String, _ x: Double, _ y: Double, _ size: Double, _ color: Int, _ mono: Bool = true,
   _ centered: Bool = false
@@ -38,8 +47,7 @@ func label(
   let attrs: [NSAttributedString.Key: Any] = [
     .paragraphStyle: sens,
     .font: mono && !arabe  // there is no fixed-width Arabic: its letters come out stretched
-      ? NSFont.monospacedSystemFont(ofSize: size, weight: .bold)
-      : NSFont.systemFont(ofSize: size, weight: .heavy), .foregroundColor: c(color),
+      ? police(size, .bold, mono: true) : police(size), .foregroundColor: c(color),
   ]
   let s = NSAttributedString(string: str, attributes: attrs)
   let w = s.size().width, left = x - (centered ? w / 2 : 0)

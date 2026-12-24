@@ -129,7 +129,7 @@ let carteLargeur = 400.0
 private func bloc(_ texte: String, _ taille: Double, _ poids: NSFont.Weight, _ couleur: Int, _ alignement: NSTextAlignment = .center) -> NSAttributedString {
   let style = NSMutableParagraphStyle()
   (style.alignment, style.lineSpacing) = (alignement, taille < 20 ? 3 : 0)
-  return NSAttributedString(string: texte, attributes: [.font: NSFont.systemFont(ofSize: taille, weight: poids), .foregroundColor: c(couleur), .paragraphStyle: style])
+  return NSAttributedString(string: texte, attributes: [.font: police(taille, poids), .foregroundColor: c(couleur), .paragraphStyle: style])
 }
 private func hauteur(_ s: NSAttributedString, _ largeur: Double) -> Double {
   s.length == 0 ? 0 : ceil(s.boundingRect(with: NSSize(width: largeur, height: 2000), options: [.usesLineFragmentOrigin]).height)

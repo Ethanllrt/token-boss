@@ -169,7 +169,7 @@ func impact(
   let high = Double((combo * 5) % 4)
   let pop = 1 + max(0, 0.14 - age) * 6
   let fade = min(1, (1.05 - age) / 0.15)
-  let half = pop * (NSAttributedString(string: text, attributes: [.font: NSFont.systemFont(ofSize: 22, weight: .heavy)]).size().width / 2 + 12)
+  let half = pop * (NSAttributedString(string: text, attributes: [.font: police(22)]).size().width / 2 + 12)
   let g = NSGraphicsContext.current!.cgContext
   g.saveGState()
   g.setAlpha(max(0, fade))

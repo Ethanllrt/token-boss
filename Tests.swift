@@ -95,6 +95,7 @@ func measureIdle() {
 }
 
 func testBase() {
+  assert(police(12) === police(12) && police(12) != police(12, .bold, mono: true))
   let d = Detector()
   assert(!d.check(0.03, 0.01, 0, 0.14))
   assert(d.check(0.65, 0.15, 1, 0.14))

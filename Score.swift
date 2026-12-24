@@ -555,7 +555,7 @@ final class ScorePage: NSView {
 // The size at which a text holds in `width`, cut short if even small letters do not.
 func fit(_ text: String, _ size: Double, _ width: Double, _ mono: Bool) -> (text: String, size: Double) {
   func wide(_ s: String, _ size: Double) -> Double {
-    let font: NSFont = mono ? .monospacedSystemFont(ofSize: size, weight: .bold) : .systemFont(ofSize: size, weight: .heavy)
+    let font = mono ? police(size, .bold, mono: true) : police(size)
     return (s as NSString).size(withAttributes: [.font: font]).width
   }
   var size = size, cut = text

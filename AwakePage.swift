@@ -139,7 +139,7 @@ final class TabKey: Key {
   override func draw(_ rect: NSRect) {
     if active { box(0, 0, bounds.width, bounds.height, lime, 8) } else { glass(0, 0, bounds.width, bounds.height, 8, 0.11) }
     let color = active ? ink : paper
-    let text = (title as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 12, weight: .heavy)]).width
+    let text = (title as NSString).size(withAttributes: [.font: police(12)]).width
     // Without a title the icon sits alone in the middle.
     let width = Double(icon.first?.count ?? 9) * 2
     let x = bounds.midX - (title.isEmpty ? width / 2 : (text + 24) / 2)

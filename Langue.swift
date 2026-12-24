@@ -44,7 +44,7 @@ func L(_ fr: String, _ v: CustomStringConvertible...) -> String {
 // How wide label() draws a text: Japanese letters are twice as wide as ours, so counting them is not enough.
 func largeur(_ text: String, _ size: Double, mono: Bool = false) -> Double {
   let mono = mono && !(rtl && text.contains { "\u{600}"..."\u{6ff}" ~= $0 })
-  let font = mono ? NSFont.monospacedSystemFont(ofSize: size, weight: .bold) : NSFont.systemFont(ofSize: size, weight: .heavy)
+  let font = mono ? police(size, .bold, mono: true) : police(size)
   return ceil((text as NSString).size(withAttributes: [.font: font]).width)
 }
 // The time as people write it: 15:45, 3:45 PM. The Mac's own habits win when it speaks the same language.

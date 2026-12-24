@@ -15,10 +15,10 @@ final class HintView: NSView {
       (pair.0 as NSString).draw(
         at: NSPoint(x: pair.1, y: 2),
         withAttributes: [
-          .font: NSFont.systemFont(ofSize: 8.5, weight: i == 0 ? .medium : .regular),
+          .font: police(8.5, i == 0 ? .medium : .regular),
           .foregroundColor: c(color),
         ])
-      surTexte?(pair.0, NSRect(x: pair.1, y: 2, width: (pair.0 as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 8.5)]).width, height: 11))
+      surTexte?(pair.0, NSRect(x: pair.1, y: 2, width: (pair.0 as NSString).size(withAttributes: [.font: police(8.5, .regular)]).width, height: 11))
     }
   }
 }

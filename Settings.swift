@@ -167,7 +167,7 @@ final class SettingsPage: NSView {
       if !value.isEmpty {
         let several = r.choix().count > 1
         key.title = value + (several ? "  ▾" : "")
-        let width = max(64, min(180, ceil((key.title as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 12, weight: .heavy)]).width) + 24))
+        let width = max(64, min(180, ceil((key.title as NSString).size(withAttributes: [.font: police(12)]).width) + 24))
         key.frame = NSRect(x: rtl ? 12 : 336 - width, y: key.frame.minY, width: width, height: 28)
         key.setAccessibilityLabel(r.titre + ", " + value)
         key.active = value == L("ON")
