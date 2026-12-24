@@ -100,17 +100,51 @@ func testPlusieurs() {
   assert(amas(envois(claps.reversed(), 0, objets), 20, 8).map(\.graine) == pile.map(\.graine))  // whatever the order they came in
 }
 func testGrille() {
-  let grid = GrilleLancers(), boxes = grid.subviews.compactMap { $0 as? GrilleLancers.Case }
-  assert(boxes.count == lancers.count && lancers.allSatisfy { lancerDuPays("FR") != $0.id || $0.id == "baguette" } && lancerDuPays(nil) == nil)
-  for (cell, objet) in zip(boxes, lancers) {
+  assert(troisLancers("FR", "pizza") == ["baguette", "pizza", "neige"] && troisLancers(nil, "neige") == ["pizza", "neige", "fouet"])
+  assert(troisLancers("IT", "pizza") == ["pizza", "neige", "fouet"] && troisLancers("CA", "pizza") == ["neige", "pizza", "fouet"])
+  assert(troisLancers("FR", "fouet") == ["fouet", "baguette", "pizza"] && lancerDuPays(nil) == nil)
+  let grid = GrilleLancers()
+  var boxes: [GrilleLancers.Case] { grid.subviews.compactMap { $0 as? GrilleLancers.Case } }
+  assert(boxes.count == 3 && grid.subviews.contains(grid.plus))
+  // The stage itself answers.
+  grid.essai.performClick(nil)
+  assert(grid.essais.last?.objet == monLancer.id)
+  grid.plus.performClick(nil)
+  assert(boxes.count == lancers.count && Set(boxes.map(\.objet.id)) == Set(lancers.map(\.id)))
+  for cell in boxes {
     cell.performClick(nil)
-    assert(monLancer.id == objet.id && grid.essais.last?.objet == objet.id)
+    assert(monLancer.id == cell.objet.id && grid.essais.last?.objet == cell.objet.id)
   }
+  // Folded again, the one just taken is still on show, in front.
+  grid.plus.performClick(nil)
+  assert(boxes.count == 3 && boxes[0].objet.id == monLancer.id)
+  // Page hidden: folded, clean, nothing left running.
+  let page = NSView(frame: grid.frame)
+  page.addSubview(grid)
+  grid.plus.performClick(nil)
+  page.isHidden = true
+  assert(!grid.deplie && grid.essais.isEmpty && grid.tas.vide && grid.timer == nil)
+  page.isHidden = false
+  grid.disposer()
+  // In the settings themselves, "⋯" makes the card grow and the lines below move down.
+  let settings = SettingsPage(frame: NSRect(x: 0, y: 0, width: 380, height: 610)), shown = GrilleLancers.page
+  shown.deplie = false
+  settings.rebuild()
+  let short = settings.scroll.documentView!.frame.height
+  shown.plus.performClick(nil)
+  assert(shown.deplie && shown.isDescendant(of: settings) && settings.scroll.documentView!.frame.height == short + 3 * 80)
+  shown.plus.performClick(nil)
+  assert(!shown.deplie && settings.scroll.documentView!.frame.height == short)
   monPays = "FR"
-  boxes[2].performClick(nil)
+  grid.disposer()
+  boxes[1].performClick(nil)
   let rep = grid.bitmapImageRepForCachingDisplay(in: grid.bounds)!
   grid.cacheDisplay(in: grid.bounds, to: rep)
   try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: "Objets.png"))
+  grid.plus.performClick(nil)
+  let tout = grid.bitmapImageRepForCachingDisplay(in: grid.bounds)!
+  grid.cacheDisplay(in: grid.bounds, to: tout)
+  try! tout.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: "Objets-tous.png"))
   prefs.removeObject(forKey: "pays")
   prefs.removeObject(forKey: "lancer")
   frozen = now
