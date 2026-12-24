@@ -12,12 +12,14 @@ let lidWatch = """
   trap off EXIT
   trap exit HUP INT TERM
   sleepoff 1 || exit 3
+  n=0
   while kill -0 $1 2>/dev/null && [ -e $f ]; do
   read e m < $f
   [ $(date +%s) -lt ${e:-0} ] || break
-  if pmset -g batt | grep -q discharging; then
+  if [ $((n % 12)) = 0 ] && pmset -g batt | grep -q discharging; then
   [ $(pmset -g batt | grep -oE [0-9]+% | head -1 | tr -d %) -le ${m:-20} ] && break
   fi
+  n=$((n + 1))
   sleep 5
   done
   """
@@ -44,6 +46,19 @@ func battery() -> (percent: Int, plugged: Bool)? {
   else { return nil }
   return (level, d[kIOPSPowerSourceStateKey] as? String == kIOPSACPowerValue)
 }
+
+var readBattery: () -> (percent: Int, plugged: Bool)? = testing ? { nil } : battery
+var lowStop: Int?  // the charge at which the battery stopped the last session
+private var powerSource: CFRunLoopSource?
+private var lidWatcher: Process?
+var lidScript = lidWatch  // the tests use a fake pmset
+var restoreSleep: () -> Void = {
+  let p = Process()
+  p.executableURL = URL(fileURLWithPath: "/usr/bin/sudo")
+  p.arguments = ["-n", "/usr/bin/pmset", "-a", "disablesleep", "0"]
+  try? p.run()
+}
+var sleepIsOff: () -> Bool = sleepDisabled
 
 // What macOS really does right now, not what was asked.
 func sleepDisabled() -> Bool {
@@ -86,6 +101,7 @@ extension Boss {
     else { return }
     awakeEnd = end
     awakeChoice = choice
+    lowStop = nil
     if end != .distantFuture {
       let timer = Timer(fire: end, interval: 0, repeats: false) { [weak self] _ in
         self?.setAwake(nil)
@@ -100,6 +116,30 @@ extension Boss {
     }
     watchClaude()
     refreshAwake()
+    powerChanged()
+  }
+  var batteryLow: Bool { readBattery().map { !$0.plugged && $0.percent <= batteryFloor } ?? false }
+  // macOS says when the charge changes: listened to only while this app keeps the Mac awake.
+  func watchPower() {
+    let wanted = awakeAssertion != 0 || workAssertion != 0
+    if wanted && powerSource == nil {
+      powerSource = IOPSNotificationCreateRunLoopSource({ _ in b.powerChanged() }, nil)?.takeRetainedValue()
+      if let powerSource { CFRunLoopAddSource(CFRunLoopGetMain(), powerSource, .commonModes) }
+    } else if !wanted, let source = powerSource {
+      CFRunLoopSourceInvalidate(source)
+      powerSource = nil
+    }
+  }
+  func powerChanged() {
+    guard batteryLow, let level = readBattery()?.percent else { return }
+    if awakeEnd != nil {
+      note("batterie à \(level) % : veille normale rétablie")
+      setAwake(nil)
+      lowStop = level
+      refreshAwake()
+    } else {
+      holdWhileWorking()
+    }
   }
   // Clicking the running duration again stops, like the chips it is modelled on.
   func choose(_ i: Int) {
@@ -165,18 +205,37 @@ extension Boss {
     // A new name each time, so a watchdog that is still stopping cannot remove the new flag.
     lidFlag = NSTemporaryDirectory() + "tokenboss.lid.\(UUID().uuidString)"
     writeLidFlag()
+    // The previous one needs a few seconds to stop, and switches sleep back on as it leaves: wait for it.
+    if lidWatcher != nil { return }
     let watch = Process()
     watch.executableURL = URL(fileURLWithPath: "/bin/sh")
     let pid = ProcessInfo.processInfo.processIdentifier
-    watch.arguments = ["-c", lidWatch, "tokenboss-lid", "\(pid)", lidFlag]
+    watch.arguments = ["-c", lidScript, "tokenboss-lid", "\(pid)", lidFlag]
     watch.terminationHandler = { [weak self] done in
       DispatchQueue.main.async {
-        if done.terminationStatus == 3 { prefs.set(false, forKey: "lidMode") }
+        lidWatcher = nil
+        prefs.removeObject(forKey: "lidArmed")
+        if done.terminationStatus == 3 {
+          prefs.set(false, forKey: "lidMode")
+          self?.stopLid()
+        } else if self?.lidOn == true {
+          self?.watchLid()
+        }
         self?.refreshAwake()
       }
     }
-    do { try watch.run() } catch { stopLid() }
+    prefs.set(true, forKey: "lidArmed")
+    lidWatcher = watch
+    do { try watch.run() } catch {
+      lidWatcher = nil
+      stopLid()
+    }
     DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.refreshAwake() }
+  }
+  // A power cut can leave the Mac unable to sleep: put it back at the next start.
+  func repairSleep() {
+    if prefs.bool(forKey: "lidArmed") && sleepIsOff() && lidAuthorized { restoreSleep() }
+    prefs.removeObject(forKey: "lidArmed")
   }
   func forgetLid() {
     prefs.set(false, forKey: "lidMode")

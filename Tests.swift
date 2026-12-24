@@ -26,7 +26,7 @@ func assert(_ ok: @autoclosure () -> Bool, _ message: @autoclosure () -> String 
 
 // Each part is a process of its own, all started together by `--test`; `--test objets` runs just one.
 let testParts: [(name: String, run: () -> Void)] = [
-  ("base", testBase), ("veille", { testClaudeFinished(); testSleepEndToEnd() }), ("suivi", testMonitor),
+  ("base", testBase), ("veille", { testClaudeFinished(); testSleepEndToEnd() }), ("suivi", testMonitor), ("eveil", testEveil),
   ("maj", testUpdate), ("accueil", testAccueil), ("langues", testLangues), ("ecrans", testEcrans), ("objets", testObjets),
   ("persos", testPersos), ("classement", testClassement), ("danses", testDanses),
 ]
@@ -982,7 +982,12 @@ func testClaudeFinished() {
   // A very long last line (a screenshot) must still be read.
   let huge = line("user", 10, "{\"content\":\"\(String(repeating: "x", count: 600_000))\"}")
   try! (done + "\n" + huge).write(to: root.appendingPathComponent("b.jsonl"), atomically: true, encoding: .utf8)
-  let turns = claudeTurns(since: now - 3600, root: root)
+  let reader = ClaudeMonitor()
+  reader.start(root)
+  var turns = [Turn]()
+  reader.look { turns = $0.turns }
+  for _ in 0..<100 where turns.isEmpty { spin(0.1) }  // a busy Mac takes its time
+  reader.stop()
   assert(turns.count == 2 && turns.filter(\.done).count == 1)
   let armed = now - 900
   let finished: [Turn] = [(true, now - 400)]
@@ -1024,9 +1029,12 @@ func testSleepEndToEnd() {
   // First on this Mac's real sessions: Claude is running this very test, or was just now.
   checkEvery = 1
   putToSleep = {}
+  b.monitor.start()
   b.choose(2)
-  spin(2)
-  print("Sessions réelles : Claude travaille =", b.claudeBusy, "| commande en cours =", commandRunning())
+  let asked = Date()
+  for _ in 0..<200 where b.lastCheck == nil { spin(0.1) }
+  assert(b.lastCheck != nil)
+  print("Sessions réelles :", String(format: "%.1f s,", -asked.timeIntervalSinceNow), "Claude travaille =", b.claudeBusy, "| commande en cours =", commandRunning())
   b.setAwake(nil)
 
   var slept = 0, command = false, away = true
@@ -1036,6 +1044,9 @@ func testSleepEndToEnd() {
   commandRunning = { command }
   userAway = { away }
   putToSleep = { slept += 1 }
+  logLatency = 0.2
+  b.monitor.start(root)
+  defer { b.monitor.stop() }
   let file = root.appendingPathComponent("s.jsonl")
   func write(_ text: String) { try! text.write(to: file, atomically: true, encoding: .utf8) }
   let working = logLine("assistant", "{\"stop_reason\":\"tool_use\"}")
@@ -1048,7 +1059,7 @@ func testSleepEndToEnd() {
   spin(4)
   assert(b.awakeEnd != nil && slept == 0)  // reply over but a command still runs
   command = false
-  spin(2)
+  spin(4)  // quiet first: the end of a command often wakes Claude up
   assert(b.awakeEnd == nil && b.claudeTimer == nil && slept == 1 && b.finishedAt != nil)
   // Same ending with someone at the Mac: normal sleep rules return, nothing is forced.
   away = false

@@ -27,7 +27,8 @@ func testClassement() {
   func answer(_ rows: [String], _ total: Int, _ name: String = "Alex") -> String {
     "{\"total\":\(total),\"name\":\"\(name)\",\"rows\":[\(rows.joined(separator: ","))],\"countries\":[{\"code\":\"US\",\"players\":2100,\"whips\":9120344},{\"code\":\"FR\",\"players\":812,\"whips\":3480112},{\"code\":\"ZZ\",\"players\":1,\"whips\":2}]}"
   }
-  func shot(_ name: String) {
+  func shot(_ name: String, _ other: ScorePage? = nil) {
+    let page = other ?? page
     let away = page.isHidden
     page.isHidden = false
     defer { page.isHidden = away }
@@ -53,6 +54,33 @@ func testClassement() {
   assert(calls.suffix(2).map(\.name) == ["push_score", "board"] && calls.last?.body["p_owner"] as? String == page.owner)
   assert(page.standing.filter(\.mine).map(\.place) == [4812] && page.lower.map(\.place) == [4, 5, 4812])  // three Alex, one me
   assert(page.spots.count == 5 && page.spots.allSatisfy { !$0.rank.mine })
+  // Hide and report: only through the « ⋯ » buttons, big enough, named, never one over another.
+  let dots = page.more.filter { !$0.isHidden }
+  assert(page.subviews.allSatisfy { $0.frame.height >= 28 })
+  assert(dots.count == 5 && dots.allSatisfy { $0.frame.height >= 28 && $0.frame.width >= 28 && $0.accessibilityLabel()?.hasPrefix("Masquer ou signaler ") == true })
+  let controls = page.subviews.filter { !$0.isHidden }
+  for (i, one) in controls.enumerated() { assert(!controls[(i + 1)...].contains { $0.frame.insetBy(dx: 0.5, dy: 0.5).intersects(one.frame) }, "\(one)") }
+  let away = page.isHidden
+  page.isHidden = false
+  for point in [NSPoint(x: 190, y: 250), NSPoint(x: 75, y: 240), NSPoint(x: 190, y: 400)] {  // a character, a name, a row
+    assert(page.hitTest(page.convert(point, to: page.superview)) === page)
+  }
+  page.isHidden = away
+  // Out of sight: no dance, no request, and the clock that renews the page stops.
+  (watchInTests, renewEvery) = (true, 0.1)
+  page.isHidden = true
+  let asked = calls.count
+  page.dance()
+  page.ticker?.invalidate()
+  page.ticker = nil
+  page.refresh(look: false)  // a new score still reaches the others, once
+  assert(page.danceTimer == nil && page.ticker == nil && calls.count == asked + 1)
+  page.refresh()
+  let after = calls.count
+  spin(0.5)
+  assert(page.ticker == nil && calls.count == after, "\(calls.count - after)")
+  page.isHidden = away
+  (watchInTests, renewEvery) = (false, 30)
   frozen = 1e7
   page.emoteStart = -100
   shot("Classement-Monde")
@@ -65,6 +93,14 @@ func testClassement() {
   page.landChoices[1].1()
   assert(calls.map(\.name) == ["board"] && calls[0].body["p_country"] as? String == "FR" && page.lower.map(\.place) == [4, 398])
   shot("Classement-Pays")
+  // Mirrored in Arabic: the buttons stay beside their player, clear of the text.
+  langue = "ar"
+  let arab = ScorePage(frame: page.frame)
+  (arab.card, arab.land) = (page.card, "FR")
+  arab.refresh()
+  assert(arab.more.last { !$0.isHidden }!.frame.minX == 16 && arab.more[0].frame == page.more[0].frame)
+  shot("Classement-Arabe", arab)
+  langue = "fr"
   // An answer for a page already left does not land on the one being looked at.
   var late: ((Int, Data) -> Void)?
   boardCall = { _, _, done in late = done }

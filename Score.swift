@@ -151,22 +151,25 @@ struct Usurp {
 
 // How long the podium dances once the tab opens. The timer stops after it: no endless redraw (battery).
 let danceLength = 4.4
+let podiumFoot = 386.0  // the rows below are 28 high
+var renewEvery = 30.0
 final class ScorePage: NSView {
   override var isFlipped: Bool { true }
   var emoteStart = -100.0, danceVariant = 0, usurp: Usurp?, danceTimer: Timer?
   // The podium shows off when the tab opens, and a newcomer knocks the one he replaces off the stand.
   func opened() {
+    guard !effetsReduits else { return }
     emoteStart = now
     danceVariant = Int.random(in: 0..<6)
     dance()
   }
   func dance() {
-    guard !testing, danceTimer == nil else { return }
+    guard !testing || watchInTests, !isHidden, danceTimer == nil else { return }
     danceTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 30, repeats: true) { [weak self] timer in
       guard let self else { return timer.invalidate() }
       let end: Double = max(self.emoteStart + danceLength + 0.6, (self.usurp?.start ?? -100) + 2.8)  // + the last dancer's delay
       let over: Bool = now > end
-      if over || self.isHidden || self.window?.isVisible != true {
+      if over || !self.onScreen {
         timer.invalidate()
         self.danceTimer = nil
         if over { self.usurp = nil }
@@ -181,7 +184,7 @@ final class ScorePage: NSView {
     let key = "podiumIds." + view
     let old: [String] = prefs.stringArray(forKey: key) ?? []
     prefs.set(top, forKey: key)
-    guard old.count == 3 else { return }
+    guard old.count == 3, !effetsReduits else { return }
     for (place, name) in top.enumerated() where !old.contains(name) {
       usurp = Usurp(place: place, newcomer: name, fallen: old.first { !top.contains($0) }, start: now)
       dance()
@@ -198,16 +201,16 @@ final class ScorePage: NSView {
   var synced = Date.distantPast, pushPending = false, ticker: Timer?
   lazy var key = Key("", 16, 522, 348, 30) { [weak self] in self?.pressed() }
   lazy var bar = categories.enumerated().map { i, item in
-    Key(item.tab, 16 + i * 88, 466, 84, 30) { [weak self] in self?.pick(i) }
+    Key(item.tab, 16 + i * 88, 473, 84, 30) { [weak self] in self?.pick(i) }
   }
 
   lazy var spans = [L("Cette semaine"), L("Depuis toujours")].enumerated().map { i, title in
-    Key(title, 16 + i * 116, 88, 112, 24) { [weak self] in
+    Key(title, 16 + i * 116, 86, 112, 28) { [weak self] in
       self?.weekly = i == 0
       self?.turn()
     }
   }
-  lazy var landKey: Key = Key("", 248, 88, 116, 24) { [weak self] in
+  lazy var landKey: Key = Key("", 248, 86, 116, 28) { [weak self] in
     guard let self else { return }
     popMenu(self.landChoices, current: self.landTitle(self.land), under: self.landKey)
   }
@@ -251,7 +254,8 @@ final class ScorePage: NSView {
     Week(id: "", whips: prefs.integer(forKey: "scoreWhips"), whipped: prefs.integer(forKey: "scoreWhipped"),
       kind: prefs.integer(forKey: "scoreKind"), streak: prefs.integer(forKey: "best"))
   }
-  var onScreen: Bool { !isHidden && window?.isVisible == true }
+  var open: Bool { !isHidden && window?.isVisible == true }
+  var onScreen: Bool { open && b.settings?.isHidden != false }  // the settings cover it
   // My scores reach the others without my having to open this tab, at most every ten minutes.
   func syncQuietly() {
     if Date().timeIntervalSince(synced) > 600 { refresh(look: onScreen) }
@@ -291,8 +295,8 @@ final class ScorePage: NSView {
     landKey.active = land != nil
     landKey.needsDisplay = true
     key.needsDisplay = true
+    placeMore()
     needsDisplay = true
-    window?.invalidateCursorRects(for: self)
     podiumCheck()
   }
   func pick(_ i: Int) {
@@ -308,11 +312,16 @@ final class ScorePage: NSView {
   // While this tab is on screen it renews itself every 30 s.
   func refresh(look: Bool = true) {
     if key.superview == nil { ([key, landKey] + bar + spans).forEach(addSubview); retourner() }
-    if ticker == nil && !testing {
-      ticker = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
-        guard let self, self.onScreen else { return }
-        self.refresh()
+    if look && ticker == nil && (!testing || watchInTests) {
+      ticker = Timer.scheduledTimer(withTimeInterval: renewEvery, repeats: true) { [weak self] timer in
+        guard let self, self.open else {  // opening the page starts it again
+          timer.invalidate()
+          self?.ticker = nil
+          return
+        }
+        if self.onScreen { self.refresh() }
       }
+      ticker?.tolerance = renewEvery / 10
     }
     guard let pseudo, let drawing else { return look ? read() : () }
     synced = Date()
@@ -419,7 +428,7 @@ final class ScorePage: NSView {
     let usurper: Usurp? = (usurp.map { now - $0.start < 2.8 } ?? false) ? usurp : nil
     let g = NSGraphicsContext.current!.cgContext
     for (place, x, height) in [(1, 20.0, 84.0), (0, 135.0, 112.0), (2, 250.0, 68.0)] {
-      let top: Double = 396 - height
+      let top: Double = podiumFoot - height
       glass(x, top, 110, height, 8, place == 0 ? 0.14 : 0.07)
       label("\(place + 1)", x + 55, top + 3, 24, place == 0 ? gold : paper, false, true)
       guard place < all.count else { continue }
@@ -456,12 +465,11 @@ final class ScorePage: NSView {
         label(drapeau(pays), x + 22, top + 7, 14, paper, false, true)
       }
       label(tag.text, x + 55, top + 46, tag.size, shown.mine ? lime : paper, false, true)
-      if canReport(shown) { label("···", x + 97, top + 1, 12, 0xbab6ce, false, true) }
     }
     if let up = usurper {
       let u: Double = now - up.start
       let spot: Double = [20.0, 135.0, 250.0][min(2, max(0, up.place == 0 ? 1 : up.place == 1 ? 0 : 2))] + 55
-      let topY: Double = [396.0 - 112, 396.0 - 84, 396.0 - 68][min(2, up.place)]
+      let topY: Double = [podiumFoot - 112, podiumFoot - 84, podiumFoot - 68][min(2, up.place)]
       let winner: Rank? = ranks.first { $0.id == up.newcomer }
       let faceRect = NSRect(x: -73, y: -160, width: 146, height: 160)
       if u < 0.8 {
@@ -499,14 +507,14 @@ final class ScorePage: NSView {
     }
     if all.isEmpty { label(L("Personne pour l’instant."), 190, 180, 13, paper, false, true) }
     for (i, rank) in lower.enumerated() {
-      let line = fit("\(exact(rank.place)).  \(flagged(rank))  ·  \(exact(rank.score))" + (canReport(rank) ? "  ···" : ""), 11, 348, true)
-      label(line.text, 190, 408 + Double(i) * 17, line.size, rank.mine ? lime : 0xbab6ce, true, true)
+      let line = fit("\(exact(rank.place)).  \(flagged(rank))  ·  \(exact(rank.score))", 11, 272, true)
+      label(line.text, 190, podiumFoot + 8 + Double(i) * 28, line.size, rank.mine ? lime : 0xbab6ce, true, true)
     }
     if prefs.integer(forKey: "bossFights") > 0 {
       label(L("♥ {0}  ·  boss battus {1}/{2}", prefs.integer(forKey: "bond"), prefs.integer(forKey: "bossWins"), prefs.integer(forKey: "bossFights")), 190, 554, 10, 0xbab6ce, true, true)
     }
     let foot = fit(status, 11, 356, false)
-    label(foot.text, 190, 504, foot.size, refused ? 0xff679d : 0xbab6ce, false, true)
+    label(foot.text, 190, 505, foot.size, refused ? 0xff679d : 0xbab6ce, false, true)
   }
 
   // Places 4 to 6, and mine instead of the last one when I am further down.
@@ -518,22 +526,41 @@ final class ScorePage: NSView {
   func flagged(_ rank: Rank) -> String { rank.pays.map { drapeau($0) + " " + rank.pseudo } ?? rank.pseudo }
   func canReport(_ rank: Rank) -> Bool { !rank.mine && !rank.id.isEmpty }
 
-  // A click on someone else: report them, or stop seeing them.
+  // Report someone, or stop seeing them: only through their own « ⋯ » button, never by clicking on the character.
   var spots: [(area: NSRect, rank: Rank)] {
     let steps: [(x: Double, height: Double)] = [(135, 112), (20, 84), (250, 68)]
     let podium: [(NSRect, Rank)] = zip(steps, standing).map { step, rank in
-      (NSRect(x: step.x, y: 266 - step.height, width: 110, height: step.height + 130), rank)
+      (NSRect(x: step.x + 78, y: podiumFoot - step.height, width: 32, height: 28), rank)
     }
     let lines: [(NSRect, Rank)] = lower.enumerated().map { i, rank in
-      (NSRect(x: 16, y: 406 + Double(i) * 17, width: 348, height: 17), rank)
+      (NSRect(x: rtl ? 16 : 328, y: podiumFoot + 1 + Double(i) * 28, width: 36, height: 28), rank)
     }
     return (podium + lines).filter { canReport($0.1) }
   }
-  override func resetCursorRects() { spots.forEach { addCursorRect($0.area, cursor: .pointingHand) } }
-  override func mouseDown(with event: NSEvent) {
-    let at = convert(event.locationInWindow, from: nil)
-    guard let rank = spots.first(where: { $0.area.contains(at) })?.rank else { return super.mouseDown(with: event) }
-    choiceMenu(playerChoices(rank), current: "").popUp(positioning: nil, at: at, in: self)
+  var more = [Key]()
+  func placeMore() {
+    let wanted = spots
+    while more.count < wanted.count {
+      let i = more.count
+      let button = Key("⋯", 0, 0, 36, 28) { [weak self] in
+        guard let self, i < self.spots.count else { return }
+        popMenu(self.playerChoices(self.spots[i].rank), current: "", under: self.more[i])
+      }
+      more.append(button)
+      addSubview(button)
+    }
+    for (i, button) in more.enumerated() {
+      button.isHidden = i >= wanted.count
+      guard i < wanted.count else { continue }
+      button.frame = wanted[i].area
+      button.setAccessibilityLabel(L("Masquer ou signaler {0}", wanted[i].rank.pseudo))
+      button.toolTip = L("Masquer ou signaler {0}", wanted[i].rank.pseudo)
+    }
+    // The ranking is drawn, not made of labels: VoiceOver reads it here.
+    let rows = (standing.prefix(3) + lower).map { "\(exact($0.place)). \($0.pseudo), \(exact($0.score))" }
+    setAccessibilityElement(true)
+    setAccessibilityRole(.group)
+    setAccessibilityLabel(([categories[category].title] + rows).joined(separator: ". "))
   }
   func playerChoices(_ rank: Rank) -> [(String, () -> Void)] {
     let hidden = hiddenPlayers.contains(rank.id)
@@ -619,7 +646,7 @@ var reglagesClassement: [Reglage] {
       }),
     Reglage(section: section, titre: L("Joueurs masqués"), valeur: { exact(hiddenPlayers.count) },
       choix: { hiddenPlayers.isEmpty ? [] : [("", { hiddenPlayers = []; page.boards = [:] })] },
-      aide: { hiddenPlayers.isEmpty ? L("Clique sur un joueur du classement pour le masquer ou le signaler.") : L("Clique sur le nombre pour tous les réafficher.") }),
+      aide: { hiddenPlayers.isEmpty ? L("Au classement, le bouton ⋯ à côté d’un joueur sert à le masquer ou à le signaler.") : L("Clique sur le nombre pour tous les réafficher.") }),
   ]
 }
 var countryChoices: [(String, () -> Void)] {
