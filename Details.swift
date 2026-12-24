@@ -22,7 +22,10 @@ private func jauge(_ x: Double, _ y: Double, _ w: Double, _ share: Double, _ col
   let n = Int(w / 7), pleins = max(1, Int((Double(n) * share).rounded()))
   for i in 0..<n { box(x + Double(i) * 7, y, 5, 6, i < pleins ? color : sombre, 1) }
 }
-private func pourcent(_ share: Double) -> String { share > 0 && share < 0.01 ? "<1 %" : "\(Int((share * 100).rounded())) %" }
+private func pourcent(_ share: Double) -> String {
+  let texte = share > 0 && share < 0.01 ? "<1 %" : "\(Int((share * 100).rounded())) %"
+  return rtl ? "\u{200e}" + texte + "\u{200e}" : texte  // inside Arabic, "<1" would turn into "1>"
+}
 // "14 h", "2 PM": as people say it.
 private func heureRonde(_ h: Int) -> String {
   let f = DateFormatter()
@@ -77,7 +80,7 @@ private final class Vitrine: NSView {
     miroir = nil  // the characters never turn around
     let x = rtl ? 348 - milieu : milieu, kept = b.teams[0]
     b.teams[0] = Team()  // well fed, whatever happens in the game
-    let pieds = NSPoint(x: x, y: sol - Double(rangs) * 5 - 31)
+    let pieds = NSPoint(x: x, y: sol - (total == 0 ? 31 : Double(rangs) * 5 + 28))
     sprite(0, 0, pieds, !rtl, total == 0 ? .ground : .hang, 1, 10, 0, total == 0, false, reverse: false, tas: [])
     if total == 0 { snore(x + 34, pieds.y - 34) }
     b.teams[0] = kept
@@ -93,12 +96,12 @@ private final class Vitrine: NSView {
     // The bubble, as tall as what is said.
     let lignes = enLignes(phraseTokens(rows), 12, 138), h = Double(lignes.count) * 16 + 16
     let y = max(8, 56 - h / 2)
-    box(178, y, 162, h, ink)
-    box(176, y + 2, 166, h - 4, ink)
-    box(178, y + 2, 162, h - 4, paper)
-    box(170, y + h / 2 - 3, 8, 8, ink)
-    box(172, y + h / 2 - 1, 8, 4, paper)
-    for (i, l) in lignes.enumerated() { label(l, 259, y + 8 + Double(i) * 16, 12, ink, false, true) }
+    box(170, y, 162, h, ink)
+    box(168, y + 2, 166, h - 4, ink)
+    box(170, y + 2, 162, h - 4, paper)
+    box(162, y + h / 2 - 3, 8, 8, ink)
+    box(164, y + h / 2 - 1, 8, 4, paper)
+    for (i, l) in lignes.enumerated() { label(l, 251, y + 8 + Double(i) * 16, 12, ink, false, true) }
   }
 }
 
@@ -122,7 +125,7 @@ private final class Ligne: NSButton {
   func montrer(_ p: ProjetJour, _ share: Double, _ n: Int) {
     (projet, part, rang) = (p, share, n)
     title = p.name
-    setAccessibilityLabel("\(p.name), \(exact(p.used)) tokens, \(pourcent(share))")
+    setAccessibilityLabel("\(p.name), \(exact(p.used)), \(pourcent(share))")
     needsDisplay = true
   }
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
@@ -163,8 +166,8 @@ private final class Ligne: NSButton {
     label(nom.text, 12, 7, nom.size, paper, false)
     aDroite(nombre, 322, 8, 12, color)
     jauge(12, 26, 312, part, color)
-    label(L("{0}  ·  vu à {1}", pourcent(part), heure(projet.fin)), 12, 35, 9, gris)
-    pixel(["#  ", "## ", "###", "## ", "#  "].map { rtl ? String($0.reversed()) : $0 }, 330, 20, 2, ["#": vif ? paper : gris])
+    label(L("{0}  ·  dernier échange à {1}", pourcent(part), heure(projet.fin)), 12, 35, 9, gris)
+    pixel(["#  ", " # ", "  #", " # ", "#  "], 330, 20, 2, ["#": vif ? paper : gris])
   }
 }
 private final class Pile: NSView {
@@ -222,11 +225,11 @@ private final class Fiche: NSView {
       }
     }
     let share = pourcent(Double(p.used) / Double(max(1, totalJour))), de = L("de {0} à {1}", heure(p.debut), heure(p.fin))
-    bloc(62, "\(exact(p.used)) tokens, \(de), \(share)") {
+    bloc(62, "\(exact(p.used)), \(de), \(share) \(L("de ta journée"))") {
       glass(0, y, 348, 62)
       label(exact(p.used), 12, y + 8, 22, lime)
       aDroite(share, 336, y + 8, 22, gold)
-      label("tokens " + de, 12, y + 38, 11, gris, false)
+      label(de, 12, y + 38, 11, gris, false)
       let note = L("de ta journée")
       label(note, 336 - largeur(note, 11), y + 38, 11, gris, false)
     }
@@ -265,14 +268,17 @@ private final class Fiche: NSView {
 final class TokenDetails: NSView {
   override var isFlipped: Bool { true }
   override var acceptsFirstResponder: Bool { true }
-  private let vitrine = Vitrine(frame: NSRect(x: 16, y: 52, width: 348, height: 140)), pile = Pile(), fiche = Fiche()
+  private let vitrine = Vitrine(frame: NSRect(x: 16, y: 160, width: 348, height: 140)), pile = Pile(), fiche = Fiche()
   let liste = NSScrollView(frame: NSRect(x: 16, y: 252, width: 348, height: 284))
   let detail = NSScrollView(frame: NSRect(x: 16, y: 54, width: 348, height: 504))
+  // Nothing to list yet: the scene takes the middle of the page.
+  private var haut: Double { rows.isEmpty ? 160 : 52 }
   private(set) var ouvert: String?  // the key of the project on screen
   var close: () -> Void = {}
   var rows = [ProjetJour]() {
     didSet {
       vitrine.rows = rows
+      vitrine.setFrameOrigin(NSPoint(x: 16, y: haut))
       let total = max(1, rows.reduce(0) { $0 + $1.used })
       while pile.subviews.count > rows.count { pile.subviews.last!.removeFromSuperview() }
       for (i, row) in rows.enumerated() {
@@ -358,8 +364,8 @@ final class TokenDetails: NSView {
     let nom = fit(fiche.projet?.name ?? L("PAR PROJET"), 16, 240, false)
     label(nom.text, 120, 20, nom.size, paper, false)
     guard ouvert == nil else { return }
-    label(L("{0} TOKENS AUJOURD’HUI", exact(rows.reduce(0) { $0 + $1.used })), 190, 204, 15, lime, true, true)
-    label(L("Claude Code sur ce Mac, depuis minuit"), 190, 227, 10, gris, false, true)
-    label(L("Écrits + envoyés · cache relu non compté"), 190, 544, 10, gris, false, true)
+    label(L("{0} TOKENS AUJOURD’HUI", exact(rows.reduce(0) { $0 + $1.used })), 190, haut + 152, 15, lime, true, true)
+    label(L("Claude Code sur ce Mac, depuis minuit"), 190, haut + 175, 10, gris, false, true)
+    if !rows.isEmpty { label(L("Écrits + envoyés · cache relu non compté"), 190, 544, 10, gris, false, true) }
   }
 }

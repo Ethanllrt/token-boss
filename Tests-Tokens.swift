@@ -121,7 +121,7 @@ func testTokens() {
   page.rows = (0..<12).map(exemple)
   page.liste.documentView!.scroll(NSPoint(x: 0, y: 200))
   let lignes = page.liste.documentView!.subviews.map { $0 as! NSButton }
-  assert(lignes.count == 12 && lignes.allSatisfy { $0.frame.height >= 28 && $0.accessibilityLabel()!.contains("tokens") })
+  assert(lignes.count == 12 && lignes.allSatisfy { $0.frame.height >= 28 && $0.accessibilityLabel()!.contains("%") })
   lignes[5].performClick(nil)
   assert(page.ouvert == "p5" && !page.detail.isHidden && page.liste.isHidden)
   page.rows = (0..<12).map(exemple)  // counted again meanwhile: the page stays

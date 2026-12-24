@@ -295,14 +295,18 @@ private func testEcransIci() {
   b.details.rows = [gros] + autres
   examine("Details", b.details)
   b.details.ouvrir("media")
+  // Unrolled, to check what is further down.
+  let plein = b.details.frame.size, fenetre = b.details.detail.frame.size
+  b.details.detail.setFrameSize(b.details.detail.documentView!.frame.size)
+  b.details.setFrameSize(NSSize(width: 380, height: b.details.detail.frame.maxY + 8))
   examine("Details-projet", b.details)
-  // The whole page at once, to check what is further down.
-  examine("Details-projet-entier", b.details.detail.documentView!)
+  b.details.setFrameSize(plein)
+  b.details.detail.setFrameSize(fenetre)
   b.details.retour()
   // Every sentence of Claude, in its bubble.
   for facteur in [0.01, 0.1, 3] {
     for seul in [true, false] {
-      b.details.rows = ([gros] + (seul ? [] : [gros])).map { var p = $0; p.sent = Int(Double(p.sent) * facteur); return p } + (seul ? [autres[4]] : autres)
+      b.details.rows = ([gros] + (seul ? [] : [gros])).map { var p = $0; p.sent = Int(Double(p.sent) * facteur); return p } + (seul ? [autres[3]] : autres)
       examine("Details-phrase-\(facteur)-\(seul)", b.details)
     }
   }
