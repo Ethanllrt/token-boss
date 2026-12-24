@@ -288,6 +288,9 @@ private func testEcransIci() {
   b.details.rows = []
   examine("Details-vide", b.details)
   b.details.isHidden = true
+  ChoixIA.ouvrir()
+  examine("ChoixIA", ChoixIA.ouvert!)
+  ChoixIA.ouvert!.fermer()
   b.showSettings(true)
   let page = b.settings!, size = page.frame.size
   page.setFrameSize(NSSize(width: 380, height: page.scroll.documentView!.frame.height + 128))

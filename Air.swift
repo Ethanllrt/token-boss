@@ -92,9 +92,65 @@ enum Trappe {
     if k < top { return -deep + (deep + high) * (1 - pow(1 - k / top, 2)) }
     return high * (1 - pow((k - top) / (1 - top), 2))
   }
-  // Metal: a click as the latch gives, then the clank of the lid, right on the picture.
+  // Sheet metal, all computed: the latch gives (0), a breath of air as someone springs out (0.08 to 0.3),
+  // the lid slams right on the picture, both sides one after the other, and bounces once. Short bursts of noise through damped resonances: nothing rings.
+  static let slam = land + 0.06
   static let sound: Data = {
-    let rate = 24000, n = 17000
+    let rate = 24000.0, n = 17760
+    var out = [Double](repeating: 0, count: n), seed: UInt32 = 5
+    func noise() -> Double {
+      seed = 1_664_525 &* seed &+ 1_013_904_223
+      return Double(seed) / 2_147_483_648 - 1
+    }
+    // Pitch and how long it lasts (s): three for the weight, then the sheet's own, crowded and never quite regular.
+    var plate: [(Double, Double)] = [(108, 0.03), (151, 0.028), (203, 0.03)]
+    let sheet: [Double] = [407, 471, 515, 591, 661, 689, 763, 941, 980, 1090, 1331, 1397, 1627, 1740,
+      1980, 2082, 2464, 2825, 3027, 3466, 3836, 3974, 4824, 5278, 5686, 6134]
+    for (k, tone) in sheet.enumerated() { plate.append((tone, 0.05 * (1 - 0.022 * Double(k)))) }
+    func bang(_ at: Double, _ loud: Double, _ pitch: Double, _ body: Double) {
+      let tones = plate.map { tone, last -> (turn: Double, keep: Double) in
+        let keep: Double = exp(-1 / (last * rate)), angle: Double = 2 * Double.pi * tone * pitch / rate
+        return (2 * keep * cos(angle), keep)
+      }
+      var past = [(Double, Double)](repeating: (0, 0), count: plate.count), soft = 0.0, softer = 0.0, phase = 0.0
+      let first = Int(at * rate)
+      for i in first..<min(n, first + Int(0.2 * rate)) {
+        let d = Double(i - first) / rate, hiss = noise(), push = hiss * (exp(-d / 0.025) + 4 * exp(-d / 0.002))
+        var metal = 0.0
+        for k in tones.indices {
+          let (turn, keep) = tones[k], (last, older) = past[k]
+          var y: Double = push * (1 - keep) * 6
+          y += turn * last
+          y -= keep * keep * older
+          past[k] = (y, last)
+          metal += y
+        }
+        soft += 0.35 * (hiss - soft)
+        softer += 0.35 * (soft - softer)
+        let deep: Double = 130 * (1 + 0.7 * exp(-d / 0.012))
+        phase += 2 * Double.pi * deep / rate
+        let thud: Double = sin(phase) * exp(-d / 0.03) * min(1, d / 0.0015) * body
+        let snap: Double = (hiss - soft) * exp(-d / 0.005) * 0.8, dull: Double = softer * exp(-d / 0.02) * 0.3
+        let hit: Double = metal * 2.4 + snap + dull + thud
+        out[i] += loud * hit * min(1, d / 0.0004)
+      }
+    }
+    bang(0, 0.28, 1.5, 0.03)
+    // The air: noise through two band-passes that slide up, then down.
+    var (low, band, low2, band2) = (0.0, 0.0, 0.0, 0.0)
+    for i in Int(0.08 * rate)..<Int(0.3 * rate) {
+      let p: Double = (Double(i) / rate - 0.08) / 0.22, pitch: Double = 450 + 1500 * sin(.pi * pow(p, 0.7)), f: Double = 2 * sin(.pi * pitch / rate)
+      band += f * (noise() - low - 0.9 * band)
+      low += f * band
+      band2 += f * (band - low2 - 0.7 * band2)
+      low2 += f * band2
+      let breath: Double = sin(.pi * pow(p, 0.6))
+      out[i] += 2.5 * band2 * breath * breath
+    }
+    bang(slam, 1, 1, 0.2)
+    bang(slam + 0.013, 0.45, 1.12, 0.07)
+    bang(slam + 0.075, 0.33, 1.12, 0.07)
+    let peak = out.map(abs).max()!
     var data = Data()
     func number<T: FixedWidthInteger>(_ x: T) { withUnsafeBytes(of: x.littleEndian) { data.append(contentsOf: $0) } }
     data.append(contentsOf: "RIFF".utf8)
@@ -104,20 +160,9 @@ enum Trappe {
     number(UInt32(rate)); number(UInt32(rate * 2)); number(UInt16(2)); number(UInt16(16))
     data.append(contentsOf: "data".utf8)
     number(UInt32(n * 2))
-    var seed: UInt32 = 5
     for i in 0..<n {
-      let t = Double(i) / Double(rate)
-      seed = 1_664_525 &* seed &+ 1_013_904_223
-      let noise = Double(seed) / 2_147_483_648 - 1
-      var sample = 0.0
-      for (at, loud, pitch, fade) in [(0.0, 0.2, 1.7, 40.0), (land + 0.06, 0.3, 1.0, 13.0)] where t >= at {
-        let d = t - at
-        sample += loud * noise * exp(-220 * d)
-        for (k, tone) in [411.0, 787, 1293, 1319, 1997, 2903, 4211].enumerated() {
-          sample += loud * 0.42 / Double(k + 1).squareRoot() * sin(2 * .pi * tone * pitch * d) * exp(-fade * (1 + Double(k) * 0.35) * d)
-        }
-      }
-      number(Int16(clamping: Int(32767 * clamp(sample, -0.95, 0.95) * min(1, Double(n - i) / 400))))
+      let level: Double = tanh(1.5 * out[i] / peak) / tanh(1.5), end: Double = min(1, Double(n - i) / 300)
+      number(Int16(32767 * 0.55 * level * end))
     }
     return data
   }()
@@ -172,6 +217,10 @@ extension Boss {
     guard glideTimer == nil else { return }
     glideTimer = Timer.scheduledTimer(withTimeInterval: every, repeats: true) { [weak self] _ in self?.flightTick() }
   }
+  func stopFlights() {
+    glideTimer?.invalidate()
+    glideTimer = nil
+  }
   // nil once it is over, or before it starts.
   func trapAge(_ i: Int) -> Double? {
     guard let start = traps[i], now >= start, now < start + Trappe.end else { return nil }
@@ -220,6 +269,9 @@ extension Boss {
   }
   // Hidden before the entrance was over (an app still opening its window): it plays again next time.
   func leave() {
+    // Out of sight: no more timer, and no dust left hanging for the next time.
+    stopFlights()
+    landed = [-10, -10]
     guard glide.contains(where: { $0 != nil }) || traps.contains(where: { $0 != nil }) else {
       lastHidden = now
       return
@@ -244,8 +296,7 @@ extension Boss {
     players.forEach { $0.contentView?.needsDisplay = true }
     scene.needsDisplay = true  // parachute, flames and dust live in the effects layer
     if glide.allSatisfy({ $0 == nil }) && traps.allSatisfy({ $0 == nil }) && landed.allSatisfy({ now - $0 > 0.5 }) {
-      glideTimer?.invalidate()
-      glideTimer = nil
+      stopFlights()
     }
   }
   // Parachutes, rocket flames and dust, drawn behind the characters.
