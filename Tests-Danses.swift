@@ -226,6 +226,8 @@ func testEnveloppe() {
     b.setSize(taille)
     for (x, y) in [(5.0, 25.0), (47, 25), (5, 55), (47, 55), (26, 40), (44, 15)] {
       montrerLettre(lettreTest(20))
+      assert(vue.hitTest(vue.convert(NSPoint(x: 26, y: 12), to: vue.superview)) === vue)  // hopping
+      vue.debut = now - 5
       assert(f.pli!.frame.height * 32 / 60 >= 28 && !clic(2, 40) && !clic(26, 10) && !clic(26, 58))
       assert(clic(x, y) && f.lettre?.isVisible == true && f.enCours == nil && f.pli?.isVisible == false, "\(x) \(y)")
       assert(!prefs.bool(forKey: "lettre.nonLue"))

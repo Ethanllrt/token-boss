@@ -367,9 +367,11 @@ final class VuePli: NSView {
   var debut = 0.0, fin: Double?, ouvrir: () -> Void = {}
   var survol = false { didSet { needsDisplay = true } }
   override var isFlipped: Bool { true }
-  // The whole envelope and its sign take the click, and nothing around them.
+  // The whole envelope and its sign take the click, and nothing around them. While it hops, wherever it is drawn:
+  // macOS already lets the clicks on transparent pixels through.
   override func hitTest(_ point: NSPoint) -> NSView? {
     let p = convert(point, from: superview)
+    if fin != nil || now - debut < 1.8 { return bounds.contains(p) ? self : nil }
     return Self.pli.contains(p) || Self.signe.contains(p) ? self : nil
   }
   // The panel is never key: its cursor rectangles alone would not be enough.
