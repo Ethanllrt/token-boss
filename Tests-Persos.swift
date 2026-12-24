@@ -21,22 +21,82 @@ func testPersos() {
   assert(old.nom == "Camille" && old.ia == "Claude" && old.apps == ["Zed"] && old.pays == nil && old.lancer == nil && old.ias == nil)
   let new = try! JSONDecoder().decode(Perso.self, from: Data(#"{"pays":"FR","lancer":"neige","ias":["claude","codex"]}"#.utf8))
   assert(new.pays == "FR" && new.lancer == "neige" && new.ias == ["claude", "codex"])
-  // The menu: Auto, or one AI from the list.
-  assert(b.modeChoices.map(\.0) == ias.map(\.nom))
-  b.modeChoices[1].1()
-  assert(b.mode == 2 && b.id == 1 && b.iaKey.active && !b.autoKey.active && b.iaKey.title.hasPrefix("ChatGPT"))
-  let menu = choiceMenu(b.modeChoices, current: "ChatGPT")
-  assert(menu.items.map { $0.state == .on } == ias.indices.map { $0 == 1 })
-  menu.performActionForItem(at: 2)
-  assert(b.mode == 3 && b.id == 2)
+  testChoixIA()
+  b.pick(3)
   let picture = b.ui.bitmapImageRepForCachingDisplay(in: b.ui.bounds)!
   b.ui.cacheDisplay(in: b.ui.bounds, to: picture)
   try! picture.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: "Menu.png"))
   b.autoKey.performClick(nil)
   assert(b.mode == 0 && b.autoKey.active && !b.iaKey.active)
+  testSonTrappe()
   testArrivee()
   planche()
   if let folder = ProcessInfo.processInfo.environment["TB_RENDUS"] { filmTrappes(folder) }
+  if let folder = ProcessInfo.processInfo.environment["TB_SON"] { try! Trappe.sound.write(to: URL(fileURLWithPath: folder + "/trappe.wav")) }
+}
+
+// The panel that replaced the drop-down list: every mascot, the keyboard, and nothing left behind.
+func testChoixIA() {
+  let last = ias.count - 1
+  assert(ordreIAs(nil) { $0 == 4 || $0 == 2 } == [2, 4] + ias.indices.filter { $0 != 2 && $0 != 4 })
+  assert(ordreIAs(nil) { _ in false } == Array(ias.indices) && ordreIAs(nil) { $0 == last }.first == last)
+  let root = b.ui.superview!
+  let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 380, height: 652), styleMask: .borderless, backing: .buffered, defer: true)
+  let holder = NSView(frame: root.frame)
+  window.contentView = holder
+  holder.addSubview(b.ui)
+  defer { root.addSubview(b.ui) }
+  func key(_ code: UInt16) {
+    window.firstResponder!.keyDown(with: NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
+      context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: code)!)
+  }
+  let before = b.ui.subviews.filter { !$0.isHidden }
+  b.pick(2)
+  b.iaKey.performClick(nil)
+  var page = ChoixIA.ouvert!
+  assert(page.cases.count == ias.count && Set(page.cases.map(\.ia)).count == ias.count)
+  // All of it fits in the shortest menu, without overlap, and is big enough to hit.
+  for (n, one) in page.cases.enumerated() {
+    assert(page.bounds.contains(one.frame) && one.frame.maxY <= 546 && one.frame.height >= 28, one.title)
+    assert(!page.cases[..<n].contains { $0.frame.intersects(one.frame) }, one.title)
+  }
+  assert(b.ui.subviews.filter { !$0.isHidden } == [page])  // what is covered cannot be reached
+  assert(page.cases.filter(\.mine).map(\.ia) == [1] && page.cases.first { $0.mine }!.accessibilityLabel() == "ChatGPT, " + L("choisi"))
+  assert(window.firstResponder === page.cases.first { $0.mine })
+  window.makeFirstResponder(page.cases[0])
+  key(126)
+  assert(window.firstResponder === page.cases[0])  // the edge stops it
+  key(rtl ? 123 : 124)
+  key(125)
+  assert(window.firstResponder === page.cases[4])
+  let picture = page.bitmapImageRepForCachingDisplay(in: page.bounds)!
+  page.cacheDisplay(in: page.bounds, to: picture)
+  try! picture.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: "ChoixIA.png"))
+  let wanted = page.cases[4].ia
+  key(36)
+  assert(b.mode == wanted + 1 && b.id == wanted && ChoixIA.ouvert?.superview == nil && b.iaKey.active && !b.autoKey.active)
+  assert(b.iaKey.title.hasPrefix(ias[wanted].nom) && b.ui.subviews.filter { !$0.isHidden } == before)
+  // Escape, or the menu closing, changes nothing.
+  b.iaKey.performClick(nil)
+  key(53)
+  assert(b.ui.subviews.filter { !$0.isHidden } == before && b.mode == wanted + 1)
+  b.iaKey.performClick(nil)
+  page = ChoixIA.ouvert!
+  NotificationCenter.default.post(name: NSPopover.didCloseNotification, object: b.pop)
+  assert(page.superview == nil && b.ui.subviews.filter { !$0.isHidden } == before)
+}
+
+// The hatch: a breath of air, silence, a dry slam on the frame where the lid shuts. The first version was a bell with no air at all.
+func testSonTrappe() {
+  let samples = Trappe.sound.dropFirst(44).withUnsafeBytes { $0.bindMemory(to: Int16.self).map { Double(Int16(littleEndian: $0)) } }
+  func force(_ from: Double, _ to: Double) -> Double {
+    let part = samples[Int(from * 24000)..<min(samples.count, Int(to * 24000))]
+    return (part.reduce(0) { $0 + $1 * $1 } / Double(part.count)).squareRoot()
+  }
+  let top = Double(samples.indices.max { abs(samples[$0]) < abs(samples[$1]) }!) / 24000, slam = force(Trappe.slam, Trappe.slam + 0.03)
+  assert(top >= Trappe.slam && top < Trappe.slam + 0.025 && Trappe.lift(Trappe.slam) == 0, "\(top)")
+  assert(force(Trappe.slam + 0.16, 0.74) < slam * 0.08 && force(0.34, Trappe.slam) < slam * 0.06)
+  assert(force(0.12, 0.24) > slam * 0.15)  // the breath of air is there
 }
 
 func testArrivee() {
@@ -65,11 +125,12 @@ func testArrivee() {
   // Hidden before the end: it does not count as seen.
   (b.shownAI, b.leftAI, b.lastHidden) = (1, 0, now - 500)
   b.trap(0)
+  b.landed[0] = now
   b.leave()
+  assert(b.glideTimer == nil && b.landed == [-10, -10])  // it kept drawing hidden windows for half a second
   assert(b.shownAI == 0 && b.lastHidden == now - 500 && b.traps[0] == nil)
   b.leave()
   assert(b.lastHidden == now)
-  b.flightTick()
   frozen = nil
   b.landed = [-10, -10]
   // The old places are still there under the same names.
@@ -163,7 +224,6 @@ func filmTrappes(_ folder: String) {
       }
     }
   }
-  try! Trappe.sound.write(to: URL(fileURLWithPath: folder + "/trappe.wav"))
   frozen = nil
   (b.points, b.area, b.following, b.when, b.combo) = kept
   (b.glide, b.traps, b.landed) = ([nil, nil], [nil, nil], [-10, -10])

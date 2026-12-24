@@ -236,9 +236,7 @@ class Boss: NSObject, NSApplicationDelegate {
     countKey.action = #selector(openDetails)
     ui.addSubview(countKey)
     autoKey = add(L("Auto"), 20, 242, 81, 30) { self.pick(0) }
-    iaKey = add("", 106, 242, 254, 30) {
-      popMenu(self.modeChoices, current: self.mode > 0 ? ias[self.mode - 1].nom : "", under: self.iaKey)
-    }
+    iaKey = add("", 106, 242, 254, 30) { ChoixIA.ouvrir() }
     clapKey = add(L("CLAP !"), 20, 307, 164, 37) { self.hit() }
     clapKey.active = true
     hideKey = add("", 192, 307, 168, 37) { self.hideShow() }
@@ -405,9 +403,6 @@ class Boss: NSObject, NSApplicationDelegate {
     visible = true
     notice = ""
     detect()
-  }
-  var modeChoices: [(String, () -> Void)] {
-    ias.indices.filter { mesIAs.contains($0) || mode == $0 + 1 }.map { i in (ias[i].nom, { self.pick(i + 1) }) }
   }
   @objc func popClosed() { animate() }
   // After the short animation, wake only at a visible state change.
