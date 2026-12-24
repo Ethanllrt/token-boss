@@ -37,7 +37,8 @@ final class GrilleLancers: NSView {
       }
       let d = dessinDe(objet)
       poser(d.vol, NSPoint(x: w / 2, y: 28), bord: d.bord)
-      label(objet.nom, w / 2, 53, 10, mine ? lime : paper, false, true)
+      let nom = fit(objet.nom, 10, w - 4, false)
+      label(nom.text, w / 2, 53, nom.size, mine ? lime : paper, false, true)
       if conseil { pixel(["  y  ", " yyy ", "yyyyy", " yyy ", " y y "], w - 17, 6, 2, ["y": gold]) }
     }
   }

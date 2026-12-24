@@ -143,7 +143,7 @@ func carte(_ m: Courrier, _ t: Double, mesure: Bool = false) -> Double {
   for taille in stride(from: 26.0, through: 19, by: -1) where titre.size().width > large { titre = bloc(m.titre, taille, .black, ink) }
   let lignes: [(NSAttributedString, Double)] = [
     (bloc(m.surtitre, 11, .heavy, accent), 5), (titre, 12), (bloc(m.texte, 15, .medium, ink, .natural), 12),
-    (bloc(m.postScriptum, 12, .regular, 0x6b5f7d, .natural), 10), (bloc(ias[m.iaIndex].nom, 17, .black, accent, .right), 14),
+    (bloc(m.postScriptum, 12, .regular, 0x6b5f7d, .natural), 10), (bloc(ias[m.iaIndex].nom, 17, .black, accent, rtl ? .left : .right), 14),
   ]
   // Their labels may take two lines; every number stays on the same one.
   let chiffres = m.chiffres.map { (bloc($0.0, 10, .semibold, 0x6b5f7d), bloc(exact($0.1), 16, .black, ink)) }
@@ -180,7 +180,7 @@ func carte(_ m: Courrier, _ t: Double, mesure: Bool = false) -> Double {
   if !chiffres.isEmpty {
     box(marge, y, large, 2, 0xd9cfe3)
     for (i, (nom, valeur)) in chiffres.enumerated() {
-      let x = marge + Double(i) * case4
+      let x = marge + Double(rtl ? 3 - i : i) * case4
       valeur.draw(with: NSRect(x: x, y: y + 10, width: case4, height: 24), options: [.usesLineFragmentOrigin])
       nom.draw(with: NSRect(x: x + 4, y: y + 34, width: case4 - 8, height: legende + 2), options: [.usesLineFragmentOrigin])
     }

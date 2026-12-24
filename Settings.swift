@@ -176,6 +176,11 @@ final class SettingsPage: NSView {
       aide?.stringValue = r.aide()
       key.needsDisplay = true
     }
+    // A choice may bring a longer help: the lines below make room for it.
+    guard rows.contains(where: { $0.aide.map { $0.sizeThatFits(NSSize(width: 324, height: 200)).height != $0.frame.height } ?? false }) else { return }
+    let top = scroll.contentView.bounds.origin
+    rebuild()
+    scroll.documentView?.scroll(top)
   }
   func pressed(_ row: Int) {
     let r = rows[row].reglage, choices = r.choix()

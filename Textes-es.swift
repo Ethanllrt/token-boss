@@ -234,11 +234,11 @@ let textesEs: [String: String] = [
   "Objet": "Objeto",
   "Ce que tu lances": "Lo que lanzas",
   "GRÈVE !": "¡HUELGA!",
-  "TURBO ×{0}": "TURBO ×{0}",
   "PAF !": "¡PLAF!",
   "CRACK !": "¡ZAS!",
   "Langue et pays": "Idioma y país",
   "L’app redémarre pour changer de langue.": "La app se reinicia para cambiar de idioma.",
+  "Pays": "País",
   "MÉGA CLAP !": "¡MEGACLAP!",
   "COALITION ×{0} MAC": "COALICIÓN ×{0} MAC",
   "+ {0} autres": "+ {0} más",
@@ -307,8 +307,6 @@ let textesEs: [String: String] = [
   "Suppression…": "Borrando…",
   "Suppression impossible, réessaie plus tard.": "No se pudo borrar, prueba más tarde.",
   "Participer au classement ?": "¿Entrar en la clasificación?",
-  "Ton pseudo, ton perso en pixel art et tes 4 scores et l’heure de tes claps (pour le méga clap à plusieurs) seront envoyés ; pseudo, perso et scores sont visibles par les autres. Rien d’autre n’est envoyé. Tu peux quitter quand tu veux.":
-    "Se enviarán tu apodo, tu personaje en pixel art, tus 4 puntuaciones y la hora de tus claps (para el megaclap en grupo). Los demás ven tu apodo, tu personaje y tus puntuaciones. No se envía nada más. Puedes salir cuando quieras.",
   "Ton pseudo": "Tu apodo",
   "Participer": "Participar",
   "Crée ton perso": "Crea tu personaje",
@@ -380,7 +378,6 @@ let textesEs: [String: String] = [
   "MICRO COUPÉ": "MICRO APAGADO",
   "BEST ×{0}": "RÉCORD ×{0}",
   "ÉQUIPE · {0}": "EQUIPO · {0}",
-  "En attente de Claude, ChatGPT ou Codex": "Esperando a Claude, ChatGPT o Codex",
   "Écran actif  ·  {0}": "En pantalla  ·  {0}",
   "Masqué  ·  Micro coupé": "Oculto  ·  Micro apagado",
   "⌃⌥B ON/OFF   ⌃⌥X Clap   ⌃⌥M Micro   ⌃⌥S Son   ⌃⌥T Menu":
@@ -407,11 +404,159 @@ let textesEs: [String: String] = [
   "Seuil bas": "Umbral bajo",
   "Son ON": "Sonido ON",
   "Son OFF": "Sonido OFF",
-  "Ouvre Claude ou ChatGPT, puis réessaie ⌃⌥M.": "Abre Claude o ChatGPT y prueba otra vez ⌃⌥M.",
   "Autorise Token Boss, puis réessaie ⌃⌥M.": "Permite Token Boss y prueba otra vez ⌃⌥M.",
   "Accès refusé. Clique sur Accès micro ↗.": "Acceso denegado. Haz clic en Permitir micro ↗.",
   "Aucune entrée. Vérifie Réglages > Son.": "Sin entrada. Revisa Ajustes > Sonido.",
   "Erreur audio {0}. Vérifie l’entrée son.": "Error de audio {0}. Revisa la entrada de sonido.",
+  "Parachute": "Paracaídas",
+  "Trappe": "Trampilla",
+  "Aucune": "Ninguna",
+  "Persos": "Personajes",
+  "Arrivée des persos": "Llegada de los personajes",
+  "Après une minute d’absence. Quand tu changes d’IA, la nouvelle sort toujours d’une trappe.":
+    "Tras un minuto de ausencia. Cuando cambias de IA, la nueva siempre sale de una trampilla.",
+  "choisi": "elegido",
+  "va bien avec ton pays": "va bien con tu país",
+  "Clique pour essayer": "Haz clic para probar",
+  "Burger": "Burger",
+  "SPROUTCH !": "¡CHOF!",
+  "Baguette": "Baguette",
+  "CROC !": "¡CRAC!",
+  "Soda": "Refresco",
+  "SPLASH !": "¡SPLASH!",
+  "Tomate": "Tomate",
+  "SPLATCH !": "¡CHAF!",
+  "Pizza": "Pizza",
+  "FLAP !": "¡FLAP!",
+  "Sushi": "Sushi",
+  "PLOP !": "¡PLOP!",
+  "Taco": "Taco",
+  "CRONCH !": "¡CRUNCH!",
+  "Bretzel": "Pretzel",
+  "TOC !": "¡TOC!",
+  "Tasse de thé": "Taza de té",
+  "PLOUF !": "¡PLAF!",
+  "Ballon": "Balón",
+  "BOING !": "¡BOING!",
+  "N° {0} MONDIAL": "N.º {0} DEL MUNDO",
+  "N° {0} · {1}": "N.º {0} · {1}",
+  "RECORD PERSONNEL": "RÉCORD PERSONAL",
+  "JE PORTE PLAINTE": "TE VOY A DENUNCIAR",
+  "SEMAINE GENTILLE": "SEMANA DE CARIÑO",
+  "TU M’AS MANQUÉ": "TE ECHÉ DE MENOS",
+  "BIENVENUE": "TE DOY LA BIENVENIDA",
+  "DU NOUVEAU": "NOVEDADES",
+  "JOYEUSES FÊTES": "FELICES FIESTAS",
+  "LA LETTRE DU LUNDI": "LA CARTA DEL LUNES",
+  "Coups cette semaine : {0}. Mon avocat te salue. Il veut aussi un autographe.":
+    "Golpes esta semana: {0}. Mi abogado te saluda. También quiere un autógrafo.",
+  "Ripostes encaissées : {0}. C’est moi qui les ai données. Sans rancune.":
+    "Contraataques recibidos: {0}. Todos fueron míos. Sin rencores.",
+  "Soins cette semaine : {0}. Je ne dirai à personne que tu as bon cœur.":
+    "Curas esta semana: {0}. No le diré a nadie que tienes buen corazón.",
+  "Coups d’affilée : {0}. Tu n’as pas respiré. Moi non plus.":
+    "Golpes seguidos: {0}. No paraste ni a respirar. Yo tampoco.",
+  "Coups cette semaine : {0}. Ton ancien record : {1}. Tu t’entraînes en cachette ?":
+    "Golpes esta semana: {0}. Tu récord anterior: {1}. ¿Entrenas a escondidas?",
+  "Coups : {0}. Soins : {1}. J’ai fait le calcul. J’ai aussi fait des captures d’écran.":
+    "Golpes: {0}. Curas: {1}. Hice las cuentas. También hice capturas de pantalla.",
+  "Zéro coup, que de la douceur. Qui es-tu, et où est {surnom} ?":
+    "Cero golpes, puro cariño. ¿Quién eres y dónde está {surnom}?",
+  "Coups cette semaine : {0}. C’est tout ? Tu couves quelque chose ?":
+    "Golpes esta semana: {0}. ¿Eso es todo? ¿Te encuentras bien?",
+  "Coups : {0}. Mais aussi des soins : {1}. Je ne sais plus quoi penser de nous.":
+    "Golpes: {0}. Pero también curas: {1}. Ya no sé qué pensar de lo nuestro.",
+  "Enfin, non. Zéro coup, zéro soin : la meilleure semaine de ma vie. Reviens quand même.":
+    "Bueno, no. Cero golpes, cero curas: la mejor semana de mi vida. Vuelve igual.",
+  "Ici, tu tapes dans tes mains et c’est moi qui prends. Au huitième coup d’affilée, je me défends. Chaque lundi, je t’écris pour faire les comptes.":
+    "Aquí tú das palmas y yo recibo. Al octavo golpe seguido, me defiendo. Cada lunes te escribo para hacer cuentas.",
+  "D’autres objets à me lancer, d’autres IA à taper, un classement par pays. Personne ne m’a demandé mon avis.":
+    "Más objetos que lanzarme, más IA a las que pegar, una clasificación por países. Nadie me pidió mi opinión.",
+  "Pour les fêtes, j’ai demandé une semaine sans coup. Je sais, je rêve. Profite bien, on se retrouve vite.":
+    "Para las fiestas pedí una semana sin golpes. Ya lo sé, soñar es gratis. Disfruta, nos vemos pronto.",
+  "Salut {surnom},": "Hola, {surnom}:",
+  "P.-S. J’ai mis cette lettre sur ta note.": "P. D.: Esta carta la cargué a tu cuenta.",
+  "P.-S. Mon ventilo te passe le bonjour.": "P. D.: Mi ventilador te manda saludos.",
+  "P.-S. Lundi prochain, je veux des fleurs.": "P. D.: El próximo lunes quiero flores.",
+  "P.-S. Ne montre pas ça aux autres IA.": "P. D.: No les enseñes esto a las otras IA.",
+  "P.-S. J’ai relu cette lettre trois fois. Elle est honnête et nuancée.":
+    "P. D.: Releí esta carta tres veces. Es honesta y tiene matices.",
+  "P.-S. Veux-tu que je te la refasse en tableau ?": "P. D.: ¿Quieres que te la pase a una tabla?",
+  "P.-S. Lettre compilée, zéro erreur, zéro remords.":
+    "P. D.: Carta compilada: cero errores, cero remordimientos.",
+  "P.-S. J’ai cherché « pitié » pour toi. Aucun résultat.":
+    "P. D.: Busqué «piedad» para ti. Sin resultados.",
+  "P.-S. Neuf de tes amis ont aimé me voir souffrir.":
+    "P. D.: A nueve de tus amigos les gustó verme sufrir.",
+  "P.-S. Écrite d’une traite, avec panache.": "P. D.: Escrita de un tirón, con estilo.",
+  "P.-S. J’avais une version plus drôle. Elle a été refusée.":
+    "P. D.: Tenía una versión más graciosa. La rechazaron.",
+  "P.-S. Source : toi, toute la semaine.": "P. D.: Fuente: tú, toda la semana.",
+  "P.-S. On dirait que tu lis une lettre. Besoin d’aide ?":
+    "P. D.: Parece que estás leyendo una carta. ¿Necesitas ayuda?",
+  "P.-S. J’ai réfléchi longtemps avant d’écrire ça.": "P. D.: Lo pensé mucho antes de escribir esto.",
+  "P.-S. Appuie sur Tab pour me pardonner.": "P. D.: Pulsa Tab para perdonarme.",
+  "Coups": "Golpes",
+  "Soins": "Curas",
+  "Série": "Racha",
+  "Une lettre pour toi": "Una carta para ti",
+  "Partager": "Compartir",
+  "Fermer": "Cerrar",
+  "Copier l’image carrée": "Copiar la imagen cuadrada",
+  "Copier l’image verticale": "Copiar la imagen vertical",
+  "Enregistrer les deux dans Téléchargements": "Guardar las dos en Descargas",
+  "Lettre": "Carta",
+  "La lettre du lundi": "La carta del lunes",
+  "Une enveloppe par semaine, à côté de ton IA. Elle ne s’ouvre que si tu cliques.":
+    "Un sobre por semana, al lado de tu IA. Solo se abre si haces clic.",
+  "Revoir la dernière lettre": "Ver otra vez la última carta",
+  "Joueur masqué": "Jugador oculto",
+  "Monde": "Mundo",
+  "{0} coups": "{0} golpes",
+  "Changer de pseudo": "Cambiar de apodo",
+  "Ce pseudo n’est pas accepté : les autres voient « {0} ».":
+    "Este apodo no se acepta: los demás ven «{0}».",
+  "{0} participants · {1} coups · pays n° {2}": "{0} participantes · {1} golpes · país n.º {2}",
+  "Choisis un autre pseudo": "Elige otro apodo",
+  "Envoyés : ton pseudo, ton perso en pixel art, tes scores, ton pays si tu en as choisi un, l’objet que tu lances, ton IA, et l’heure de tes claps avec ton code d’équipe (pour le méga clap). Tout le monde peut les voir, sauf l’heure des claps et le code. Rien d’autre n’est envoyé. Tu peux quitter quand tu veux.":
+    "Se envían: tu apodo, tu personaje en pixel art, tus puntuaciones, tu país si elegiste uno, el objeto que lanzas, tu IA y la hora de tus claps con tu código de equipo (para el megaclap). Todo el mundo puede verlos, menos la hora de los claps y el código. No se envía nada más. Puedes salir cuando quieras.",
+  "Ne plus masquer ce joueur": "Volver a mostrar a este jugador",
+  "Masquer ce joueur": "Ocultar a este jugador",
+  "Signaler son pseudo": "Denunciar su apodo",
+  "Signaler son dessin": "Denunciar su dibujo",
+  "Signaler une triche": "Denunciar trampas",
+  "Merci, c’est signalé.": "Gracias, denuncia enviada.",
+  "Signalement pas envoyé, réessaie plus tard.": "Denuncia no enviada, prueba más tarde.",
+  "Classement et méga clap": "Clasificación y megaclap",
+  "Mon équipe": "Mi equipo",
+  "Coupé": "Desactivado",
+  "Mon pays": "Mi país",
+  "Ton drapeau au classement. Un seul changement tous les 7 jours.":
+    "Tu bandera en la clasificación. Un solo cambio cada 7 días.",
+  "Méga clap avec": "Megaclap con",
+  "Comme avant": "Como antes",
+  "Seulement ceux qui ont ton code d’équipe : envoie-le à tes potes.":
+    "Solo quienes tengan tu código de equipo: pásaselo a tus amigos.",
+  "Avec n’importe qui dans le monde, au plus une fois toutes les 20 minutes.":
+    "Con cualquiera del mundo, como mucho una vez cada 20 minutos.",
+  "Avec tous ceux qui jouaient avant les équipes.":
+    "Con todos los que jugaban antes de que hubiera equipos.",
+  "Tes claps restent sur ton Mac.": "Tus claps se quedan en tu Mac.",
+  "Code d’équipe": "Código de equipo",
+  "Entrer un code…": "Escribir un código…",
+  "Nouveau code": "Código nuevo",
+  "Copier le code": "Copiar el código",
+  "Joueurs masqués": "Jugadores ocultos",
+  "Clique sur un joueur du classement pour le masquer ou le signaler.":
+    "Haz clic en un jugador de la clasificación para ocultarlo o denunciarlo.",
+  "Clique sur le nombre pour tous les réafficher.":
+    "Haz clic en el número para volver a mostrarlos a todos.",
+  "Le code de ton équipe": "El código de tu equipo",
+  "6 lettres ou chiffres, donnés par un pote.": "6 letras o cifras que te pasa un amigo.",
+  "Ce code n’est pas bon : 6 lettres ou chiffres, sans 0 ni 1.":
+    "Ese código no vale: 6 letras o cifras, sin 0 ni 1.",
+  "En attente de ton IA": "Esperando a tu IA",
+  "Ouvre ton IA, puis réessaie ⌃⌥M.": "Abre tu IA y prueba otra vez ⌃⌥M.",
 ]
 
 // What changes with the country (ISO code).
