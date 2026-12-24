@@ -162,6 +162,26 @@ func testEveil() {
   b.setAwake(nil)
   print("Réveil et batterie OK")
 
+  // No duration chosen: awake while Claude works, not on a low battery, then sleep once nobody is there.
+  let idle = userIdle
+  (b.monitor.changed, b.monitor.finished) = ({ b.holdWhileWorking() }, { b.sleepAfterTask() })
+  defer { (userIdle, b.monitor.changed, b.monitor.finished) = (idle, {}, {}) }
+  userIdle = { 400 }
+  session("b", getpid(), "busy")
+  add("b.jsonl", working)
+  wait("éveil pendant le travail") { b.workAssertion != 0 }
+  level.percent = b.batteryFloor
+  b.powerChanged()
+  assert(b.workAssertion == 0)
+  level.percent = 80
+  b.monitor.evaluate()
+  wait("batterie remontée") { b.workAssertion != 0 }
+  let (before, rung) = (slept, alerts)
+  add("b.jsonl", logLine("assistant", over))
+  wait("fin sans durée") { slept == before + 1 }
+  assert(b.workAssertion == 0 && alerts == rung + (b.notifyEnd ? 1 : 0))
+  print("Éveil pendant le travail OK")
+
   // The lid: normal sleep comes back on stop, and turning it off then on at once does not lose it.
   let pm = root.appendingPathComponent("pmset.txt")
   func calls() -> String { ((try? String(contentsOf: pm, encoding: .utf8)) ?? "").filter { $0.isNumber } }
