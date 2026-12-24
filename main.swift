@@ -67,8 +67,8 @@ class Console: NSView {
     }
     box(28, 186, 324, 2, 0x494958)
     if (b.combo == 0 || now - b.when > 2.55) && b.activity.isEmpty && !b.asleep {
-      label(ownerName + "   /   TOKEN BOSS", 190, 76, 11, lime, true, true)
-      label(L("Glisse chaque perso sur ton écran"), 190, 98, 12, paper, false, true)
+      label(ownerName + "   /   TOKEN BOSS", 190, 60, 11, lime, true, true)  // clear of the bonnets and the life bars
+      label(L("Glisse chaque perso sur ton écran"), 190, 73, 12, paper, false, true)
     }
     let live = b.listening
     let heard = live && now - b.heard < 1.4
@@ -82,7 +82,8 @@ class Console: NSView {
       box(205 + Double(i) * 7, 391, 5, 11, on ? (heard ? 0x53ebc1 : lime) : 0x512d58, 1)
     }
 
-    label(L("BEST ×{0}", b.best), 278, 224, 11, 0xc0bcd0)
+    let best = L("BEST ×{0}", b.best)
+    label(best, 360 - largeur(best, 11, mono: true), 224, 11, 0xc0bcd0)
     label(L("ÉQUIPE · {0}", b.teams[b.id].mood.uppercased()), 20, 224, 11, lime)
     label(
       b.notice.isEmpty
@@ -108,9 +109,11 @@ class Key: NSButton {
     isBordered = false
     target = self
     action = #selector(go)
-    focusRingType = .none
   }
   required init?(coder: NSCoder) { fatalError() }
+  // Seen only by who moves with the keyboard.
+  override var focusRingMaskBounds: NSRect { bounds }
+  override func drawFocusRingMask() { NSBezierPath(roundedRect: bounds, xRadius: 7, yRadius: 7).fill() }
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
   @objc func go() { if !dim { actionBlock() } }
   override func draw(_ rect: NSRect) {
@@ -252,8 +255,8 @@ class Boss: NSObject, NSApplicationDelegate {
     soundKey = add("", 260, 353, 100, 29) {
       self.toggleSound()
     }
-    bottomKey = add(L("Tout en bas"), 20, 452, 132, 28) { self.dockAtBottom() }
-    add(L("Recentrer"), 157, 452, 96, 28) {
+    bottomKey = add(L("Tout en bas"), 20, 491, 132, 28) { self.dockAtBottom() }
+    add(L("Recentrer"), 157, 491, 96, 28) {
       if !self.following { self.area = self.selectedScreen.frame }
       let x = self.area.width / 2
       let y = self.area.height / 2
@@ -261,12 +264,12 @@ class Boss: NSObject, NSApplicationDelegate {
       self.layoutPlayers()
       self.storePlacement()
     }
-    add(L("Quitter"), 262, 452, 98, 28) { NSApp.terminate(nil) }
-    add(L("Soigner l’équipe"), 20, 491, 155, 27) {
+    add(L("Quitter"), 262, 491, 98, 28) { NSApp.terminate(nil) }
+    add(L("Soigner l’équipe"), 20, 452, 155, 28) {
       tallyCare(self.teams[self.id], visible: self.visible)
       self.cooperate(self.id)
     }
-    returnKey = add(L("Soin par Entrée"), 182, 491, 178, 27) {
+    returnKey = add(L("Soin par Entrée"), 182, 452, 178, 28) {
       if prefs.bool(forKey: "returnHealing") && self.returnMonitor != nil {
         prefs.set(false, forKey: "returnHealing")
         self.stopReturn()
@@ -283,6 +286,7 @@ class Boss: NSObject, NSApplicationDelegate {
     sizer.allowsTickMarkValuesOnly = true
     sizer.doubleValue = zoom
     sizer.trackFillColor = c(lime)
+    sizer.setAccessibilityLabel(L("TAILLE"))
     sizer.target = self
     sizer.action = #selector(resize)
     ui.addSubview(sizer)
@@ -357,14 +361,15 @@ class Boss: NSObject, NSApplicationDelegate {
     } else {
       refreshAwake()
       refreshTokens()
-      showDetails(false)
       if !testing { checkUpdate(asked: false) }
-      showTab(prefs.integer(forKey: "tab"))
+      // Back where it was closed, the settings included.
+      settings.isHidden ? showTab(prefs.integer(forKey: "tab")) : showSettings(true)
       if !testing { scorePage.syncQuietly() }
       pop.animates = true
       let content = pop.contentViewController?.view
       if !testing { content?.alphaValue = 0 }
       pop.show(relativeTo: status.button!.bounds, of: status.button!, preferredEdge: .minY)
+      content?.window?.makeKey()  // for Escape and the keyboard
       if !testing {
         NSAnimationContext.runAnimationGroup { c in
           c.duration = 0.24
@@ -376,9 +381,11 @@ class Boss: NSObject, NSApplicationDelegate {
     animate()
   }
   func showDetails(_ on: Bool) {
-    details.isHidden = !on
-    demo.isHidden = on
+    ui.subviews.forEach { $0.isHidden = ($0 === details) != on }  // the menu under it is out of reach too
+    animate()
   }
+  // Nothing is redrawn for a page nobody sees.
+  var menuSeen: Bool { pop.isShown && !demo.isHiddenOrHasHiddenAncestor }
   @objc func openDetails() { showDetails(true) }
   @objc func resize() {
     setSize((sizer.doubleValue * 10).rounded() / 10)
@@ -407,7 +414,7 @@ class Boss: NSObject, NSApplicationDelegate {
   func animate() {
     timer?.invalidate()
     timer = nil
-    guard visible && (panel.isVisible || pop.isShown) else { return }
+    guard visible && (panel.isVisible || menuSeen) else { return }
     if !activity.isEmpty && now >= until {
       activity = ""
       detect()
@@ -429,7 +436,7 @@ class Boss: NSObject, NSApplicationDelegate {
       }
       effectsVisible = overlay
     }
-    if pop.isShown {
+    if menuSeen {
       ui.needsDisplay = true
       demo.needsDisplay = true
     }
@@ -447,7 +454,7 @@ class Boss: NSObject, NSApplicationDelegate {
       delay = min(delay, 40.01 - age)
     }
     if !activity.isEmpty { delay = min(delay, max(0.01, until - now)) }
-    if mic != nil { delay = min(delay, pop.isShown ? 0.1 : 2.0) }
+    if mic != nil { delay = min(delay, menuSeen ? 0.1 : 2.0) }
     if turbo { delay = min(delay, 1.0 / 20) }
     // One more wake-up right after the turbo ends, to redraw normally.
     if now - turboUntil < 0.1 && turboUntil > 0 { delay = min(delay, 0.11) }

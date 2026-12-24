@@ -8,7 +8,7 @@ final class AwakePage: NSView {
 
   override init(frame: NSRect) {
     super.init(frame: frame)
-    alert = key("", 232, 8, 128, 26) { [weak self] in
+    alert = key("", 232, 6, 128, 28) { [weak self] in
       prefs.set(!b.notifyEnd, forKey: "notifyEnd")
       b.askNotifications()
       self?.refresh()
@@ -55,8 +55,8 @@ final class AwakePage: NSView {
       if b.lidOn { b.writeLidFlag() }
       b.refreshAwake()
     }
-    lid = key(L("OFF"), 288, 372, 60, 30) { b.toggleLidPreference() }
-    forget = key(L("Retirer"), 278, 406, 70, 22) { b.forgetLid() }
+    lid = key(L("OFF"), 288, 368, 60, 30) { b.toggleLidPreference() }
+    forget = key(L("Retirer"), 278, 402, 70, 28) { b.forgetLid() }
     _ = key(L("Réglages Batterie"), 20, 482, 164, 32) {
       NSWorkspace.shared.open(
         URL(string: "x-apple.systempreferences:com.apple.Battery-Settings.extension")!)
@@ -136,6 +136,11 @@ final class AwakePage: NSView {
 final class TabKey: Key {
   var icon = [String]()
   var badge = false
+  // An icon alone says nothing to VoiceOver.
+  func name(_ text: String) {
+    toolTip = text
+    setAccessibilityLabel(text)
+  }
   override func draw(_ rect: NSRect) {
     if active { box(0, 0, bounds.width, bounds.height, lime, 8) } else { glass(0, 0, bounds.width, bounds.height, 8, 0.11) }
     let color = active ? ink : paper
@@ -157,7 +162,15 @@ let moonTab = [
 
 extension Boss {
   func makeRoot() -> NSView {
-    final class Root: NSView { override var isFlipped: Bool { true } }
+    final class Root: NSView {
+      override var isFlipped: Bool { true }
+      override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if super.performKeyEquivalent(with: event) { return true }
+        guard event.keyCode == 53 else { return false }
+        b.escape()
+        return true
+      }
+    }
     let root = Root(frame: NSRect(x: 0, y: 0, width: 380, height: 652))
     root.wantsLayer = true
     let glass = glassBackground(root.bounds)
@@ -172,15 +185,17 @@ extension Boss {
     for (i, tab) in [("Token Boss", bossTab), (L("Éveil"), moonTab), ("", cupTab)].enumerated() {
       let key = TabKey(tab.0, [16, 148, 284][i], 10, i == 2 ? 40 : 128, 32) { [weak self] in self?.showTab(i) }
       key.icon = tab.1
+      if i == 2 { key.name(L("Classement")) }
       tabs.append(key)
       root.addSubview(key)
     }
     updateKey = makeUpdateKey()
     gearKey = TabKey("", 332, 10, 32, 32) { [weak self] in
       guard let self else { return }
-      self.showSettings(self.settings.isHidden)
+      self.settings.isHidden ? self.showSettings(true) : self.showTab(prefs.integer(forKey: "tab"))
     }
     gearKey.icon = cogTab
+    gearKey.name(L("Réglages"))
     root.addSubview(gearKey)
     settings = makeSettings()
     root.addSubview(settings)
@@ -191,10 +206,8 @@ extension Boss {
   func showTab(_ i: Int) {
     let before = prefs.integer(forKey: "tab")
     prefs.set(i, forKey: "tab")
-    ui.isHidden = i != 0
-    awakePage.isHidden = i != 1
-    scorePage.isHidden = i != 2
-    if settings != nil { showSettings(false) }
+    showDetails(false)
+    showSettings(false)
     if before != i && !testing {
       // A short cross-fade instead of a cut.
       let page: NSView = [ui, awakePage, scorePage][i]
@@ -209,10 +222,6 @@ extension Boss {
     if i == 2 {
       scorePage.refresh()
       scorePage.opened()
-    }
-    for (n, tab) in tabs.enumerated() {
-      tab.active = n == i
-      tab.needsDisplay = true
     }
     if i == 1 { awakePage.refresh() }
   }

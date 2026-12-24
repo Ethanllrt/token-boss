@@ -247,7 +247,7 @@ func testBase() {
   save("Apercu", 380, 566) {
     b.ui.draw(b.ui.bounds)
     let g = NSGraphicsContext.current!.cgContext
-    for v in b.ui.subviews {
+    for v in b.ui.subviews where !v.isHidden {
       g.saveGState()
       g.translateBy(x: v.frame.minX, y: v.frame.minY)
       v.draw(v.bounds)
@@ -462,6 +462,46 @@ func testBase() {
   b.tabs[0].performClick(nil)
   assert(!b.ui.isHidden && page.isHidden)
   print("Every Éveil button OK")
+  // One page at a time: with the cog open from any tab, no point of the menu belongs to another page, and back.
+  let whole = b.settings.superview!, pages: [NSView] = [b.ui, b.awakePage, b.scorePage, b.settings]
+  func only(_ page: NSView) {
+    assert(pages.allSatisfy { $0.isHidden == ($0 !== page) })
+    for x in stride(from: 4.0, to: 380, by: 8) {
+      for y in stride(from: 48.0, to: 610, by: 8) {
+        guard let hit = whole.hitTest(NSPoint(x: x, y: y)) else { continue }
+        assert(!pages.contains { $0 !== page && hit.isDescendant(of: $0) }, "\(hit) sous \(page)")
+      }
+    }
+  }
+  let esc = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
+    characters: "\u{1b}", charactersIgnoringModifiers: "\u{1b}", isARepeat: false, keyCode: 53)!
+  for (i, page) in pages.prefix(3).enumerated() {
+    b.showTab(i)
+    only(page)
+    b.gearKey.performClick(nil)
+    only(b.settings)
+    b.gearKey.performClick(nil)
+    only(page)
+    b.gearKey.performClick(nil)
+    assert(whole.performKeyEquivalent(with: esc))  // Escape goes back to the same tab
+    only(page)
+  }
+  b.showTab(0)
+  b.countKey.performClick(nil)  // the detail of the tokens covers the menu: nothing under it answers
+  assert(b.ui.subviews.allSatisfy { $0.isHidden == ($0 !== b.details) } && !b.menuSeen)
+  assert(whole.performKeyEquivalent(with: esc) && b.details.isHidden && !b.demo.isHidden)
+  // The settings open again where they were left.
+  b.showSettings(true)
+  b.settings.scroll.documentView!.scroll(NSPoint(x: 0, y: 300))
+  b.showSettings(false)
+  b.showSettings(true)
+  assert(b.settings.scroll.contentView.bounds.minY == 300)
+  b.settings.scroll.documentView!.scroll(.zero)
+  b.showTab(0)
+  assert(([b.gearKey, b.tabs[2]] as [TabKey]).allSatisfy { !($0.accessibilityLabel() ?? "").isEmpty })
+  func small(_ view: NSView) -> [Key] { view.subviews.flatMap { ($0 as? Key).map { $0.frame.height < 28 ? [$0] : [] } ?? small($0) } }
+  assert(small(b.ui).isEmpty && small(b.awakePage).isEmpty && small(b.settings).isEmpty)
+  print("One page at a time OK")
   // The cog: the update button lives inside, a dot on the cog says when something is ready.
   assert(b.settings.isHidden)
   b.showSettings(true)
@@ -469,6 +509,7 @@ func testBase() {
   b.showUpdate("Nouvelle version : installer", ready: true)
   assert(!b.settings.isHidden && b.gearKey.active && b.gearKey.badge)
   assert(b.tabs.allSatisfy { !$0.active })  // no tab looks selected while the cog is open
+  assert(reglages[0].section == "Token Boss")  // ready to install: on top
   // The legend can be hidden while the shortcuts keep their state.
   prefs.set(true, forKey: "hintHidden")
   assert(!showHints && b.shift == 28)

@@ -87,6 +87,7 @@ extension Boss {
     notice = message
     update()
     if !pop.isShown { toggle() }
+    showTab(0)  // where the message is written
   }
 }
 // What an object sounds like where it lands: a deep thump, a wet or dry body of noise, tiny grains, a slap.

@@ -257,6 +257,27 @@ private func testEcransIci() {
     b.update()
     examine(shortcuts ? "Menu-raccourcis" : "Menu", root)
   }
+  // Awake, with their bonnets: the two sentences above the characters stay readable.
+  let (slept, hits, team) = (b.when, b.combo, b.teams[b.id])
+  (b.when, b.combo) = (now - 5, 0)
+  b.teams[b.id].energy = [3, 3]  // hurt: the life bars show too
+  examine("Menu-reveil", root)
+  let scene = b.demo.bitmapImageRepForCachingDisplay(in: b.demo.bounds)!
+  b.demo.cacheDisplay(in: b.demo.bounds, to: scene)
+  let dot = Double(scene.pixelsWide) / b.demo.bounds.width
+  surTexte = { text, rect in
+    guard rect.minY > b.demo.frame.minY, rect.maxY < b.demo.frame.minY + 100 else { return }
+    let r = rect.offsetBy(dx: -b.demo.frame.minX, dy: -b.demo.frame.minY)
+    for x in stride(from: max(0, r.minX), to: min(b.demo.bounds.width, r.maxX), by: 1) {
+      for y in stride(from: r.minY + 2, to: r.maxY - 2, by: 1)
+      where (scene.colorAt(x: Int(x * dot), y: Int(y * dot))?.alphaComponent ?? 0) > 0.1 {
+        return defaut("Menu-reveil", "caché par un perso : « \(text) »")
+      }
+    }
+  }
+  _ = b.ui.bitmapImageRepForCachingDisplay(in: b.ui.bounds).map { b.ui.cacheDisplay(in: b.ui.bounds, to: $0) }
+  surTexte = nil
+  (b.when, b.combo, b.teams[b.id]) = (slept, hits, team)
   b.visible.toggle()
   b.update()
   examine("Menu-masque", root)
