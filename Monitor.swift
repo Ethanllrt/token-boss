@@ -97,10 +97,10 @@ func taskDurations(_ text: String) -> [Double] {
   return found
 }
 // Read once, the first time the app runs: afterwards only the durations are kept, in its settings.
-// shortcut: the last 1 MB of the 20 latest logs; enough for an estimate.
+// shortcut: the last 4 MB of each log of the week; enough for an estimate.
 func pastDurations(_ root: URL) -> [Double] {
-  recentLogs(root, since: Date() - 7 * 86400).filter { !$0.path.contains("/subagents/") }.prefix(20)
-    .flatMap { taskDurations(tail($0, 1 << 20)) }
+  recentLogs(root, since: Date() - 7 * 86400).filter { !$0.path.contains("/subagents/") }
+    .flatMap { url in autoreleasepool { taskDurations(tail(url, 4 << 20)) } }
 }
 // Latest first.
 func recentLogs(_ root: URL, since: Date) -> [URL] {
