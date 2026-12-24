@@ -48,7 +48,15 @@ var userIdle: () -> Double = {
     .combinedSessionState, eventType: CGEventType(rawValue: ~0)!)
 }
 // Away = lid closed, or nobody touched the Mac for two minutes.
-var userAway: () -> Bool = { lidClosed() || userIdle() > 120 }
+var userAway: () -> Bool = { shut() || userIdle() > 120 }
+// Lid closed, unless they work on an external screen.
+func shut() -> Bool { lidClosed() && !externalScreen() }
+func externalScreen() -> Bool {
+  var ids = [CGDirectDisplayID](repeating: 0, count: 8), count: UInt32 = 0
+  CGGetActiveDisplayList(8, &ids, &count)
+  return ids.prefix(Int(count)).contains { CGDisplayIsBuiltin($0) == 0 }
+}
+var wokeAt = Date.distantPast  // someone has just opened the Mac: leave it on
 var sleepDelay = 12.0  // the lid watchdog needs a few seconds to switch normal sleep back on
 var putToSleep: () -> Void = {
   let sleep = Process()
@@ -77,54 +85,31 @@ func note(_ text: String) {
 
 typealias Turn = (done: Bool, at: Date)
 
+// What the person did without asking Claude anything: a command of Claude Code, a shell line, a stop.
+func localLine(_ said: String) -> Bool {
+  ["[Request interrupted", "<local-command", "<command-name>", "<bash-"].contains { said.hasPrefix($0) }
+}
 // Last real message of a session: is the turn over, and when.
 func turnState(_ text: String) -> Turn? {
-  let stamp = ISO8601DateFormatter()
-  stamp.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-  for line in text.split(separator: "\n").reversed() {
+  for line in text.split(separator: "\n").reversed() where line.contains("\"message\"") {
     guard let d = (try? JSONSerialization.jsonObject(with: Data(line.utf8))) as? [String: Any],
       let kind = d["type"] as? String, kind == "user" || kind == "assistant",
       d["isMeta"] as? Bool != true,
-      let at = (d["timestamp"] as? String).flatMap(stamp.date(from:)),
+      let at = (d["timestamp"] as? String).flatMap(logStamp.date(from:)),
       let message = d["message"] as? [String: Any]
     else { continue }
     if kind == "assistant" {
       if asksUser(String(line)) { return (true, at) }  // waiting for you is not working
-      let stop = message["stop_reason"] as? String ?? ""
-      return (["end_turn", "stop_sequence", "max_tokens"].contains(stop), at)
+      // Anything else ends it: an answer, a refusal, a full context, a usage limit.
+      let stop = message["stop_reason"] as? String
+      return (stop != nil && stop != "tool_use" && stop != "pause_turn", at)
     }
-    let said =
-      message["content"] as? String
-      ?? (message["content"] as? [[String: Any]])?.first?["text"] as? String ?? ""
-    // An interrupted turn and a local command leave no reply to wait for.
-    return (said.hasPrefix("[Request interrupted") || said.hasPrefix("<local-command"), at)
+    if d["toolEndsTurn"] as? Bool == true { return (true, at) }  // how every helper agent ends
+    let parts = (message["content"] as? [[String: Any]])?.compactMap { $0["text"] as? String }
+    let said = (message["content"] as? String).map { [$0] } ?? parts ?? []
+    return (said.contains(where: localLine), at)
   }
   return nil
-}
-
-func claudeTurns(since: Date, root: URL = claudeProjects) -> [Turn] {
-  let files = FileManager.default.enumerator(
-    at: root, includingPropertiesForKeys: [.contentModificationDateKey])
-  var turns = [Turn]()
-  while let url = files?.nextObject() as? URL {
-    guard url.pathExtension == "jsonl",
-      let changed = try? url.resourceValues(forKeys: [.contentModificationDateKey])
-        .contentModificationDate, changed > since,
-      let handle = try? FileHandle(forReadingFrom: url)
-    else { continue }
-    defer { try? handle.close() }
-    let size = (try? handle.seekToEnd()) ?? 0
-    // A screenshot can make one line huge: read further back only when needed.
-    for chunk: UInt64 in [1 << 18, 1 << 23] {
-      try? handle.seek(toOffset: size > chunk ? size - chunk : 0)
-      let tail = String(decoding: handle.readDataToEndOfFile(), as: UTF8.self)
-      if let turn = turnState(tail) {
-        if turn.at > since { turns.append(turn) }
-        break
-      }
-    }
-  }
-  return turns
 }
 
 // A turn silent for half an hour was closed or left waiting: it no longer counts as running.
@@ -157,11 +142,12 @@ extension Boss {
     claudeBusy = false
     sawBusy = false
     lastCheck = nil
+    holdWhileWorking()
     guard awakeEnd != nil, sleepWhenDone, !testing || watchInTests else { return }
     armedAt = Date()
     finishedAt = nil
     let timer = Timer(timeInterval: checkEvery, repeats: true) { [weak self] _ in self?.checkClaude() }
-    timer.tolerance = min(10, checkEvery * 0.05)
+    timer.tolerance = checkEvery / 6
     RunLoop.main.add(timer, forMode: .common)
     claudeTimer = timer
     note("surveillance lancée, vérification toutes les \(Int(checkEvery)) s")
@@ -170,40 +156,54 @@ extension Boss {
 
   func checkClaude() {
     let armed = armedAt
-    DispatchQueue.global(qos: .utility).async { [weak self] in
-      let turns = claudeTurns(since: armed - 3600)
-      let command = commandRunning()
-      DispatchQueue.main.async {
-        guard let self, self.claudeTimer != nil, self.armedAt == armed else { return }
-        let now = Date()
-        self.lastCheck = now
-        self.claudeBusy = command || turns.contains { stillRunning($0, now) }
-        if self.claudeBusy { self.sawBusy = true }
-        note(self.claudeBusy ? "Claude travaille" : "Claude au repos")
-        if !self.claudeBusy && claudeFinished(turns, armed: armed, sawBusy: self.sawBusy, now: now) {
-          self.setAwake(nil)
-          self.finishedAt = now
-          self.sleepIfAway()
-        }
-        self.awakePage.refresh()
+    monitor.look { [weak self] seen in
+      guard let self, self.claudeTimer != nil, self.armedAt == armed else { return }
+      let now = Date(), was = self.claudeBusy
+      self.claudeBusy = seen.command || seen.turns.contains { stillRunning($0, now) }
+      if self.claudeBusy { self.sawBusy = true }
+      if self.lastCheck == nil || was != self.claudeBusy { note(self.claudeBusy ? "Claude travaille" : "Claude au repos") }
+      self.lastCheck = now
+      // Quiet for a while too: a command that ends often wakes Claude up again.
+      let quiet = now.timeIntervalSince(self.monitor.quietSince ?? now) >= quietBeforeSleep * 0.8
+      if !self.claudeBusy && quiet && claudeFinished(seen.turns, armed: armed, sawBusy: self.sawBusy, now: now) {
+        self.setAwake(nil)
+        self.finishedAt = now
+        self.sleepIfAway()
       }
+      if !self.awakePage.isHidden { self.awakePage.refresh() }
     }
   }
 
   // Never puts the Mac to sleep under someone's hands.
   func sleepIfAway() {
-    guard userAway(), !screenHeld() else {
+    let free = { userAway() && !screenHeld() && Date().timeIntervalSince(wokeAt) > 120 }
+    guard free() else {
       note("Claude a fini : tu es là (ou une vidéo tourne), veille normale rétablie")
       return
     }
     note("Claude a fini : mise en veille")
     DispatchQueue.main.asyncAfter(deadline: .now() + sleepDelay) { [weak self] in
-      guard self?.awakeEnd == nil else { return }
-      putToSleep()
+      self?.monitor.look { seen in
+        let busy = seen.command || seen.turns.contains { stillRunning($0, Date()) }
+        guard self?.awakeEnd == nil, !busy, free() else {
+          note("veille annulée : quelqu’un est revenu, ou Claude a repris")
+          return
+        }
+        putToSleep()
+      }
     }
   }
 
+  // Timers stand still while the Mac sleeps: catch up as soon as it wakes.
+  func woke() {
+    wokeAt = Date()
+    if let end = awakeEnd, end <= wokeAt { setAwake(nil) }
+    monitor.evaluate()
+    if claudeTimer != nil { checkClaude() }
+  }
+
   var claudeStatus: String {
+    if let low = lowStop, awakeEnd == nil { return L("Arrêté à {0} % de batterie : veille rétablie.", low) }
     if let at = finishedAt, awakeEnd == nil {
       return L("Claude a fini à {0} : veille rétablie.", heure(at))
     }

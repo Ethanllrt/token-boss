@@ -38,7 +38,7 @@ func promptTime(_ text: String) -> Date? {
   }
   return nil
 }
-private let logStamp: ISO8601DateFormatter = {
+let logStamp: ISO8601DateFormatter = {
   let f = ISO8601DateFormatter()
   f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
   return f
@@ -50,7 +50,7 @@ private func humanPrompt(_ line: Substring) -> Date? {
   else { return nil }
   let first = (message["content"] as? [[String: Any]])?.first
   guard let said = message["content"] as? String ?? (first?["type"] as? String == "tool_result" ? nil : first?["text"] as? String ?? (first == nil ? nil : "image")),
-    !said.hasPrefix("<task-notification"), !said.hasPrefix("[Request interrupted"), !said.hasPrefix("<local-command")
+    !said.hasPrefix("<task-notification"), !localLine(said)
   else { return nil }
   return (d["timestamp"] as? String).flatMap(logStamp.date(from:))
 }
@@ -76,18 +76,23 @@ func taskDurations(_ text: String) -> [Double] {
   close()
   return found
 }
-// shortcut: the last 4 MB of each log touched this week; enough for an estimate.
+// Read once, the first time the app runs: afterwards only the durations are kept, in its settings.
+// shortcut: the last 1 MB of the 20 latest logs; enough for an estimate.
 func pastDurations(_ root: URL) -> [Double] {
+  recentLogs(root, since: Date() - 7 * 86400).filter { !$0.path.contains("/subagents/") }.prefix(20)
+    .flatMap { taskDurations(tail($0, 1 << 20)) }
+}
+// Latest first.
+func recentLogs(_ root: URL, since: Date) -> [URL] {
   let files = FileManager.default.enumerator(at: root, includingPropertiesForKeys: [.contentModificationDateKey])
-  var found = [Double]()
+  var found = [(url: URL, at: Date)]()
   while let url = files?.nextObject() as? URL {
-    let at = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
-    if url.pathExtension == "jsonl", !url.path.contains("/subagents/"),
-      Date().timeIntervalSince(at ?? .distantPast) < 7 * 86400 {
-      found += taskDurations(tail(url, 1 << 22))
-    }
+    guard url.pathExtension == "jsonl",
+      let at = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate, at > since
+    else { continue }
+    found.append((url, at))
   }
-  return found
+  return found.sorted { $0.at > $1.at }.map(\.url)
 }
 // Of the past tasks that lasted longer than this one has, how much longer did the middle one go?
 // A guess from habit, not from the task itself; nothing is shown without three to compare with.
@@ -96,42 +101,69 @@ func timeLeft(_ elapsed: Double, _ past: [Double]) -> Double? {
   return longer.count < 3 ? nil : longer[longer.count / 2] - elapsed
 }
 
+// Claude Code also keeps one small file per open session: its process, and whether it is busy. It settles what a
+// log cannot say: a window closed in the middle of a task, a turn stopped without a word.
+var openSessions = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude/sessions")
+func sessionStates() -> [String: (alive: Bool, idleSince: Date?)] {
+  var found = [String: (alive: Bool, idleSince: Date?)]()
+  for url in (try? FileManager.default.contentsOfDirectory(at: openSessions, includingPropertiesForKeys: nil)) ?? []
+  where url.pathExtension == "json" {
+    guard let d = (try? JSONSerialization.jsonObject(with: Data(contentsOf: url))) as? [String: Any],
+      let id = d["sessionId"] as? String, let pid = d["pid"] as? Int32 else { continue }
+    let alive = kill(pid, 0) == 0 || errno == EPERM
+    if found[id]?.alive == true && !alive { continue }
+    let at = (d["statusUpdatedAt"] as? Double).map { Date(timeIntervalSince1970: $0 / 1000) }
+    found[id] = (alive, d["status"] as? String == "idle" ? at : nil)
+  }
+  return found
+}
+
+var logLatency = 5.0
 final class ClaudeMonitor {
   enum State { case idle, working, waiting, done }
+  // What the logs say at one moment. `command`: something Claude started still runs after its answer.
+  struct Look { var turns = [Turn](), asks = false, command = false, prompt: Date? }
+  private struct Session { var turn: Turn, asks: Bool, prompt: Date?, offset: UInt64 }
   private(set) var state = State.idle
   private(set) var since = Date()
+  private(set) var quietSince: Date?  // when Claude was first seen with nothing left to do
   var changed: () -> Void = {}
   var finished: () -> Void = {}
   var history = [Double]()
-  private var sessions = [String: (turn: Turn, asks: Bool, prompt: Date?)]()
+  // Logs are read on this queue, never on the main thread; `sessions` belongs to it.
+  private let queue = DispatchQueue(label: "claude.logs", qos: .utility)
+  private var sessions = [String: Session]()
   private var stream: FSEventStreamRef?
   private var timer: Timer?
   private var settle: DispatchWorkItem?
 
   func start(_ root: URL = claudeProjects) {
     stop()
-    let recent = FileManager.default.enumerator(at: root, includingPropertiesForKeys: [.contentModificationDateKey])
-    while let url = recent?.nextObject() as? URL {
-      let at = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
-      if Date().timeIntervalSince(at ?? .distantPast) < abandonedAfter { read(url) }
-    }
     var context = FSEventStreamContext()
     context.info = Unmanaged.passUnretained(self).toOpaque()
-    let callback: FSEventStreamCallback = { _, info, _, paths, _, _ in
+    let callback: FSEventStreamCallback = { _, info, count, paths, flags, _ in
       let monitor = Unmanaged<ClaudeMonitor>.fromOpaque(info!).takeUnretainedValue()
       let list = Unmanaged<CFArray>.fromOpaque(paths).takeUnretainedValue() as! [String]
-      Set(list).forEach { monitor.read(URL(fileURLWithPath: $0)) }
-      monitor.evaluate()
+      var news = false
+      for path in Set(list) where monitor.read(URL(fileURLWithPath: path)) { news = true }
+      // macOS dropped some events: look at the folder again.
+      for i in 0..<count where flags[i] & UInt32(kFSEventStreamEventFlagMustScanSubDirs) != 0 {
+        recentLogs(URL(fileURLWithPath: list[i]), since: Date() - abandonedAfter).forEach { if monitor.read($0) { news = true } }
+      }
+      if news { DispatchQueue.main.async { monitor.evaluate() } }
     }
     stream = FSEventStreamCreate(
       nil, callback, &context, [root.path] as CFArray,
-      FSEventStreamEventId(kFSEventStreamEventIdSinceNow), 5,
+      FSEventStreamEventId(kFSEventStreamEventIdSinceNow), logLatency,
       FSEventStreamCreateFlags(kFSEventStreamCreateFlagFileEvents | kFSEventStreamCreateFlagUseCFTypes))
     if let stream {
-      FSEventStreamSetDispatchQueue(stream, .main)
+      FSEventStreamSetDispatchQueue(stream, queue)
       FSEventStreamStart(stream)
     }
-    evaluate()
+    queue.async { [weak self] in
+      recentLogs(root, since: Date() - abandonedAfter).forEach { _ = self?.read($0) }
+      DispatchQueue.main.async { self?.evaluate() }
+    }
   }
   func stop() {
     if let stream {
@@ -143,56 +175,112 @@ final class ClaudeMonitor {
     timer?.invalidate()
     timer = nil
     settle?.cancel()
-    sessions = [:]
+    queue.sync { sessions = [:] }
     state = .idle
+    quietSince = nil
   }
 
-  private func read(_ url: URL) {
-    guard url.pathExtension == "jsonl" else { return }
-    var text = tail(url, 1 << 18)
-    if turnState(text) == nil { text = tail(url, 1 << 23) }
-    guard let turn = turnState(text) else { return }
-    var prompt = promptTime(text) ?? sessions[url.path]?.prompt
-    if prompt == nil && sessions[url.path] == nil { prompt = promptTime(tail(url, 1 << 23)) }
-    sessions[url.path] = (turn, asksUser(text), prompt)
+  // On `queue`. Only what was added since the last time is read. True if there was something to learn.
+  private func read(_ url: URL) -> Bool {
+    guard url.pathExtension == "jsonl", let handle = try? FileHandle(forReadingFrom: url) else { return false }
+    defer { try? handle.close() }
+    let size = (try? handle.seekToEnd()) ?? 0
+    var old = sessions[url.path]
+    if let known = old, known.offset > 0 {  // rewritten rather than added to: start again
+      try? handle.seek(toOffset: known.offset - 1)
+      if size < known.offset || (try? handle.read(upToCount: 1))?.first != 10 { old = nil }
+    }
+    // The first time, a screenshot can make one line huge: read further back only when needed.
+    let starts = old.map { [$0.offset] } ?? [UInt64(1 << 18), 1 << 23].map { size > $0 ? size - $0 : 0 }
+    for start in starts {
+      try? handle.seek(toOffset: start)
+      let data = handle.readDataToEndOfFile()
+      let text = String(decoding: data, as: UTF8.self)
+      // A half-written line is read again next time.
+      let next = start + UInt64((data.lastIndex(of: 10) ?? -1) + 1)
+      guard let turn = turnState(text) else {
+        old?.offset = next
+        continue
+      }
+      var prompt = promptTime(text) ?? old?.prompt
+      if prompt == nil && old == nil && start > 0 { prompt = promptTime(tail(url, 1 << 23)) }
+      sessions[url.path] = Session(turn: turn, asks: asksUser(text), prompt: prompt, offset: next)
+      return true
+    }
+    if let old { sessions[url.path] = old }
+    return false
   }
 
-  func evaluate(_ now: Date = Date()) {
-    sessions = sessions.filter { now.timeIntervalSince($0.value.turn.at) < abandonedAfter }
-    var working = sessions.values.contains { !$0.turn.done }
-    let asking = sessions.values.contains { $0.asks }
+  // On `queue`.
+  private func look(_ now: Date) -> Look {
+    sessions = sessions.filter { now.timeIntervalSince($0.value.turn.at) < 86400 }
+    let open = sessions.values.contains { stillRunning($0.turn, now) } ? sessionStates() : [:]
+    var seen = Look()
+    for (path, s) in sessions {
+      var turn = s.turn
+      let parts = path.components(separatedBy: "/subagents/")
+      let id = URL(fileURLWithPath: parts[0]).lastPathComponent.replacingOccurrences(of: ".jsonl", with: "")
+      if !turn.done, let window = open[id] {
+        if !window.alive { turn.done = true }
+        // Its helpers can go on after the session itself has answered.
+        if parts.count == 1, let idle = window.idleSince, idle > turn.at { turn.done = true }
+      }
+      seen.turns.append(turn)
+      if s.asks && now.timeIntervalSince(turn.at) < abandonedAfter { seen.asks = true }
+      if stillRunning(turn, now), let at = s.prompt { seen.prompt = min(at, seen.prompt ?? at) }
+    }
     // The answer can be over while a command it started is still at it.
-    if !working && !asking && commandRunning() { working = true }
-    if working {
+    seen.command = !seen.turns.contains { stillRunning($0, now) } && commandRunning()
+    return seen
+  }
+  // Answers on the main thread.
+  func look(_ done: @escaping (Look) -> Void) {
+    queue.async { [weak self] in
+      guard let seen = self?.look(Date()) else { return }
+      DispatchQueue.main.async {
+        guard let self, self.stream != nil else { return }
+        let busy = seen.command || seen.turns.contains { stillRunning($0, Date()) }
+        self.quietSince = busy ? nil : self.quietSince ?? Date()
+        done(seen)
+      }
+    }
+  }
+
+  func evaluate() { look { [weak self] in self?.apply($0) } }
+  private func apply(_ seen: Look) {
+    let running = seen.turns.contains { stillRunning($0, Date()) }
+    if running || (seen.command && !seen.asks) {
       settle?.cancel()
-      set(.working)
-    } else if asking {
+      settle = nil
+      set(.working, asked: seen.prompt)
+    } else if seen.asks {
       settle?.cancel()
+      settle = nil
       set(.waiting)
     } else if state == .working || state == .waiting {
-      settle?.cancel()
+      if settle != nil { return changed() }  // already counting down
       let job = DispatchWorkItem { [weak self] in
         guard let self else { return }
+        self.settle = nil
         let lasted = Date().timeIntervalSince(self.since)
-        if lasted >= 60 { self.history.append(lasted) }
+        if lasted >= 60 { self.history = Array((self.history + [lasted]).suffix(200)) }
         self.set(.done)
         if b.notifyEnd { announceEnd(L("Après {0} min de travail.", max(1, Int(lasted / 60)))) }
         self.finished()
       }
       settle = job
       DispatchQueue.main.asyncAfter(deadline: .now() + settleDelay, execute: job)
-    } else if state == .done && now.timeIntervalSince(since) > 600 {
+    } else if state == .done && Date().timeIntervalSince(since) > 600 {
       set(.idle)
     }
     changed()
   }
 
-  private func set(_ new: State) {
+  private func set(_ new: State, asked: Date? = nil) {
     guard new != state else { return }
     // The clock of a task keeps running through a question.
     if !(new == .waiting && state == .working) && !(new == .working && state == .waiting) {
       // Counted from their message, so restarting the app does not restart the clock.
-      let asked = new == .working ? sessions.values.filter { !$0.turn.done }.compactMap(\.prompt).min() : nil
       since = asked ?? Date()
     }
     state = new
@@ -306,15 +394,27 @@ extension Boss {
       self?.holdWhileWorking()
       self?.refreshIcon()
     }
-    monitor.finished = { [weak self] in self?.sleepAfterTask() }
+    monitor.finished = { [weak self] in
+      prefs.set(self?.monitor.history, forKey: "durees")
+      self?.sleepAfterTask()
+    }
     monitor.start()
-    tokenQueue.async { [weak self] in
-      let past = pastDurations(claudeProjects)
-      DispatchQueue.main.async {
-        self?.monitor.history += past
-        self?.refreshIcon()
+    if let known = prefs.array(forKey: "durees") as? [Double] {
+      monitor.history = known
+    } else {
+      tokenQueue.async { [weak self] in
+        let past = pastDurations(claudeProjects)
+        DispatchQueue.main.async {
+          guard let self else { return }
+          self.monitor.history += past
+          prefs.set(self.monitor.history, forKey: "durees")
+          self.refreshIcon()
+        }
       }
     }
+    repairSleep()
+    NSWorkspace.shared.notificationCenter.addObserver(
+      forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in self?.woke() }
     askNotifications()
     // A new version is noticed within hours, not only when the menu opens: one small request every 3 h.
     DispatchQueue.main.asyncAfter(deadline: .now() + 30) { [weak self] in self?.checkUpdate(asked: false) }
@@ -333,7 +433,7 @@ extension Boss {
   }
   // The Mac must not doze off while Claude still works, even with no awake timer set.
   func holdWhileWorking() {
-    let wanted = monitor.state == .working && sleepWhenDone
+    let wanted = monitor.state == .working && sleepWhenDone && !batteryLow
     if wanted && workAssertion == 0 {
       IOPMAssertionCreateWithName(
         kIOPMAssertionTypePreventUserIdleSystemSleep as CFString,
@@ -342,6 +442,7 @@ extension Boss {
       IOPMAssertionRelease(workAssertion)
       workAssertion = 0
     }
+    watchPower()
   }
   // With an awake timer set, its own check takes care of the end. Otherwise: a minute of quiet,
   // then sleep only if the lid is closed or nobody has touched the Mac for five minutes.
@@ -349,7 +450,7 @@ extension Boss {
     guard sleepWhenDone, awakeEnd == nil else { return }
     DispatchQueue.main.asyncAfter(deadline: .now() + quietBeforeSleep) { [weak self] in
       guard let self, self.sleepWhenDone, self.awakeEnd == nil, self.monitor.state == .done,
-        lidClosed() || userIdle() > 300 else { return }
+        shut() || userIdle() > 300 else { return }
       self.sleepIfAway()
     }
   }
