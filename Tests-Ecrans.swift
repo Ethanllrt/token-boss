@@ -116,9 +116,9 @@ private func place(_ screen: String, _ room: Double, _ size: Double, _ texts: [S
 private func testMessages() {
   let nom = "Maximilienne", heureLongue = heure(Calendar.current.date(bySettingHour: 22, minute: 45, second: 0, of: Date())!)
   place("Menu messages", 344, 12, [
-    L("En attente de Claude, ChatGPT ou Codex"), L("Écran actif  ·  {0}", "Perplexity"), L("Masqué  ·  Micro coupé"), L("Raccourci ⌃⌥{0} déjà utilisé.", "M"),
+    L("En attente de ton IA"), L("Écran actif  ·  {0}", "Perplexity"), L("Masqué  ·  Micro coupé"), L("Raccourci ⌃⌥{0} déjà utilisé.", "M"),
     L("Autorise le suivi des entrées, puis reclique."), L("Micro coupé après 2 min sans toi."), L("Micro interrompu. Relance avec ⌃⌥M."),
-    L("Ouvre Claude ou ChatGPT, puis réessaie ⌃⌥M."),
+    L("Ouvre ton IA, puis réessaie ⌃⌥M."),
   ])
   place("Menu équipe", 250, 11, [L("Tendue"), L("Complice"), L("Tranquille")].map { L("ÉQUIPE · {0}", $0.uppercased()) }, mono: true)
   place("Menu micro", 180, 11, [L("CLAP DÉTECTÉ  ×{0}", 12), L("ÉCOUTE  ·  {0} CLAPS", 12), L("MICRO COUPÉ")], mono: true)
@@ -140,18 +140,25 @@ private func testMessages() {
     L("Crée ton perso pour participer."), L("Participe pour apparaître au classement."), L("Mise à jour…"), L("Classement injoignable, réessaie plus tard."), L("Suppression…"),
     L("Suppression impossible, réessaie plus tard."), L("Pas de dessin dans ce que tu as copié."), L("Enregistrement impossible."), L("{0} · remis à zéro lundi", L("{0} participants", 1234)),
   ])
-  place("Score bouton", 340, 12, [L("Quitter le classement"), L("Créer mon perso"), L("Participer au classement")])
+  // This line shrinks down to 8.5 before it is cut.
+  place("Score pied", 356, 8.5, [
+    L("Ce pseudo n’est pas accepté : les autres voient « {0} ».", "Player 123456"), L("Merci, c’est signalé."), L("Signalement pas envoyé, réessaie plus tard."),
+    L("{0} participants · {1} coups · pays n° {2}", 1234, "1 234 567", 12),
+  ])
+  place("Objets", 71, 8.5, lancers.map(\.nom))
+  place("Lettre chiffres", 75, 10, [L("Coups"), L("Touchés"), L("Soins"), L("Série")].flatMap { $0.components(separatedBy: " ") })
+  place("Score bouton", 340, 12, [L("Changer de pseudo"), L("Quitter le classement"), L("Créer mon perso"), L("Participer au classement")])
   place("Score relève", 372, 12, [L("{0} prend la place de {1} !", nom, "Camille"), L("Tu prends la place de {0} !", nom), L("{0} te prend ta place !", nom)], mono: true)
   place("Score bas", 372, 10, [L("♥ {0}  ·  boss battus {1}/{2}", 123, 45, 67)], mono: true)
   place("Réglages messages", 372, 11, [
-    L("Écris au moins quelques mots."), L("Envoi…"), L("Merci ! Ton idée est bien arrivée ✓"), L("Pas envoyé : 5 idées par jour au maximum, ou pas de connexion."),
+    L("Écris au moins quelques mots."), L("Ce code n’est pas bon : 6 lettres ou chiffres, sans 0 ni 1."), L("Envoi…"), L("Merci ! Ton idée est bien arrivée ✓"), L("Pas envoyé : 5 idées par jour au maximum, ou pas de connexion."),
   ])
   place("Mise à jour", 316, 12, [
     L("Mettre à jour"), L("Recherche…"), L("Nouvelle version : installer"), L("Pas de connexion à GitHub : réessaie"), L("Tu as la dernière version ✓"),
     L("Installation… l’app va redémarrer"), L("Outils Apple manquants : xcode-select --install"), L("Échec, rien n’a changé : réessaie"),
   ])
   place("Turbo", 88, 11, [L("⚡ TURBO")], mono: true)
-  place("Impact", 200, 22, [L("GRÈVE !"), L("TURBO ×{0}", 12), L("PAF !"), L("CRACK !")])
+  place("Impact", 200, 22, [L("GRÈVE !"), L("PAF !")] + lancers.map(\.mot))
   place("Méga clap", 1380, 104, [L("MÉGA CLAP !")])
   place("Méga clap", 1380, 34, [L("COALITION ×{0} MAC", 12)], mono: true)
   // The fight, on a 1440-wide sheet; the attack names go inside two sentences.
@@ -235,11 +242,13 @@ private func testEcransIci() {
   // The three tabs, the settings and the details.
   prefs.set("Camille", forKey: "boardName")
   let names = ["Camille", "Léa", "Sam", "Nino", "Maxime"]
+  let realCall = boardCall
+  defer { boardCall = realCall }
   boardCall = { _, _, done in
     let rows = names.enumerated().map { i, n in
-      "{\"pseudo\":\"\(n)\",\"whips\":\(12345 - i * 2000),\"whipped\":\(900 - i),\"kind\":\(40 - i),\"streak\":\(12 - i),\"avatar\":{\"couleurs\":{\"tenue\":\"#00aa66\"}},\"week\":{\"id\":\"\(currentWeek())\",\"whips\":\(1234 - i * 100),\"whipped\":\(90 - i),\"kind\":\(40 - i),\"streak\":\(12 - i)}}"
+      "{\"id\":\"u\(i)\",\"pseudo\":\"\(n)\",\"score\":\(12345 - i * 2000),\"place\":\(i + 1),\"mine\":\(i == 0),\"country\":\"FR\",\"avatar\":{\"couleurs\":{\"tenue\":\"#00aa66\"}}}"
     }
-    done(200, Data("[\(rows.joined(separator: ","))]".utf8))
+    done(200, Data("{\"total\":1234,\"name\":\"Camille\",\"rows\":[\(rows.joined(separator: ","))],\"countries\":[{\"code\":\"US\",\"players\":2100,\"whips\":9120344},{\"code\":\"FR\",\"players\":812,\"whips\":3480112}]}".utf8))
   }
   for shortcuts in [false, true] {
     prefs.set(shortcuts, forKey: "shortcuts")
@@ -264,6 +273,14 @@ private func testEcransIci() {
     b.scorePage.emoteStart = now - 9
     examine("Score-\(i + 1)", root)
   }
+  hiddenPlayers = ["u1"]
+  (b.scorePage.boards, b.scorePage.land) = ([:], "FR")
+  b.scorePage.turn()
+  b.scorePage.emoteStart = now - 9
+  assert(b.scorePage.ranks.count == names.count)
+  examine("Score-5-pays", root)
+  hiddenPlayers = []
+  (b.scorePage.boards, b.scorePage.land) = ([:], nil)
   b.showTab(0)
   b.details.rows = [("Token Boss", 1_234_567, 45_678, 0), ("site", 234_567, 5678, 0)]
   b.details.isHidden = false
@@ -273,12 +290,27 @@ private func testEcransIci() {
   b.details.isHidden = true
   b.showSettings(true)
   let page = b.settings!, size = page.frame.size
-  page.setFrameSize(NSSize(width: 380, height: page.scroll.documentView!.frame.height + 88))
+  page.setFrameSize(NSSize(width: 380, height: page.scroll.documentView!.frame.height + 128))
   page.scroll.setFrameSize(NSSize(width: 380, height: page.frame.height - 88))
+  // The help under the mega clap changes with each choice; the last one is kept for the picture.
+  let scope = clapScope
+  for (n, choix) in ["avant", "equipe", "monde", "coupe"].enumerated() {
+    clapScope = choix
+    page.refresh()
+    examine("Reglages-clap-\(n + 1)", page)
+  }
+  clapScope = scope
+  page.refresh()
   examine("Reglages", page)
   page.setFrameSize(size)
   page.scroll.setFrameSize(NSSize(width: 380, height: size.height - 88))
   b.showSettings(false)
+  place("Lettre boutons", 188, 12, [L("Partager") + "  ▾", L("Fermer")])
+  for (name, m) in exemples {
+    let vue = VueLettre(m)
+    vue.debut = now - VueLettre.ouverture - (m.danse.map(instantPhoto) ?? 1)
+    examine("Lettre-" + name, vue)
+  }
   examine("Bulle-raccourcis", b.hint.text.contentView!)
   // The shows, full screen.
   let crew = names.prefix(4).map { Ally(pseudo: $0, avatar: Perso(couleurs: ["tenue": "#00aa66"])) }
